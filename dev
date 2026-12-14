@@ -3,7 +3,7 @@
 set -euo pipefail
 help_text() {
     cat <<'HELP'
-Windhalos · Linux x86-64 · Godot 4.7.2 stable
+Windhalos · Linux x86-64 · Godot 4.8 stable
   ./dev help | doctor                  Commands or dependency report
   ./dev setup                          Import the project
   ./dev run [Godot flags] [-- args]    Play (try ./dev run -- emerald)
@@ -35,7 +35,7 @@ if [[ $godot == */* ]]; then godot=$(realpath -m -- "$godot"); fi
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 root=$PWD
 project="$root/game"
-template_dir=${GODOT_TEMPLATES:-${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable}
+template_dir=${GODOT_TEMPLATES:-${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.8.stable}
 template="$template_dir/linux_release.x86_64"
 scratch=$(mktemp -d -- "${TMPDIR:-/tmp}/windhalos.XXXXXXXX")
 scratch=$(realpath "$scratch")
@@ -64,10 +64,10 @@ checked() {
     profile=$(mktemp -d "$scratch/data.XXXXXXXX")
     touch "$profile/.windhalos-test"
     if [[ $name == export ]]; then
-        local templates="$profile/godot/export_templates/4.7.2.stable"
+        local templates="$profile/godot/export_templates/4.8.stable"
         mkdir -p "$templates"
         cp -- "$template" "$templates/"
-        printf '4.7.2.stable\n' >"$templates/version.txt"
+        printf '4.8.stable\n' >"$templates/version.txt"
     elif [[ $name == restore ]]; then
         local living="$profile/godot/app_userdata/Windhalos/Living"
         mkdir -p "$living"
@@ -87,10 +87,10 @@ checked() {
     echo "OK $name"
 }
 
-command -v "$godot" >/dev/null || die "Godot missing. Install 4.7.2 stable or set GODOT."
+command -v "$godot" >/dev/null || die "Godot missing. Install 4.8 stable or set GODOT."
 command -v timeout >/dev/null || die "Missing timeout. Install GNU coreutils."
 version=$(XDG_DATA_HOME="$scratch/version" timeout -k 5s 30s "$godot" --version)
-[[ $version == 4.7.2.stable* ]] || die "Expected Godot 4.7.2 stable, found $version."
+[[ $version == 4.8.stable* ]] || die "Expected Godot 4.8 stable, found $version."
 engine=("$godot" --path "$project")
 headless=("${engine[@]}" --headless)
 video=(--resolution 1280x720 --disable-vsync --audio-driver Dummy)

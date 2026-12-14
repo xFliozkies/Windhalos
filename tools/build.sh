@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Sourced by dev. Publish each local file only after the corresponding step succeeds.
 build_linux() {
-    [[ -s $template ]] || die "Install the Godot 4.7.2 Linux release template at $template or set GODOT_TEMPLATES to its directory."
+    [[ -s $template ]] || die "Install the Godot 4.8 Linux release template at $template or set GODOT_TEMPLATES to its directory."
     setup
     local binary=Windhalos.x86_64 asset
     mkdir -p builds

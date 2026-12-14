@@ -8,7 +8,7 @@ The streamed world includes Sunlake Grove, Mirrorwater, Cinder Vale, Saffron Dow
 
 ## What has been exercised
 
-- Godot 4.7.2 on Linux x86-64, Forward+ Vulkan, RTX 4050 Laptop. [The tests](DEVELOPMENT.md) cover deterministic elevations, matching edge normals, reversed placement, five densities, inventory operations, 4,356 capsule sweeps, save upgrades and scripted journeys.
+- Godot 4.8 on Linux x86-64, Forward+ Vulkan, RTX 4050 Laptop. [The tests](DEVELOPMENT.md) cover deterministic elevations, matching edge normals, reversed placement, five densities, inventory operations, 4,356 capsule sweeps, save upgrades and scripted journeys.
 - The distribution fixture samples 5,329 points per seed on ten seeds including water. On seed 74, 724 samples fall in Emerald and eight accepted springs occur on the sampled lattice. These are local samples.
 - Two empty-pack outings exercise crafting, storage and planting. The orchid route supplies equipment, jumps between sites and advances the growth clock. The clearing test revisits a depleted starting cell after an origin shift and quality change. [Paired views](VISUALS.md) cover the grove, forest floor, canopy, spring, journal and flight.
 - The read-only Linux workflow checks import, headless tests and export. Local checks do not imply a hosted CI result, support for other platforms or sustained performance on other devices.

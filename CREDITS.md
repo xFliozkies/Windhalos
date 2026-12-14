@@ -6,7 +6,7 @@ The project sources contain Sola’s profile model, rig and wings, the terrain a
 
 | Component | Use and attribution | Included terms |
 | --- | --- | --- |
-| [Godot Engine](https://godotengine.org/license/) 4.7.2 stable | Engine embedded in the Linux build. Godot Engine contributors, Juan Linietsky and Ariel Manzur. Includes FastNoise Lite and other bundled libraries. | [Engine MIT notice](licenses/Godot.txt) and [component notices](licenses/Godot-COPYRIGHT.txt) |
+| [Godot Engine](https://godotengine.org/license/) 4.8 stable | Engine embedded in the Linux build. Godot Engine contributors, Juan Linietsky and Ariel Manzur. Includes FastNoise Lite and other bundled libraries. | [Engine MIT notice](licenses/Godot.txt) and [component notices](licenses/Godot-COPYRIGHT.txt) |
 | [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope) | Manrope Project Authors. Variable source and static UI instance at weight 560. | [SIL OFL 1.1](licenses/manrope-OFL.txt) |
 | [Cinzel](https://github.com/google/fonts/tree/main/ofl/cinzel) | Cinzel Project Authors. Variable source and static title instance at weight 500. | [SIL OFL 1.1](licenses/cinzel-OFL.txt) |
 

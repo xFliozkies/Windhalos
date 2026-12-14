@@ -11,7 +11,13 @@ func run():
 	root.add_child(game)
 	while game.ui.state == "loading":
 		await process_frame
-	game.pose(78, -21, -0.39, -1.57)
+	# Let streaming attach the collision cell at the flight start before counting flight frames.
+	var start = Vector2(78, -21)
+	game.pose(start.x, start.y, -0.39, -1.57)
+	var start_cell = Vector2i((start / 48.0).round())
+	while not game.world.active.has(start_cell) or game.world.active[start_cell].lod != 0:
+		await process_frame
+	game.pose(start.x, start.y, -0.39, -1.57)
 	game.pilot.position.y = 47.0
 	game.pilot.airborne = 2.0
 	game.glide = true

@@ -4,7 +4,7 @@ A procedural exploration and crafting game about flying, tending a garden and fo
 
 ## First run
 
-- Use Linux x86-64, Bash, GNU coreutils and standard Godot 4.7.2 stable. Set `GODOT` to the executable if needed.
+- Use Linux x86-64, Bash, GNU coreutils and standard Godot 4.8 stable. Set `GODOT` to the executable if needed.
 - `./dev doctor` checks tools. `./dev setup` imports [game/project.godot](game/project.godot).
 - `./dev run` plays the normal slots. `./dev editor` opens the project. [main.tscn](game/main.tscn) loads [main.gd](game/main.gd).
 - For manual experiments use `XDG_DATA_HOME="$(mktemp -d)" ./dev run`. For the QA jump use `./dev run -- emerald`.

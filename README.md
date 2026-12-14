@@ -4,11 +4,11 @@
 
 Take flight as Sola in the Sunken Highlands. Follow the bells across drowned valleys, collect an orchid cutting on a spring bank, or build a garden by the lake. Each seed remembers the places you change. The bells are optional.
 
-**Playable development build.** This tree includes first-person play, third-person flight and the Emerald Rainforest. The supported development setup is Linux x86-64 with Godot 4.7.2 stable, Forward+ and Vulkan. Roots can overlap slopes, steep channels look angular and the camera can catch part of Sola in flight. See [current status](docs/STATUS.md).
+**Playable development build.** This tree includes first-person play, third-person flight and the Emerald Rainforest. The supported development setup is Linux x86-64 with Godot 4.8 stable, Forward+ and Vulkan. Roots can overlap slopes, steep channels look angular and the camera can catch part of Sola in flight. See [current status](docs/STATUS.md).
 
 ## Play from a checkout
 
-Install the standard [Godot 4.7.2 editor](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable). Put `godot` on PATH or export `GODOT` with the path to the executable. Use Bash and GNU coreutils. No Python, art regeneration or export templates are needed to play.
+See [requirements and platform status](REQUIREMENTS.md) for native Godot setup on Linux, Windows and macOS. For the supported Linux workflow below, put `godot` on PATH or export `GODOT` with the path to the executable. Use Bash and GNU coreutils.
 
 ```sh
 ./dev doctor

@@ -23,7 +23,7 @@ Run commands from the repository root. The integration, capture, benchmark and i
 | Bells, guides and updrafts | [main.gd](../game/main.gd) · `ring`, `mark_trail`, `markers` | [halos](../game/shrines/halos.gd), [pilot](../game/traveler/pilot.gd) | `./dev test integration journey` |
 | Lighting, presets, ambience | [heavens.gd](../game/sky/heavens.gd) · `refresh` | [life](../game/sky/life.gd), [music](../game/sound/music.gd), [main](../game/main.gd) · `apply_prefs` | `./dev capture shoot` |
 | Showroom or bounded benchmark | [gallery.gd](../game/gallery.gd) · `pick`, `plates` | [garden](../game/world/garden.gd), [views](../tools/views.gd) | `./dev showroom`, `./dev benchmark garden` |
-| Tooling and packaging | [dev](../dev) | [suite](../tests/suite.sh), [visual commands](../tools/visual.sh), [build](../tools/build.sh), [preset](../game/export_presets.cfg), [CI](../.github/workflows/linux.yml) | `./dev doctor`, `./dev package` |
+| Tooling and packaging | [Requirements](../REQUIREMENTS.md), [dev](../dev) | [suite](../tests/suite.sh), [visual commands](../tools/visual.sh), [build](../tools/build.sh), [preset](../game/export_presets.cfg), [CI](../.github/workflows/linux.yml) | `./dev doctor`, `./dev package` |
 
 ## Guides
 

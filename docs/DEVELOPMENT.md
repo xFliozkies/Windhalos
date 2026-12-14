@@ -1,6 +1,6 @@
 # Running, testing and packaging
 
-Use Linux x86-64 with Bash, GNU coreutils (including `timeout` and `sha256sum`) and grep. Packaging also uses GNU tar and gzip. Install the standard [Godot 4.7.2 stable editor](https://github.com/godotengine/godot-builds/releases/tag/4.7.2-stable). The runner checks the engine version because terrain tests depend on its noise and hash behavior. Paths may contain spaces.
+Use Linux x86-64 with Bash, GNU coreutils (including `timeout` and `sha256sum`) and grep. Packaging also uses GNU tar and gzip. Install the standard [Godot 4.8 stable editor](https://github.com/godotengine/godot-builds/releases/tag/4.8-stable). The runner checks the engine version because terrain tests depend on its noise and hash behavior. Paths may contain spaces.
 
 ```sh
 ./dev help
@@ -43,7 +43,7 @@ Each automated engine process gets fresh XDG data. Logs and captures are under t
 
 ## Linux export
 
-Install the matching Linux release template via Godot’s export template manager or extract `templates/linux_release.x86_64` from the standard 4.7.2 template archive. Place it in the Godot data directory under `godot/export_templates/4.7.2.stable/` or point `GODOT_TEMPLATES` to the folder containing the file. By default the data directory is `~/.local/share` on Linux.
+Install the matching Linux release template via Godot’s export template manager or extract `templates/linux_release.x86_64` from the standard 4.8 template archive. Place it in the Godot data directory under `godot/export_templates/4.8.stable/` or point `GODOT_TEMPLATES` to the folder containing the file. By default the data directory is `~/.local/share` on Linux.
 
 ```sh
 ./dev build
@@ -57,4 +57,4 @@ XDG_DATA_HOME="$(mktemp -d)" "$dest/Windhalos/Play.sh" --resolution 1280x720 --d
 
 Look for the final `END` line with `failures=0` and no engine or script errors. `build` produces `builds/Windhalos.x86_64` with the resource pack embedded. `package` rebuilds and includes launch instructions, launcher, notices and internal checksums. Archive entries omit local user and group names. Use the checksum accompanying that specific build because Godot can assign a different node ID when exporting the scene. The [preset](../game/export_presets.cfg) includes raw `*.bin` files. Missing stone, traveler or font export entries fail the build. Keep local outputs out of Git.
 
-[Linux CI](../.github/workflows/linux.yml) pins checkout and verifies both official downloads with SHA-512. It runs a cold import, headless suite, Linux export and clean-tree check. It has read-only repository permissions. It does not publish, upload packages or run GPU tests.
+[Linux CI](../.github/workflows/linux.yml) pins checkout and verifies both official downloads with SHA-256. It runs a cold import, headless suite, Linux export and clean-tree check. It has read-only repository permissions. It does not publish, upload packages or run GPU tests.
