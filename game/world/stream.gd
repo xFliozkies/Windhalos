@@ -1,0 +1,175 @@
+extends Node3D
+const Batch=preload("batch.gd")
+const Atlas=preload("atlas.gd")
+const WIDTH=48
+var changes={}
+var pins=[]
+var elapsed=0.
+var field
+var lib
+var mat=ShaderMaterial.new()
+var active={}
+var pending={}
+var queue=[]
+var anchor=Vector2i.ZERO
+var last=Vector2(1e8,1e8)
+var rings=[]
+var quality=2
+var jobs=0
+var work_ms=0.
+var max_ms=0.
+var removed=0
+var distance_limit=720
+var ready_to_walk=false
+var horizon
+var horizon_job={}
+var coverage=Image.create(96,96,false,Image.FORMAT_R8)
+var mask=ImageTexture.create_from_image(coverage)
+var distant=ShaderMaterial.new()
+
+# A second, coarser elevation shell remains visible under pending terrain.
+# Only its shader samples the occupancy map. The near material keeps early Z.
+func backdrop(job):
+	var key=job.key
+	var b=Batch.new(field,float(key.x)*WIDTH,float(key.y)*WIDTH)
+	job.data=b.ground(1152.,144)
+	job.builder=b
+
+func update_shell(pos):
+	var changed=false
+	if not horizon_job.is_empty() and WorkerThreadPool.is_task_completed(horizon_job.task):
+		WorkerThreadPool.wait_for_task_completion(horizon_job.task)
+		if horizon:horizon.queue_free()
+		horizon=Node3D.new()
+		var d=horizon_job.key-anchor
+		horizon.position=Vector3(d.x*WIDTH,0.,d.y*WIDTH)
+		horizon_job.builder.add_ground(horizon,horizon_job.data,distant)
+		horizon.get_child(0).cast_shadow=0
+		add_child(horizon)
+		horizon_job={}
+		changed=true
+	if horizon_job.is_empty() and (not horizon or Vector2(horizon.position.x-pos.x,horizon.position.z-pos.z).length()>353.):
+		horizon_job={"key":anchor+Vector2i(roundi(pos.x/WIDTH),roundi(pos.z/WIDTH))}
+		horizon_job.task=WorkerThreadPool.add_task(backdrop.bind(horizon_job),true)
+	return changed
+
+func _ready():
+	mat.shader=preload("land.gdshader")
+	mat.set_shader_parameter("gesso",preload("../stone/gesso.png"))
+	distant.shader=Shader.new()
+	distant.shader.code=mat.shader.code.replace("void fragment(){","uniform sampler2D coverage: filter_nearest;\nvoid fragment(){ if(texture(coverage,(floor(p.xz/48.+.5)+48.5)/96.).r>.5)discard;")
+	distant.set_shader_parameter("gesso",preload("../stone/gesso.png"))
+	distant.set_shader_parameter("coverage",mask)
+	distance_limit=[438,555,694,840,1000][quality]
+
+func map_x(pos):return float(anchor.x)*WIDTH+pos.x
+func map_z(pos):return float(anchor.y)*WIDTH+pos.z
+
+func generate(slot):
+	var start=Time.get_ticks_usec()
+	var k:Vector2i=slot.key
+	var b=Batch.new(field,float(k.x)*WIDTH,float(k.y)*WIDTH)
+	var level:int=slot.level
+	slot.terrain=b.ground(24.,[80,36,16,8,5][level],true)
+	field.populate(b,level,[.45,.62,.83,1.,1.12][quality])
+	slot.batch=b
+	slot.ms=(Time.get_ticks_usec()-start)*.001
+
+func attach(slot):
+	var k=slot.key
+	var b=slot.batch
+	var root=Node3D.new()
+	root.position=Vector3((k.x-anchor.x)*WIDTH,0.,(k.y-anchor.y)*WIDTH)
+	b.add_ground(root,slot.terrain,mat,slot.level==0)
+	b.add_models(root,lib,slot.level==0,changes,pins,elapsed)
+	for line in b.channels:preload("rill.gd").build(root,line,Vector3(b.cx,0,b.cz))
+	if active.has(k):active[k].node.queue_free()
+	add_child(root)
+	active[k]={"channels":b.channels,"resources":b.resources,"node":root,"lod":slot.level,"rings":b.rings}
+	jobs+=1
+	work_ms+=slot.ms
+	max_ms=maxf(max_ms,slot.ms)
+
+func plan(pos:Vector3):
+	var eye=Vector2(pos.x,pos.z)
+	last=eye
+	queue.clear()
+	var n=ceili(distance_limit/48.)
+	var center=Vector2i((eye/48.).round())
+	for k in active.keys():
+		if (Vector2(k-anchor)*48.-eye).length()>distance_limit+75:
+			active[k].node.queue_free()
+			active.erase(k)
+			removed+=1
+	for j in range(-n,n+1):
+		for i in range(-n,n+1):
+			var rel=center+Vector2i(i,j)
+			var d=(Vector2(rel)*48.-eye).length()
+			if d>distance_limit:continue
+			var key=anchor+rel
+			if pending.has(key):continue
+			var level=0 if d<74. else (1 if d<113. else (2 if d<250 else (3 if d<425 else 4)))
+			if active.has(key):
+				var old=active[key].lod
+				if level==old or (level>old and d<[86,131,279,460,2000][old]):continue
+			queue.append({"key":key,"d":d,"level":level})
+	queue.sort_custom(func(a,b):return a.d<b.d)
+
+func tick(pos:Vector3,velocity:Vector3):
+	var predicted=pos+velocity*.56
+	var planned=last.distance_squared_to(Vector2(predicted.x,predicted.z))>100
+	if planned:plan(predicted)
+	var start=Time.get_ticks_usec()
+	var changed=update_shell(pos)
+	for k in pending.keys():
+		var s=pending[k]
+		if not WorkerThreadPool.is_task_completed(s.task):continue
+		WorkerThreadPool.wait_for_task_completion(s.task)
+		attach(s)
+		pending.erase(k)
+		changed=true
+		if Time.get_ticks_usec()-start> (8000 if not ready_to_walk else 2100):break
+	while queue.size() and pending.size()< (8 if not ready_to_walk else 4):
+		var s=queue.pop_front()
+		pending[s.key]=s
+		s.task=WorkerThreadPool.add_task(generate.bind(s))
+	if changed or planned:
+		coverage.fill(Color.BLACK)
+		for k in active:
+			var uv=k-anchor+Vector2i(48,48)
+			coverage.set_pixel(uv.x,uv.y,Color.WHITE)
+		mask.update(coverage)
+		rings.clear()
+		for chunk in active.values():
+			var p=chunk.node.position
+			for r in chunk.rings:rings.append(p+r)
+	if not ready_to_walk and horizon and active.size()>40 and (queue.is_empty() or queue[0].d>380.):ready_to_walk=true
+
+func rebase(pos:Vector3)->Vector3:
+	if absf(pos.x)<384 and absf(pos.z)<384:return Vector3.ZERO
+	var offset=Vector2i(roundi(pos.x/48.),roundi(pos.z/48.))
+	anchor+=offset
+	var delta=Vector3(offset.x*48.,0,offset.y*48.)
+	if horizon:horizon.position-=delta
+	for item in active.values():item.node.position-=delta
+	last=Vector2(1e8,1e8)
+	return delta
+
+func _exit_tree():
+	if horizon_job.has("task"):WorkerThreadPool.wait_for_task_completion(horizon_job.task)
+	for item in pending.values():WorkerThreadPool.wait_for_task_completion(item.task)
+
+func water_at(x,z,radius=.65):
+	var q=Vector2(x,z)
+	for chunk in active.values():
+		for line in chunk.channels:
+			for i in range(1,line.size()):
+				var a=line[i-1]
+				var b=line[i]
+				var start=Vector2(a.x,a.z)
+				var d=Vector2(b.x,b.z)-start
+				var t=clampf((q-start).dot(d)/d.length_squared(),0,1)
+				if q.distance_to(start+d*t)<radius:
+					var level=lerpf(a.y,b.y,t)+.135
+					return [level,maxf(0,level-field.height(x,z)),d.normalized()]
+	return []

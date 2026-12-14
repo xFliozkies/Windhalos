@@ -1,0 +1,23 @@
+# Save compatibility
+
+[main.gd](../game/main.gd) keeps the application name **Windhalos**. On Linux the usual data root is `$XDG_DATA_HOME/godot/app_userdata/Windhalos/`, defaulting to `~/.local/share/godot/app_userdata/Windhalos/`.
+
+Close the game before making a backup. Copy the entire Windhalos directory to a safe place. To restore, keep the current directory as a separate backup before replacing anything. For experiments use `XDG_DATA_HOME="$(mktemp -d)" ./dev run`. Never send personal save files in a report.
+
+## Record lifecycle
+
+- Normal play uses `user://Living/`. On startup the game copies missing root-level `options.dat` and `valley-*.dat` files there. Existing Living slots win. The old files remain separate.
+- `options.dat` holds preferences and last seed. `valley-<seed>.dat` owns that world. The filename supplies the seed. Records use Godot Variant serialization. `enter` accepts versions 1 and 2, sets version 2 in memory and merges missing field defaults. The first-person preference resets on entry.
+- Normal saves include location (global X, Z, pitch, yaw), altitude, momentum, flight, time of day, discoveries, bells, pins, active seconds, damage, scars, changed identities, sites, inventory, hotbar selection, tint, pinned recipe and tracked chest. The pack has 36 slots. A chest has 18. Water travels with each bucket.
+- `save` writes a temporary slot, flushes, closes and renames it. The explicit **Return to grove** path writes the repositioned record directly before entry. Pause, leaving, timed saves and successful field actions can update disk. The bounded garden does not persist journey changes.
+- Supplying game arguments after `--` selects `user://qa-II/`. Test modes start from scratch unless they request reload. Manual QA launches can overwrite one another. `./dev test` and scripted visual commands supply fresh process-specific directories.
+
+## What makes a removal permanent
+
+[Batch.add_models](../game/world/batch.gd) constructs a key from chunk center X/Z, catalog group, original variant and local X/Z rounded to millimetres. The seed is implicit in the slot. Keep that exact format, order, random sequence and Emerald substitution mapping. Both visible levels use the same transform source. A harvested instance gets zero scale and loses its solid body.
+
+[Work.apply](../game/field/work.gd) records trees and boulders indefinitely. Other wild finds replenish after 360 active seconds. A tree’s stump and loot are committed at contact, separately from its falling visual. Constructed objects and drops use global coordinates and a per-record serial. A watered cutting and a planted sapling advance on the play clock. No inventory operation should change terrain.
+
+## Testing
+
+`./dev test gameplay` exercises a synthetic first-edition slot through the title and checks the disk upgrade. `./dev test integration outing` also copies a newly earned record into a fresh Living directory, starts a second process and checks seed, view, position, pack, depletion, collision, chest and garden. The visibility assertions need a real renderer. `./dev test integration proof` covers rebasing, eviction, another seed, Low reload and timed recovery. If a future change breaks old identities, provide a versioned migration and a disposable regression fixture.

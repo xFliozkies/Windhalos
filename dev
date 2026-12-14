@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# Windhalos contributor entry point. Only interactive launches use normal user data.
+set -euo pipefail
+help_text() {
+    cat <<'HELP'
+Windhalos · Linux x86-64 · Godot 4.7.2 stable
+  ./dev help | doctor                  Commands or dependency report
+  ./dev setup                          Import the project
+  ./dev run [Godot flags] [-- args]    Play (try ./dev run -- emerald)
+  ./dev editor [Godot flags]           Open the project
+  ./dev test                           All headless checks
+  ./dev test world | gameplay | physics | biome emerald
+  ./dev test integration [journey|safety|proof|outing|alt|orchid|landing]
+  ./dev benchmark [profile|presets|garden|flora]
+  ./dev showroom [catalog|plates|emerald|studio|previews]
+  ./dev capture [views|shoot|survey|rocks|menu|still|cross|flightpass|soar|tracking]
+  ./dev build | package                Export Linux or rebuild and archive
+Set GODOT to a binary path. Integration and visuals need a Vulkan display.
+Automated logs and captures go to artifacts/. Exports go to builds/.
+HELP
+}
+die() { printf 'dev: %s\n' "$*" >&2; exit 1; }
+usage() { help_text >&2; exit 2; }
+cmd=${1:-help}
+if (($#)); then shift; fi
+case "$cmd" in
+    help|-h|--help) help_text; exit ;;
+    doctor|setup|build|package) (($# == 0)) || usage ;;
+    run|editor|test|benchmark|showroom|capture) ;;
+    *) usage ;;
+esac
+
+godot=${GODOT:-godot}
+if [[ $godot == */* ]]; then godot=$(realpath -m -- "$godot"); fi
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+root=$PWD
+project="$root/game"
+template_dir=${GODOT_TEMPLATES:-${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.7.2.stable}
+template="$template_dir/linux_release.x86_64"
+scratch=$(mktemp -d -- "${TMPDIR:-/tmp}/windhalos.XXXXXXXX")
+scratch=$(realpath "$scratch")
+trap 'rm -rf -- "$scratch"' EXIT
+out=""
+profile=""
+# Create each log directory once per invocation. Never reuse a previous run's results.
+outputs() {
+    if [[ -z $out ]]; then
+        mkdir -p "$root/artifacts/$cmd"
+        out=$(mktemp -d "$root/artifacts/$cmd/run.XXXXXXXX")
+        echo "Output: $out"
+    fi
+}
+display_required() {
+    [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]] || die "A Vulkan desktop is required for $cmd."
+}
+
+# checked <label> <required output regex> <command...>
+# Keep a distinct save directory for every process, even when testing reloads.
+checked() {
+    local name=$1 marker=$2 status=0
+    shift 2
+    outputs
+    local log="$out/$name.log"
+    profile=$(mktemp -d "$scratch/data.XXXXXXXX")
+    touch "$profile/.windhalos-test"
+    if [[ $name == export ]]; then
+        local templates="$profile/godot/export_templates/4.7.2.stable"
+        mkdir -p "$templates"
+        cp -- "$template" "$templates/"
+        printf '4.7.2.stable\n' >"$templates/version.txt"
+    elif [[ $name == restore ]]; then
+        local living="$profile/godot/app_userdata/Windhalos/Living"
+        mkdir -p "$living"
+        cp -- "$fixture" "$living/valley-74.dat"
+    fi
+    echo "Running $name"
+    XDG_DATA_HOME="$profile" WINDHALOS_TEST_HOME="$profile" WINDHALOS_OUTPUT="$out" \
+        XDG_CONFIG_HOME="$profile/config" XDG_CACHE_HOME="$profile/cache" \
+        timeout -k 10s "${WINDHALOS_TIMEOUT:-600}" "$@" >"$log" 2>&1 || status=$?
+    if ((status)) || grep -Eq 'ERROR:|^FAIL([ :]|$)|^SCRIPT ERROR|handle_crash:|^FATAL:' "$log" || ! grep -Eq "$marker" "$log"; then
+        tail -n 35 "$log" >&2
+        echo "Failed $name (exit $status, expected /$marker/ and no errors). See $log" >&2
+        if ((status)); then exit "$status"; fi
+        exit 1
+    fi
+    grep -E '^(WARNING|TOTAL|END |RESTORE |PERF |FRAME |PASS landing|VIEWS COMPLETE|DEVICE |SCAN )' "$log" || true
+    echo "OK $name"
+}
+
+command -v "$godot" >/dev/null || die "Godot missing. Install 4.7.2 stable or set GODOT."
+command -v timeout >/dev/null || die "Missing timeout. Install GNU coreutils."
+version=$(XDG_DATA_HOME="$scratch/version" timeout -k 5s 30s "$godot" --version)
+[[ $version == 4.7.2.stable* ]] || die "Expected Godot 4.7.2 stable, found $version."
+engine=("$godot" --path "$project")
+headless=("${engine[@]}" --headless)
+video=(--resolution 1280x720 --disable-vsync --audio-driver Dummy)
+setup() {
+    checked import 'DONE.*loading_editor_layout' "${headless[@]}" --import
+}
+case "$cmd" in
+    doctor)
+        echo "Godot $version ($godot), $(uname -sm)"
+        echo "Renderer: Forward+ / Vulkan"
+        if [[ -r $template ]]; then echo "Linux release: $template"; else echo "Missing Linux release template for build: $template"; fi
+        for dep in timeout sha256sum tar gzip grep; do command -v "$dep" || die "Missing $dep"; done
+        if [[ -n ${DISPLAY:-} || -n ${WAYLAND_DISPLAY:-} ]]; then
+            checked graphics '^DEVICE .* / forward_plus / vulkan$' "${engine[@]}" --audio-driver Dummy --script "$root/tools/device.gd"
+        else
+            echo "No display. Graphics probe skipped. Headless tests are available."
+        fi
+        python=${PYTHON:-python3}
+        if command -v "$python" >/dev/null; then
+            "$python" --version
+            "$python" -c 'import sys, importlib.metadata as m
+for line in open(sys.argv[1]):
+    name, wanted = line.strip().split("==")
+    try: found = m.version(name)
+    except m.PackageNotFoundError: found = "missing"
+    print(f"Optional {name} {found} (generator pin {wanted})")' tools/requirements.txt
+        else echo "Optional Python unavailable. Only asset tools need it."; fi
+        ;;
+    setup) setup ;;
+    run|editor)
+        if [[ ! -f game/.godot/uid_cache.bin ]]; then setup; fi
+        if [[ $cmd == editor ]]; then set -- --editor "$@"; fi
+        "${engine[@]}" "$@"
+        ;;
+    test) source tests/suite.sh; suite "$@" ;;
+    build|package) source tools/build.sh; build_linux; if [[ $cmd == package ]]; then package_linux; fi ;;
+    benchmark|showroom|capture) source tools/visual.sh; visual "$@" ;;
+esac

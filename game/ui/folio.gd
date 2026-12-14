@@ -1,0 +1,484 @@
+extends Control
+# Logical canvas. Menu rows share a single pointer / keyboard action table.
+var game
+var rows=[]
+var index=0
+var state="loading"
+var previous="title"
+var draft=""
+var title=preload("cinzel.ttf")
+var body=preload("manrope.ttf")
+var cream=Color("fff5de")
+var gold=Color("ffd783")
+var quiet=Color("c6d5d7")
+var fade=GradientTexture2D.new()
+var footer=GradientTexture2D.new()
+var message=""
+var life=0.
+var show_hud=true
+var zoom=1.
+var margin=Vector2.ZERO
+var top=0.
+var gap=56.
+var seed_names=[]
+var wide=1600.
+var highlight=0.
+var heights=900.
+const PRESETS=["Low","Medium","High","Ultra","Cinematic"]
+
+func _ready():
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_filter=MOUSE_FILTER_IGNORE
+	fade.width=600
+	fade.gradient=Gradient.new()
+	fade.gradient.offsets=PackedFloat32Array([0.,.33,.72,1.])
+	fade.gradient.colors=PackedColorArray([Color("06111dfb"),Color("07131ede"),Color("07152073"),Color("08162100")])
+	footer.gradient=Gradient.new()
+	footer.gradient.colors=PackedColorArray([Color("040c17a0"),Color("04101a00")])
+	footer.fill_from=Vector2(.5,1.)
+	footer.fill_to=Vector2(.5,0.)
+func say(t,d=3.6):
+	message=t
+	life=d
+
+func page(p):
+	if p=="settings" or p=="journal" or p=="seed":previous=state
+	state=p
+	index=0
+	gap=61.
+	top=382.
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if p in ["play","photo"] and not game.testing else Input.MOUSE_MODE_VISIBLE
+	match state:
+		"title":
+			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit"]
+		"seed":
+			draft=str(game.code)
+			top=384.
+			rows=["Enter world","Random seed","Back"]
+			seed_names=game.saves()
+			for s in seed_names:rows.append("Seed   "+s)
+			gap=51.
+		"pause":
+			rows=["Resume","Field journal","Photo mode","Settings","Return to grove","Save & leave"]
+			if game.benchmark:rows[5]="Leave benchmark"
+		"settings":
+			top=245.
+			gap=57.
+			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Back"]
+		"journal":
+			top=764.
+			rows=["Back"]
+		_:rows=[]
+	highlight=index
+	queue_redraw()
+
+func activate(dir=1):
+	match state:
+		"title":
+			match index:
+				0:game.enter(game.code)
+				1:page("seed")
+				2:page("settings")
+				3:game.showroom()
+				4:game.enter(74,true)
+				5:game.shutdown()
+		"pause":
+			match index:
+				0:page("play")
+				1:page("journal")
+				2:page("photo")
+				3:page("settings")
+				4:game.home()
+				5:game.leave()
+		"settings":
+			var p=game.prefs
+			match index:
+				0:p.quality=posmod(int(p.quality)+dir,5)
+				1:p.fov=clampi(p.fov+dir*3,48,93)
+				2:p.sense=clampi(p.sense+dir,1,20)
+				3:p.invert=not p.invert
+				4:p.sound=clampi(p.sound+dir*5,0,100)
+				5:p.music=clampi(p.music+dir*5,0,100)
+				6:p.still=not p.still
+				7:p.large=not p.large
+				8:page(previous)
+			game.apply_prefs()
+		"seed":
+			match index:
+				0:game.enter(clampi(draft.to_int(),0,999999999))
+				1:draft=str(randi()%1000000000)
+				2:page(previous)
+				_:game.enter(seed_names[index-3].to_int())
+		"journal":page(previous)
+
+func handle(e):
+	if state=="journal" and e is InputEventKey and e.pressed and e.keycode==KEY_M:
+		var r=game.record
+		var caches=r.sites.keys().filter(func(k):return r.sites[k].kind=="chest")
+		caches.push_front("")
+		r.track=caches[posmod(caches.find(r.track)+1,caches.size())]
+	if rows.is_empty():return
+	if e is InputEventMouseMotion or e is InputEventMouseButton:
+		var pos=e.position/zoom-margin
+		var i=roundi((pos.y-top)/gap)
+		if pos.x>=74 and pos.x<=611 and i>=0 and i<rows.size():
+			index=i
+			if e is InputEventMouseButton and e.pressed:
+				if e.button_index in [1,4,5]:activate(-1 if e.button_index==5 or (state=="settings" and pos.x<449) else 1)
+	if e is InputEventKey and e.pressed:
+		match e.keycode:
+			KEY_UP,KEY_W:index=posmod(index-1,rows.size())
+			KEY_DOWN,KEY_S:index=posmod(index+1,rows.size())
+			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:activate()
+			KEY_LEFT,KEY_RIGHT:
+				if state=="settings":activate(1 if e.keycode==KEY_RIGHT else -1)
+			KEY_ESCAPE:
+				if state=="pause":page("play")
+				elif state!="title":page(previous)
+			_:
+				if state=="seed":
+					if e.keycode==KEY_BACKSPACE:draft=draft.left(-1)
+					elif e.unicode>=48 and e.unicode<=57 and draft.length()<9:draft+=char(e.unicode)
+					index=0
+
+func txt(t,x,y,sz,c,display=false,center=false):
+	var f=title if display else body
+	if game.prefs.large and sz<31:sz+=4
+	var pt=Vector2(x,y)
+	if center:pt.x-=f.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz).x*.5
+	draw_string_outline(f,pt,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,4,Color(0,0,.03,.34*c.a))
+	draw_string(f,pt,t,HORIZONTAL_ALIGNMENT_LEFT,-1,sz,c)
+func line(x,y,u,v,c,width=1.):
+	draw_line(Vector2(x,y),Vector2(u,v),c,width,true)
+func diamond(x,y,r,c,solid=false):
+	var pts=PackedVector2Array([Vector2(x,y-r*1.26),Vector2(x+r,y),Vector2(x,y+r*1.26),Vector2(x-r,y),Vector2(x,y-r*1.26)])
+	if solid:draw_colored_polygon(pts,c)
+	else:draw_polyline(pts,c,1.5,true)
+func crest(x,y,r):
+	var center=Vector2(x,y)
+	for k in 24:
+		var a=k*TAU/24.
+		var d=Vector2.from_angle(a)
+		draw_line(center+d*r*1.08,center+d*r*(1.54 if k%6==0 else 1.26 if k%3==0 else 1.15),gold,1.4,true)
+	for s in [1.,.84]:
+		draw_arc(center,r*s,0,TAU,74,gold,1.9 if s==1. else .85,true)
+	diamond(x,y,.51*r,gold)
+	diamond(x,y,.21*r,gold,true)
+
+func _process(dt):
+	highlight=lerpf(highlight,float(index),1.-exp(-dt*19.))
+	if state in ["play","photo"]:life=maxf(0.,life-dt)
+	queue_redraw()
+func _draw():
+	if not game:return
+	zoom=minf(size.x/1600.,size.y/900.)
+	if zoom<=0:return
+	wide=size.x/zoom
+	heights=size.y/zoom
+	margin=Vector2(0,(heights-900.)*.5)
+	draw_set_transform(margin*zoom,0,Vector2.ONE*zoom)
+	var mid=wide*.5
+	if state=="pack":
+		desk()
+		return
+	if state=="loading":
+		draw_rect(Rect2(-margin,Vector2(wide,heights)),Color("091923"))
+		crest(mid,383.,43.)
+		txt("Windhalos",mid,521,47,cream,true,true)
+		txt("C R O S S I N G    T H E    V E I L",mid,581,14,gold,false,true)
+		var ratio=0.
+		if game.world and game.world.has_method("tick"):ratio=minf(1.,game.world.active.size()/198.)
+		line(mid-111,630,mid+111,630,Color("35535a"),2.)
+		line(mid-111,630,mid-111+222.*ratio,630,gold,2.)
+		return
+	if state=="play" or state=="photo":
+		if not show_hud:return
+		if state=="photo":
+			if life>0:txt(message,mid,785,20,gold,false,true)
+			txt("PHOTO    /    O   Orbit    WASD   Move    QE   Rise    Wheel   Lens    T   Time    V   Weather    C   Traveler    H   HUD    Enter   Capture    Esc   Back",mid,842,18,cream,false,true)
+			return
+		var loc=game.pilot.position
+		var target=game.work.tracked
+		var distance=Vector2(loc.x-target.x,loc.z-target.z).length()
+		draw_texture_rect(footer,Rect2(0,heights-176-margin.y,wide,176),false)
+		belt(mid)
+		txt(game.area,50,827,28,cream,true)
+		txt("SEED   %d      /      %02d   BELLS"%[game.code,game.record.bells.size()],52,857,15,gold)
+		txt("I   Pack     J   Journal     P   Photo     Esc   Pause",wide-398,850,17,cream)
+		if target!=Vector3.INF:
+			var turn=wrapf(atan2(loc.x-target.x,loc.z-target.z)-game.cam.rotation.y,-PI,PI)
+			var u=mid-clampf(turn*175,-255.,255.)
+			line(mid-268,48,mid+268,48,Color(1,1,1,.39))
+			line(mid,44,mid,53,cream,2.)
+			diamond(u,48,8,Color("283444"),true)
+			diamond(u,48,9,gold)
+			diamond(u,48,3.2,gold,true)
+			txt("%d m"%roundi(distance),u,79,16,cream,false,true)
+			txt("Cache",u,102,16,cream,false,true)
+		if life>0:
+			var a=minf(life*1.7,1.)
+			txt(message,mid,739,25,Color(cream,a),true,true)
+		return
+	if state=="gallery":return
+	draw_texture_rect(fade,Rect2(0,-margin.y,1120 if state in ["settings","journal"] else 911,heights),false)
+	if state=="pause":
+		var key_help="F2   Rebind a play key     F3   Reset bindings"
+		if game.remap==0:key_help="Press original key    ·    Esc cancels"
+		elif game.remap>0:key_help="New key for "+OS.get_keycode_string(game.remap)+"    ·    Esc cancels"
+		txt(key_help,96,776,18,gold)
+	if state=="title" or state=="pause":
+		crest(143,157,33)
+		line(209,157,346,157,Color(gold,.72))
+		diamond(352,157,3,gold,true)
+		txt("Windhalos" if state=="title" else "At Rest",87,283,88,cream,true)
+		txt("T H E    S U N K E N    H I G H L A N D S" if state=="title" else game.area.to_upper(),98,322,16,gold)
+	else:
+		crest(119,97,19)
+		txt("W I N D H A L O S",172,103,17,gold)
+		txt({"seed":"Worlds","journal":"Field journal","settings":"Settings"}[state],90,185,54,cream,true)
+	if state=="seed":
+		txt("Type a seed number  ·  Existing worlds resume",99,245,20,quiet)
+		txt(draft+"_" if draft else "_",99,311,34,gold)
+		line(99,326,561,326,Color(gold,.54))
+	if state=="journal":
+		var r=game.record
+		txt(game.area,99,254,32,gold,true)
+		txt("SEED  %d      /      EAST  %d      NORTH  %d"%[game.code,game.mx(),-game.mz()],99,293,17,quiet)
+		txt("Gather on foot with E. Use I to craft and pin a goal.",99,358,22,cream)
+		txt("F takes flight or lands. E climbs and Q dives.",99,391,22,cream)
+		txt("B places a guide light. E rings a nearby bell.",99,424,22,cream)
+		txt("%d   Bells        %d   Lights        %d   Regions"%[r.bells.size(),r.pins.size(),r.areas.size()],99,489,21,gold)
+		for i in r.areas.size():txt(r.areas[i],99+256*(i%2),549+42*(i/2),21,cream)
+		txt("F5  View    + / −  Zoom    Shift  Run    Space  Jump",99,716,18,quiet)
+		draw_rect(Rect2(870,128,610,630),Color("081d2bd9"))
+		txt("Field notes",922,206,35,gold,true)
+		for j in 4:
+			icon(["reeds","flint","branch","lupine"][j],945,270+68*j,24)
+			txt(["Reeds • Follow the water’s edge","Flint • Blue shards among pale stones","Branches • Search beneath the canopy","Flowers • Shear a cutting, then water it"][j],990,278+68*j,19,cream)
+		if "Emerald Rainforest" in r.areas:txt("Mistbell • Shear near cascades. Blooms at dusk.",922,517,18,cream)
+		txt("Caches   /   M to cycle tracking",922,561,21,gold)
+		var n=0
+		for k in r.sites:
+			var a=r.sites[k]
+			if a.kind=="chest" and n<4:
+				txt("Cache %s    E %d     N %d"%[k.substr(4),a.x,-a.z],922,607+32*n,19,gold if k==r.track else cream)
+				n+=1
+	var settings=state=="settings"
+	var p=game.prefs
+	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off"]
+	var y=top+gap*highlight
+	line(57,y,94,y,gold,1.2)
+	diamond(109,y,6.3,gold,true)
+	for i in rows.size():
+		var sel=i==index
+		var c=gold if sel else cream
+		var row=top+i*gap
+		txt(rows[i],138 if sel else 132,row+8,24 if settings else 26,c)
+		if settings and i<8:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
+	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
+	txt("↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else ""),97,850,17,quiet)
+
+var searching=false
+var recipe_focus=false
+var scroll=0
+func icon(id,x,y,r):
+	var center=Vector2(x,y)
+	var oak=Color("b8653c")
+	var straw=Color("f8be5d")
+	var pale=Color("ffefc1")
+	var leaf=Color("77be68")
+	var sea=Color("4cd6bf")
+	var steel=Color("94b5cf")
+	var ink=Color("121e2c")
+	var n=id.trim_suffix(" cutting")
+	draw_circle(center+Vector2(1,3),r*.84,Color("09182560"))
+	match n:
+		"lupine","poppy","daisy","fern","myrtle","sapling","kapok sapling","fig sapling","laurel sapling","reeds","mistbell orchid":
+			for j in 3:
+				var v=Vector2((j-1)*.52,-.72)*r
+				draw_line(center+Vector2(0,r*.87),center+v,leaf,r*.102,true)
+				for s in [-1,1]:
+					draw_line(center+v*.34+Vector2(0,r*.55),center+v*.62+Vector2(s*r*.24,r*.32),leaf,r*.14,true)
+				if n in ["reeds","lupine"]:
+					for i in 5:draw_circle(center+v*(1.12-i*.14)+Vector2((i%2)*r*.13,0),r*(.112+.02*i),[Color("8d80ff"),Color("c2b4ff")][i%2] if n=="lupine" else straw)
+				else:
+					var color=pale if n in ["daisy","mistbell orchid"] else (Color("ff7949") if n=="poppy" else leaf)
+					for a in 5:draw_circle(center+v+Vector2.from_angle(a*TAU/5)*r*.18,r*.16,color)
+					draw_circle(center+v,r*.118,straw)
+			if id.ends_with("cutting"):diamond(x,y+r*.47,r*.22,gold,true)
+		"axe","hammer","branch","shears":
+			var v=Vector2(.59,-.71)*r
+			draw_line(center-v,center+v,oak,r*.24,true)
+			draw_line(center-v+Vector2(1,0),center+v,straw,r*.075,true)
+			var cross=Vector2(-v.y,v.x)
+			if id=="branch":draw_line(center,center+Vector2(-.22,-.69)*r,oak,r*.14,true)
+			elif id=="shears":
+				for i in [-1,1]:
+					draw_arc(center-v*.6+cross*.26*i,r*.231,0,TAU,18,gold,r*.083,true)
+					draw_line(center-v*.4+cross*.22*i,center+v-cross*i*.23,steel,r*.105,true)
+			else:
+				var top=center+v*.65
+				draw_line(top-cross*.54,top+cross*.69,steel,r*.47,true)
+				if id=="axe":draw_line(top+cross*.6-v*.47,top+cross*.6+v*.36,pale,r*.217,true)
+				diamond(top.x,top.y,.16*r,gold,true)
+		"stone","pebble","flint":
+			var points=PackedVector2Array()
+			for i in 7:points.append(center+Vector2.from_angle(i*.9)*Vector2(.91,.68)*r)
+			draw_colored_polygon(points,Color("537397") if id=="flint" else Color("aeaaa5"))
+			draw_colored_polygon([points[3],points[4],points[5],points[0],center],steel if id=="flint" else pale)
+		"binding":
+			for i in 4:draw_arc(center+Vector2(0,(i-2)*r*.19),r*.51,0,TAU,24,straw,r*.119,true)
+		"water","violet dye","coral dye","sun dye":
+			diamond(x,y,.59*r,Color(game.work.pack.dyes.get(id,"58dafa")),true)
+			diamond(x,y,.64*r,gold)
+			diamond(x-.12*r,y-.19*r,.122*r,pale,true)
+		"log","timber":
+			for i in [-1,1]:
+				var v=Vector2(r*.46,-r*.48)
+				var o=center+Vector2(.23,.21)*r*i
+				draw_line(o-v,o+v,oak,r*.51,true)
+				draw_circle(o-v,r*.262,straw)
+				draw_circle(o-v,r*.134,oak)
+		_:
+			if id=="bucket":draw_arc(center,r*.68,PI,TAU,24,steel,r*.109,true)
+			draw_rect(Rect2(center-Vector2(.8,.31)*r,Vector2(1.6,1.07)*r),steel if id=="stone planter" else oak)
+			for i in [-1,0,1]:
+				var v=center+Vector2(i*.51*r,0)
+				draw_line(v-Vector2(0,.31*r),v+Vector2(0,.76*r),Color("2f192d7a"),r*.067)
+			for i in [-.29,.58]:draw_line(center+Vector2(-.84,i)*r,center+Vector2(.84,i)*r,straw,r*.113)
+			if id=="chest":diamond(x,y+.13*r,r*.23,sea,true)
+func slot_position(i):
+	return Vector2(112+(i%9)*83,208+(i/9)*81+(22 if i>8 else 0)+(57 if i>=36 else 0))
+func slot(a,i,pt,w,on):
+	draw_rect(Rect2(pt,Vector2.ONE*w),Color("215058ed") if on else Color("102632ed"))
+	draw_rect(Rect2(pt,Vector2.ONE*w),gold if on else Color("628084a5"),false,2.5 if on else 1.)
+	if i<9:txt(str(i+1),pt.x+6,pt.y+17,13,cream if on else quiet)
+	if a.is_empty():return
+	icon(a.id,pt.x+w*.5,pt.y+w*.48,w*.31)
+	if a.n>1:txt(str(a.n),pt.x+w-18,pt.y+w-6,16,cream,false,true)
+	if a.id=="bucket":
+		for j in 4:draw_rect(Rect2(pt.x+7+j*w*.21,pt.y+w-9,w*.17,4),Color("57ebff") if a.water>j else quiet.darkened(.5))
+func belt(mid):
+	var w=game.work
+	var b=w.pack
+	var r=game.record
+	var s=66 if game.prefs.large else 59
+	var x=mid-s*4.5
+	for i in 9:slot(b.bag[i],i,Vector2(x+i*s,865-s),s-5,r.slot==i)
+	txt(b.held().capitalize(),mid,792,18,cream,false,true)
+	if game.glide:
+		txt("Q   Dive     E   Climb     F   "+("Resume" if game.pilot.landing else "Land"),mid,92,18,cream,false,true)
+	elif w.prompt!="":
+		var t=("E    " if not w.ghost else "")+w.prompt
+		var size=body.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x+46
+		draw_rect(Rect2(mid-size*.5,632,size,43),Color("0a1d2add"))
+		txt(t,mid,661,20,gold,false,true)
+	if r.pin!="":
+		txt(r.pin.capitalize(),58,74,24,gold,true)
+		var j=0
+		for k in b.recipes[r.pin][0]:
+			txt("%s   %d / %d"%[k.capitalize(),b.count(k),b.recipes[r.pin][0][k]],58,108+j*28,18,cream)
+			j+=1
+func matches():
+	var b=game.work.pack
+	return b.recipes.keys().filter(func(k):return b.filter.is_empty() or b.filter.to_lower() in k)
+func desk():
+	var b=game.work.pack
+	draw_rect(Rect2(-margin,Vector2(wide,heights)),Color("05131ddd"))
+	draw_rect(Rect2(75,68,1450,759),Color("0a1f2bf5"))
+	draw_rect(Rect2(75,68,1450,759),Color("b39967"),false,1.4)
+	crest(134,132,21)
+	txt("Field pack",189,147,44,cream,true)
+	txt("1 – 9     QUICK ACCESS",602,146,15,gold)
+	line(899,118,899,776,Color("45565b"))
+	for i in 36+b.chest.size():
+		slot(b.get_item(i),i,slot_position(i),74,i==b.focus)
+		if b.selected==i:draw_rect(Rect2(slot_position(i)+Vector2.ONE*5,Vector2.ONE*64),Color("41dcbd"),false,3.)
+	if b.chest.size():
+		txt("Cache    ·    %d / 18"%(18-b.chest.count({})),112,593,19,gold)
+	else:
+		txt("Select two slots to move, merge or swap.",116,619,21,quiet)
+		txt("Right click splits a stack or pours one measure into a bucket.",116,658,19,quiet)
+		txt("Shift click transfers to a cache.  G drops a stack.",116,696,19,quiet)
+	var a=b.get_item(b.focus)
+	if a.size():txt(a.id.capitalize()+"    %d / %d"%[a.n,b.limit(a.id)]+("    Water %d / 4"%a.water if a.id=="bucket" else ""),114,799,20,cream)
+	txt("Workshop",945,149,39,gold if recipe_focus else cream,true)
+	txt("/   "+(b.filter+"_" if searching else (b.filter if b.filter!="" else "Search")),1280,145,19,gold)
+	var m=matches()
+	for i in mini(12,m.size()):
+		var k=m[i]
+		var x=942+269*(i%2)
+		var y=184+51*(i/2)
+		if b.recipe==k:draw_rect(Rect2(x,y,258,47),Color("215058"))
+		icon(k,x+25,y+25,17)
+		txt(k.capitalize(),x+54,y+31,18,gold if b.recipe==k else cream)
+		if b.possible(k):diamond(x+241,y+23,5,gold,true)
+	line(946,505,1476,505,Color("897952"))
+	if m.is_empty():txt("No matching recipe",960,253,21,gold)
+	var d=b.recipes[b.recipe]
+	txt(b.recipe.capitalize()+("   × 4" if b.recipe=="timber" else ""),946,552,26,gold,true)
+	txt(d[1],946,584,18,quiet)
+	var n=0
+	for k in d[0]:
+		var count=b.count(k)
+		var req=d[0][k]
+		txt("%s    %d / %d   %s"%[k.capitalize(),count,req,"" if count>=req else "Need "+str(req-count)],950,623+n*29,18,cream if count>=req else Color("ff996c"))
+		n+=1
+	draw_rect(Rect2(946,704,320,54),Color("16716f" if b.possible(b.recipe) else "30404b"))
+	txt("Craft   [Space]    ·    %d possible"%b.possible(b.recipe),966,739,19,cream)
+	txt(("Unpin" if b.r.pin==b.recipe else "Pin goal")+"   [P]",1308,738,19,gold)
+	txt(b.status,948,798,19,gold)
+	txt("Esc   Back       Tab   Change panel       Arrows   Browse       Enter   Move       Shift   Transfer       X   Split       G   Drop",112,866,17,cream)
+func pack_input(e):
+	var b=game.work.pack
+	var m=matches()
+	if e is InputEventMouseMotion or e is InputEventMouseButton:
+		var pt=e.position/zoom-margin
+		var click=e is InputEventMouseButton and e.pressed
+		for i in 36+b.chest.size():
+			if Rect2(slot_position(i),Vector2.ONE*74).has_point(pt):
+				b.focus=i
+				if click and e.button_index in [1,2]:b.click(i,e.button_index==2,e.shift_pressed)
+				return
+		if not click or e.button_index!=1:return
+		searching=Rect2(1260,102,235,63).has_point(pt)
+		for i in m.size():
+			if Rect2(942+269*(i%2),184+51*(i/2),258,47).has_point(pt):b.recipe=m[i]
+		if Rect2(946,704,320,54).has_point(pt):make_item()
+		if Rect2(1280,699,210,58).has_point(pt):pin()
+	if e is InputEventKey and e.pressed and not e.echo:
+		if searching:
+			match e.keycode:
+				KEY_ESCAPE,KEY_ENTER:searching=false
+				KEY_BACKSPACE:b.filter=b.filter.left(-1)
+				_:
+					if e.unicode>=32 and b.filter.length()<12:b.filter+=char(e.unicode)
+			if matches().size():b.recipe=matches()[0]
+			return
+		match e.keycode:
+			KEY_ESCAPE,KEY_I:
+				b.selected=-1
+				b.chest=[]
+				b.focus=0
+				b.status=""
+				game.save()
+				page("play")
+			KEY_TAB:recipe_focus=not recipe_focus
+			KEY_SLASH:searching=true
+			KEY_SPACE:make_item()
+			KEY_P:pin()
+			KEY_G:game.work.drop(b.focus)
+			KEY_ENTER,KEY_X:b.click(b.focus,e.keycode==KEY_X,e.shift_pressed)
+			KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN:
+				var step={KEY_LEFT:-1,KEY_RIGHT:1,KEY_UP:-1,KEY_DOWN:1}[e.keycode]
+				if e.keycode in [KEY_UP,KEY_DOWN]:step*=2 if recipe_focus else 9
+				if recipe_focus and m.size():b.recipe=m[posmod(m.find(b.recipe)+step,m.size())]
+				else:b.focus=posmod(b.focus+step,36+b.chest.size())
+func make_item():
+	var b=game.work.pack
+	b.selected=-1
+	if matches().is_empty():return
+	if b.craft(b.recipe):game.music.play("lyre",.75,1.33)
+func pin():
+	var b=game.work.pack
+	b.r.pin="" if b.recipe==b.r.pin else b.recipe

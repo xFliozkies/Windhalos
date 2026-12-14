@@ -1,0 +1,33 @@
+# Find a feature
+
+Start in the repository root. [game/project.godot](../game/project.godot) sets the application name, renderer and main scene. [main.tscn](../game/main.tscn) attaches [main.gd](../game/main.gd) to a Node3D. Its `_ready()` selects the save shelf, loads preferences, creates the traveler, environment, audio and interface, then dispatches a journey or developer mode. `enter()` creates the record, terrain and field tools. `_process()` handles streaming and camera updates. `_physics_process()` drives the pilot and interactions during play.
+
+## Task map
+
+Run commands from the repository root. The integration, capture, benchmark and interactive showroom commands need a Vulkan display.
+
+| Task | Start here | Follow through | Quickest useful check |
+| --- | --- | --- | --- |
+| Region, elevation or spring | [atlas.gd](../game/world/atlas.gd) · `region`, `height`, `emerald`, `spring` | [Grove profile](../game/world/bench.gd), [distribution fixture](../tests/emerald/scan.gd) | `./dev test biome emerald` |
+| Terrain seam | [verify.gd](../game/world/verify.gd) · `_init`, 83 edge heights and normals | [batch.gd](../game/world/batch.gd) · `ground` | `./dev test world` |
+| Placement, keys, changes and rebase | [batch.gd](../game/world/batch.gd) · `place`, `add_models` | [stream.gd](../game/world/stream.gd) · `plan`, `attach`, `rebase`, [proof](../game/field/proof.gd) · `durable` | `./dev test gameplay`, then `./dev test integration proof` |
+| Stream seam, water and rushing sound | [rill.gd](../game/world/rill.gd) · `build` | [ribbon shader](../game/world/rill.gdshader), [lake shader](../game/sky/water.gdshader), [water_at](../game/world/stream.gd), [reverse order](../tests/emerald/check.gd) | `./dev test biome emerald` |
+| Mistbell Orchid | [work.gd](../game/field/work.gd) · `apply` for cuttings, `sync` for growth and glow | [plants.gd](../game/flora/plants.gd) · `rainforest(7)`, [atlas](../game/world/atlas.gd) · `populate`, [gear](../game/field/gear.gd) · `make`, [proof](../game/field/proof.gd) · `orchid` | `./dev test integration orchid` |
+| Trees, ground cover and variants | [catalog.gd](../game/catalog.gd) · `groups`, `mesh` | [trees](../game/canopy/trees.gd) · `rain_tree`, [quarry](../game/stone/quarry.gd), [grass](../game/stone/grass.gdshader), [petals](../game/flora/petals.gdshader) | `./dev showroom catalog`, then `./dev showroom emerald` |
+| F5, movement and flight | [main.gd](../game/main.gd) · `enter`, `_input` → `KEY_F5` flips `pilot.first` | [pilot.gd](../game/traveler/pilot.gd) · `camera`, `flight`, `approach`, [Sola](../game/traveler/sola.gd) · `animate`, [wings](../game/traveler/wing.gd) | `./dev test integration journey` |
+| Landing or physical contact | [pilot.gd](../game/traveler/pilot.gd) · `approach`, `clear_wings` | [solids](../game/world/solid.gd), [sweeps](../game/field/impacts.gd), [touchdown](../tests/landing.gd) | `./dev test physics`, then `./dev test integration landing` |
+| Gathering, tools, water, planting | [work.gd](../game/field/work.gd) · `aim`, `start`, `tick`, `apply` | [gear](../game/field/gear.gd), [forage](../game/world/forage.gd) | `./dev test integration safety` |
+| Recipes, pack, chests | [pack.gd](../game/field/pack.gd) · `craft`, `click` | [folio](../game/ui/folio.gd) · `pack_input`, [unit checks](../game/field/verify.gd) | `./dev test gameplay` |
+| Save migration and reload | [main.gd](../game/main.gd) · `_ready`, `enter`, `save` | [restore check](../tests/restore.gd), [record format](SAVES.md) | `./dev test gameplay`, then `./dev test integration outing` |
+| Menus, journal, photo | [folio.gd](../game/ui/folio.gd) · `page`, `activate`, `_draw` | [main.gd](../game/main.gd) · `begin_photo`, `free_camera`, `snap` | `./dev capture menu`, `./dev capture` |
+| Bells, guides and updrafts | [main.gd](../game/main.gd) · `ring`, `mark_trail`, `markers` | [halos](../game/shrines/halos.gd), [pilot](../game/traveler/pilot.gd) | `./dev test integration journey` |
+| Lighting, presets, ambience | [heavens.gd](../game/sky/heavens.gd) · `refresh` | [life](../game/sky/life.gd), [music](../game/sound/music.gd), [main](../game/main.gd) · `apply_prefs` | `./dev capture shoot` |
+| Showroom or bounded benchmark | [gallery.gd](../game/gallery.gd) · `pick`, `plates` | [garden](../game/world/garden.gd), [views](../tools/views.gd) | `./dev showroom`, `./dev benchmark garden` |
+| Tooling and packaging | [dev](../dev) | [suite](../tests/suite.sh), [visual commands](../tools/visual.sh), [build](../tools/build.sh), [preset](../game/export_presets.cfg), [CI](../.github/workflows/linux.yml) | `./dev doctor`, `./dev package` |
+
+## Guides
+
+- [Playing and finding Emerald](PLAY.md) · [Status](STATUS.md) · [Roadmap](ROADMAP.md)
+- [World generation and streaming](WORLD.md) · [Biome authoring](BIOMES.md) · [Save compatibility](SAVES.md) · [Technical decisions](DECISIONS.md)
+- [Assets and regeneration](ASSETS.md) · [Visual standards and benchmarks](VISUALS.md)
+- [Setup, testing and packaging](DEVELOPMENT.md) · [Contributing](../CONTRIBUTING.md) · [Credits](../CREDITS.md)

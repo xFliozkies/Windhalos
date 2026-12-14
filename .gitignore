@@ -1,0 +1,11 @@
+/game/.godot/
+/game/.import/
+/game/export_credentials.cfg
+/game/override.cfg
+/artifacts/
+/builds/
+/.local/
+/.venv/
+__pycache__/
+*.pyc
+.DS_Store

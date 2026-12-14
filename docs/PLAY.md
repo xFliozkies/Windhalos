@@ -1,0 +1,45 @@
+# A field guide to Windhalos
+
+On Linux x86-64 with a Vulkan display, run `./Play.sh` from the extracted package. You can verify the files first with `sha256sum -c SHA256SUMS`. If the script lost its permissions, run `chmod +x Play.sh Windhalos.x86_64`. The executable contains the game. Keep the credits and licenses with it.
+
+Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 999999999. Entering the same number resumes that slot. All seeds begin in Sunlake Grove. The title looks out over seed 74.
+
+Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
+
+## Moving and looking
+
+| What you want to do | Controls |
+| --- | --- |
+| Move, run, jump | WASD, Shift, Space. Steer with the mouse. |
+| Fly | F launches or deploys in the air. Steer with WASD and the mouse. E climbs, Q dives and Shift speeds up. |
+| Land | Press F and steer toward clear ground. F again before contact cancels. |
+| Swim | Walk into deep water. Steer with WASD. F lifts off if there is room. |
+| Change view | F5 switches first and third person. Minus and equals adjust chase distance. |
+| Select equipment | 1–9 or wheel. Move items into the top row of the pack first. |
+| Use, pick up, open or fill | Left click or E on foot. E favors a silent bell within 6 m. Use left click to gather nearby. |
+| Place a planter, chest or sapling | Right click previews, R rotates, left click confirms, Esc cancels. X lifts an empty planter or chest. |
+| Drop a stack or place a guide | G or B on clear dry ground. |
+| Read journal or mark caches | J, then M cycles cache tracking and off. |
+| Pack, pause, hide HUD, fullscreen | I or Tab, Esc, H, F11. |
+| Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. F3 resets. Prompts show defaults. |
+
+Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Hold T to advance time or V to change weather. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.
+
+## A garden from an empty pack
+
+1. Look down for the gold ring. Collect two branches, three flints and four clumps of shoreline reeds. Each clump gives three stems.
+2. Press I. Make six bindings, an axe and shears. Use the shears on a lupine or a Mistbell Orchid for a cutting.
+3. Equip the axe and strike a tree three times. Wait for each swing to finish. Collect five logs near the stump. Keep the axe selected and craft timber three times for twelve pieces. Make a bucket, planter and chest.
+4. Select the bucket by the lake or stream and use it to fill four measures. Right click with the bucket to pour one away.
+5. Place the planter off the path, on dry, gently sloping ground. Use the cutting on it, then use the full bucket. After 65 seconds in play, collect three blooms. An uncut bloom is a display you can retrieve. Dyes use two matching lupines, poppies or daisies and a measure of water. Use a dye to tint Sola’s trim.
+6. Set down the chest and use it to store supplies. A sapling takes 220 seconds to mature. Trees and freestanding boulders stay gone. Loose resources and wild plants return after 360 seconds of play. Time away costs nothing.
+
+For stone, make a hammer from a pebble, branch and binding. Break a freestanding boulder in three hits. Four stones make a stone planter. Cliffs and the terrain stay fixed.
+
+**Pack shortcuts.** Click a source then a destination to move, swap or merge. Right click a source to split and a destination for one. Shift-click transfers with a chest open. Select a bucket and right click another to pour one measure, or right click the source and left click the destination for as much as fits. Tab changes panels. Arrows move, Enter selects, X splits, Shift+Enter transfers, G drops a pack stack. Press / to filter recipes and Enter to finish typing. Space crafts and P pins a recipe. Close with I or Esc.
+
+## Finding the Mistbell Orchid
+
+On seed 74 use J for East and North coordinates. Fly east and a little north from the grove toward East 104 North 21. Approach the fluted trees on foot. The journal changes to Emerald Rainforest around East 109 along this route. At East 135 turn toward the water on the left. Follow it upstream past the fork toward the gray boulder near East 142 North 24. The spring starts at East 144 North 24. The outlet drops north toward the lake. Look for the pale orchid beside the water. A watered mature cutting spreads and glows at dusk.
+
+For a short visit in the packaged build, `./Play.sh -- emerald` opens a separate test journey near the spring. Normal saves stay in Living.
