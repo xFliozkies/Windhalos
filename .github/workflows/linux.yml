@@ -40,4 +40,5 @@ jobs:
         run: |
           ./dev build
           test -x builds/Windhalos.x86_64
+          git status --short
           test -z "$(git status --porcelain)"
