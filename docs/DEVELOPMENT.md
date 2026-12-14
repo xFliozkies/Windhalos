@@ -10,9 +10,13 @@ Use Linux x86-64 with Bash, GNU coreutils (including `timeout` and `sha256sum`) 
 ./dev editor
 ```
 
-Run one interactive command at a time. Set `GODOT` to an executable path to override PATH, for example `GODOT="/opt/Godot 4/godot" ./dev doctor`. Set `PYTHON` to inspect an optional asset environment. Doctor reports a missing release template without blocking play. Without a display it skips the graphics probe.
+Run one interactive command at a time. The runner uses `GODOT` first, then the executable `.local/godot-4.8/Godot_v4.8-stable_linux.x86_64` in the checkout, then `godot` on PATH. Set `GODOT` to select a specific binary, for example `GODOT="/opt/Godot 4/godot" ./dev doctor`. Set `PYTHON` to inspect an optional asset environment. Doctor reports a missing release template without blocking play. Without a display it skips the graphics probe.
 
 Setup imports into `game/.godot/` and can be repeated. Run it after changing imported assets. Editor imports are serialized to avoid an observed intermittent crash during a parallel cold import. The world still uses its worker pool. Normal run and editor launches pass through engine flags. For example, `./dev run --resolution 1280x720 -- emerald` uses an engine resolution flag followed by a game argument.
+
+## Inspect geography
+
+Run `./dev terrain inspect` to open the [geography inspector](TERRAIN.md) on the seed 74 summit. Append an exported numbered JSON path to replay a bookmark. Use `./dev terrain check` for deterministic probes and seams, `./dev terrain scan` for the ten-seed survey, and `./dev terrain travel`, `./dev terrain plates` or `./dev terrain bench` for Vulkan comparisons. Use `./dev terrain mountains` for eight staged 1080p landscapes. Use `./dev terrain play cone` to play a study with the journey controls. All eight use disposable data and individual `artifacts/terrain/run.*` folders. The inspector and staged renderer share the game’s Fold field and mountain materials. Press H in the inspector to sample the playable Highlands surface.
 
 ## Pick a suite
 
@@ -29,6 +33,7 @@ For one graphical case use `./dev test integration journey` or replace `journey`
 
 | Case | Coverage |
 | --- | --- |
+| highlands | Real title, new slot, grove continuity, two mountain captures, high-altitude flight and reload |
 | journey | First person, F5 both on foot and in flight, guide, bell, swimming, launch, frozen photo, pause and canceled landing |
 | safety | Interrupted and repeated actions, invalid sites, chest protection and flight input |
 | proof | Supplied tools, harvest, protected cliffs, origin shift, seed isolation, reload and regrowth |

@@ -9,6 +9,7 @@ var phase=.37
 var rain=0.
 var mist=0.
 var quality=3
+var mountains=false
 
 func _ready():
 	var we=WorldEnvironment.new()
@@ -71,8 +72,9 @@ func refresh():
 	sun.light_energy=lerpf(.18,1.53,day)*(1.-cloudiness*.8)
 	env.ambient_light_color=Color("829cfa").lerp(Color("a7caff").lerp(Color("e3b5d4"),gold),day)
 	env.ambient_light_energy=lerpf(.21,.56-gold*.24,day)
-	env.fog_density=.0037+mist*.018+rain*.004
+	env.fog_density=(.000034 if mountains else .0037)+mist*.018+rain*.004
 	env.fog_light_color=Color("475e9b").lerp(Color("99cdf9").lerp(Color("ffb690"),gold),day)
+	if mountains:env.fog_light_color=env.fog_light_color.lerp(Color("939fd9"),day*.74)
 	env.fog_light_energy=lerpf(.32,1.-.34*cloudiness,day)
 	env.volumetric_fog_enabled=quality>=3
 	env.volumetric_fog_density=.0017+mist*.008

@@ -6,16 +6,19 @@ help_text() {
 Windhalos · Linux x86-64 · Godot 4.8 stable
   ./dev help | doctor                  Commands or dependency report
   ./dev setup                          Import the project
+  ./dev terrain inspect [bookmark.json] | scan | check | plates | bench | travel | mountains
+  ./dev terrain play [cone|massif|mesa|domes|folds|plateau|young-ridge|highland]
   ./dev run [Godot flags] [-- args]    Play (try ./dev run -- emerald)
   ./dev editor [Godot flags]           Open the project
   ./dev test                           All headless checks
   ./dev test world | gameplay | physics | biome emerald
-  ./dev test integration [journey|safety|proof|outing|alt|orchid|landing]
+  ./dev test integration [journey|safety|proof|outing|alt|orchid|landing|highlands]
   ./dev benchmark [profile|presets|garden|flora]
   ./dev showroom [catalog|plates|emerald|studio|previews]
   ./dev capture [views|shoot|survey|rocks|menu|still|cross|flightpass|soar|tracking]
   ./dev build | package                Export Linux or rebuild and archive
-Set GODOT to a binary path. Integration and visuals need a Vulkan display.
+Engine order is GODOT, .local/godot-4.8, then godot on PATH.
+Integration and visuals need a Vulkan display.
 Automated logs and captures go to artifacts/. Exports go to builds/.
 HELP
 }
@@ -26,7 +29,7 @@ if (($#)); then shift; fi
 case "$cmd" in
     help|-h|--help) help_text; exit ;;
     doctor|setup|build|package) (($# == 0)) || usage ;;
-    run|editor|test|benchmark|showroom|capture) ;;
+    run|editor|terrain|test|benchmark|showroom|capture) ;;
     *) usage ;;
 esac
 
@@ -34,6 +37,10 @@ godot=${GODOT:-godot}
 if [[ $godot == */* ]]; then godot=$(realpath -m -- "$godot"); fi
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 root=$PWD
+local_godot="$root/.local/godot-4.8/Godot_v4.8-stable_linux.x86_64"
+if [[ -z ${GODOT:-} && -f $local_godot && -x $local_godot ]]; then
+    godot=$local_godot
+fi
 project="$root/game"
 template_dir=${GODOT_TEMPLATES:-${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/4.8.stable}
 template="$template_dir/linux_release.x86_64"
@@ -125,6 +132,7 @@ for line in open(sys.argv[1]):
         if [[ $cmd == editor ]]; then set -- --editor "$@"; fi
         "${engine[@]}" "$@"
         ;;
+    terrain) source tools/terrain/run.sh ;;
     test) source tests/suite.sh; suite "$@" ;;
     build|package) source tools/build.sh; build_linux; if [[ $cmd == package ]]; then package_linux; fi ;;
     benchmark|showroom|capture) source tools/visual.sh; visual "$@" ;;

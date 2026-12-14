@@ -148,6 +148,18 @@ func apply_prefs():
 	if not testing:FileAccess.open(shelf+"options.dat",FileAccess.WRITE).store_var({"code":code,"prefs":prefs})
 
 func enter(s,bench=false,menu=false):
+	# Resolve the generator before dismantling the current scene. Never
+	# reinterpret an unsupported slot as a fresh world.
+	var saved={}
+	if !bench and !menu and (!testing or "reload" in args):
+		var path=shelf+"valley-%d.dat"%s
+		if FileAccess.file_exists(path):
+			var file=FileAccess.open(path,FileAccess.READ)
+			var data=file.get_var() if file else null
+			if !(data is Dictionary) or data.get("version") not in [1,2] or data.get("generator","atlas") not in ["atlas",Stream.Highlands.GENERATOR]:
+				ui.say("Unable to open this world version")
+				return
+			saved=data
 	if world:
 		remove_child(world)
 		world.free()
@@ -157,9 +169,14 @@ func enter(s,bench=false,menu=false):
 	if not bench:code=s
 	title_after_load=menu
 	record={"version":1,"time":.37,"location":[0.,9.,-.113,0.],"bells":[],"pins":[],"areas":["Sunlake Grove"]}
-	if has_save() and not bench and not menu and (not testing or "reload" in args):
-		var data=FileAccess.open(shelf+"valley-%d.dat"%code,FileAccess.READ).get_var()
-		if data is Dictionary and data.get("version") in [1,2]:record=data
+	if !saved.is_empty():
+		record=saved
+	elif !bench and !menu and !testing:
+		record.generator=Stream.Highlands.GENERATOR
+	var mountains=record.get("generator","atlas")==Stream.Highlands.GENERATOR
+	cam.far=95000. if mountains else 1650.
+	sky.mountains=mountains
+	catalog.sources.Stone.stone.set_shader_parameter("snow_band",Vector2(2664,3024) if mountains else Vector2(58,72))
 	record.version=2
 	record.merge({"changes":{},"elapsed":0.})
 	pilot.first=true
@@ -175,7 +192,7 @@ func enter(s,bench=false,menu=false):
 	bird_center=Vector3.ZERO
 	var start=record.location
 	if not bench:
-		world.field=world.Atlas.new(74 if menu else code)
+		world.field=Stream.Highlands.new(code) if mountains else Stream.Atlas.new(74 if menu else code)
 		world.anchor=Vector2i(roundi(start[0]/48.),roundi(start[1]/48.))
 		world.quality=prefs.quality
 		world.changes=record.changes

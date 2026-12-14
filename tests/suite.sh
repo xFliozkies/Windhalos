@@ -16,11 +16,15 @@ emerald_tests() {
 }
 integration() {
     local name
-    local modes=(journey safety proof outing alt orchid landing)
+    local modes=(journey safety proof outing alt orchid landing highlands)
     if (($#)); then modes=("$1"); fi
     for name in "${modes[@]}"; do
         local args=("$name")
         if [[ $name == alt ]]; then args=(outing alt); fi
+        if [[ $name == highlands ]]; then
+            checked highlands "^HIGHLANDS complete" "${engine[@]}" "${video[@]}" --fixed-fps 30 --script "$root/tests/highlands.gd"
+            continue
+        fi
         if [[ $name == landing ]]; then
             checked landing '^LANDING COMPLETE$' "${engine[@]}" "${video[@]}" --fixed-fps 30 --script "$root/tests/landing.gd" -- landing
             continue
@@ -41,7 +45,7 @@ suite() {
             if (($# > 1)); then
                 (($# == 2)) || usage
                 case "$2" in
-                    journey|safety|proof|outing|alt|orchid|landing) ;;
+                    journey|safety|proof|outing|alt|orchid|landing|highlands) ;;
                     *) usage ;;
                 esac
             fi

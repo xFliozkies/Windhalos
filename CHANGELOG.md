@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New seed slots open in Sunlake Grove and lead into long plains, branching ridges, volcanic cones, mesas and high mountain shelves. Older journeys keep their original geography.
+- On new terrain, distant ranges are visible in clear weather and the flight limit follows the ground. Mountain meadows, groves, rock and snow now extend above the old lowland cutoffs.
+
 - Updated the game engine and Linux build to Godot 4.8 stable.
 - The current game starts in first person. F5 switches perspective on foot and during flight.
 - Emerald Rainforest includes new trees, ground plants, downhill streams and a cultivable Mistbell Orchid.
