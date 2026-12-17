@@ -8,6 +8,7 @@ Run commands from the repository root. The integration, capture, benchmark and i
 
 | Task | Start here | Follow through | Quickest useful check |
 | --- | --- | --- | --- |
+| Outer lowland profiles | [Atlas](../game/world/atlas.gd) · `terrain_profile`, `region` | [Batch](../game/world/batch.gd) packs warmth and dryness in UV2 and coverage in vertex alpha for the [land shader](../game/world/land.gdshader). See [biomes](BIOMES.md). | `./dev test world` |
 | Region, elevation or spring | [atlas.gd](../game/world/atlas.gd) · `region`, `height`, `emerald`, `spring` | [Grove profile](../game/world/bench.gd), [distribution fixture](../tests/emerald/scan.gd) | `./dev test biome emerald` |
 | Terrain seam | [verify.gd](../game/world/verify.gd) · `_init`, 83 edge heights and normals | [batch.gd](../game/world/batch.gd) · `ground` | `./dev test world` |
 | Placement, keys, changes and rebase | [batch.gd](../game/world/batch.gd) · `place`, `add_models` | [stream.gd](../game/world/stream.gd) · `plan`, `attach`, `rebase`, [proof](../game/field/proof.gd) · `durable` | `./dev test gameplay`, then `./dev test integration proof` |

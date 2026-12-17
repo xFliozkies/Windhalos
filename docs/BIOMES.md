@@ -2,6 +2,17 @@
 
 The current rules live in [atlas.gd](../game/world/atlas.gd). There is no registry. A region label, material blend and planted species need not have identical boundaries.
 
+## Outer lowlands
+
+Beyond 650 m from the origin, the ground gradually changes with climate and moisture. The radial blend reaches full strength at 800 m. Water, mountains and Emerald Rainforest retain priority. The journal records the dominant profile when its coverage reaches half strength.
+
+| Climate | Wetter | Drier |
+| --- | --- | --- |
+| Cool | Moonbloom Reach | Windgrass Plains |
+| Warm | Amber Savanna | Redglass Desert |
+
+These profiles change surface shading and discovery names. Existing landforms, plants, relic positions and harvest keys remain in place. Run `./dev test world` to check profile distribution across seeds 74, 142 and 614.
+
 ## Emerald Rainforest
 
 `region` first tests the 50 m grove, high peaks, highlands and low water. Emerald then takes priority over Saffron Downs, Jade Wood and Cinder Vale when its strength exceeds 0.5. `emerald` combines moisture and climate, fades in over radii 90–132 m, and fades out over heights 19–31 m. [The main loop](../game/main.gd) holds the Emerald label until strength falls below 0.4 or the next region is Mirrorwater.

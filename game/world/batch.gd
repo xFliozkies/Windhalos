@@ -131,15 +131,25 @@ func ground(half:float,n:int,skirt=false):
 	var pos=PackedVector3Array()
 	var norms=PackedVector3Array()
 	var colors=PackedColorArray()
+	var climate=PackedVector2Array()
 	var inds=PackedInt32Array()
+	var has_emerald:bool=field.has_method("emerald")
+	var has_profiles:bool=field.has_method("terrain_profile")
 	for j in range(-1 if skirt else 0,n+(2 if skirt else 1)):
 		for i in range(-1 if skirt else 0,n+(2 if skirt else 1)):
 			var x=cx-half+clampi(i,0,n)*2.*half/n
 			var z=cz-half+clampi(j,0,n)*2.*half/n
 			var edge=i<0 or j<0 or i>n or j>n
-			pos.append(Vector3(x-cx,field.height(x,z)-(maxf(.4,half*3./n) if edge else 0.),z-cz))
+			var height:float=field.height(x,z)
+			pos.append(Vector3(x-cx,height-(maxf(.4,half*3./n) if edge else 0.),z-cz))
 			norms.append(field.slope(x,z) if i<=0 or j<=0 or i>=n or j>=n else Vector3.UP)
-			colors.append(Color(field.path(x,z),field.hue(x,z),field.emerald(x,z,pos[-1].y) if field.has_method("emerald") else 0.))
+			var rain:float=field.emerald(x,z,pos[-1].y) if has_emerald else 0.
+			var profile=Vector3.ZERO
+			if has_profiles:
+				var surface_rain:float=field.emerald(x,z,height) if edge and has_emerald else rain
+				profile=field.terrain_profile(x,z,height,surface_rain)
+			climate.append(Vector2(profile.x,profile.y)*profile.z)
+			colors.append(Color(field.path(x,z),field.hue(x,z),rain,profile.z))
 			if i>(-1 if skirt else 0) and j>(-1 if skirt else 0):
 				var k=pos.size()-1
 				var w=n+(3 if skirt else 1)
@@ -155,6 +165,7 @@ func ground(half:float,n:int,skirt=false):
 	arr[Mesh.ARRAY_VERTEX]=pos
 	arr[Mesh.ARRAY_NORMAL]=norms
 	arr[Mesh.ARRAY_COLOR]=colors
+	arr[Mesh.ARRAY_TEX_UV2]=climate
 	arr[Mesh.ARRAY_INDEX]=inds
 	return arr
 func add_ground(root,arr,mat,walk=false):

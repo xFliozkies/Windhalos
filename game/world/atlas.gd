@@ -4,6 +4,7 @@ extends "bench.gd"
 const TILE=8192.
 const BLEND=576.
 const SIZE=48
+const PROFILE_NAMES=["Moonbloom Reach","Windgrass Plains","Amber Savanna","Redglass Desert"]
 var code:int
 var moisture=FastNoiseLite.new()
 var continental=FastNoiseLite.new()
@@ -90,13 +91,25 @@ func path(x:float,z:float)->float:
 	if absf(x)<42 and absf(z)<42:return super(x,z)*(1.-smoothstep(23.,40.,absf(z)))
 	return 0.
 
+func terrain_profile(x:float,z:float,y:float,rain:float)->Vector3:
+	var radius_squared=x*x+z*z
+	if radius_squared<=650.*650. or y<=.65 or y>=25. or rain>=.4:return Vector3.ZERO
+	var coverage=smoothstep(650.,800.,sqrt(radius_squared))*smoothstep(.65,1.5,y)
+	coverage*=(1.-smoothstep(18.,25.,y))*(1.-smoothstep(.20,.40,rain))
+	var warmth=smoothstep(-.18,.18,sample(climate,x,z))
+	var dryness=smoothstep(-.13,.23,-sample(moisture,x,z))
+	return Vector3(warmth,dryness,coverage)
+
 func region(x:float,z:float)->String:
 	var y=height(x,z)
 	if x*x+z*z<50*50:return "Sunlake Grove"
 	if y>49:return "The Pale Crown"
 	if y>25:return "Slate Highlands"
 	if y<.65:return "Mirrorwater"
-	if emerald(x,z,y)>.5:return "Emerald Rainforest"
+	var rain=emerald(x,z,y)
+	if rain>.5:return "Emerald Rainforest"
+	var profile=terrain_profile(x,z,y,rain)
+	if profile.z>=.5:return PROFILE_NAMES[int(profile.x>=.5)*2+int(profile.y>=.5)]
 	if hue(x,z)>.48:return "Saffron Downs"
 	if sample(climate,x,z)<-.11:return "Jade Wood"
 	return "Cinder Vale"

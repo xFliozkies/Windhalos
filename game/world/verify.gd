@@ -1,6 +1,7 @@
 extends SceneTree
 const Atlas=preload("atlas.gd")
 const Batch=preload("batch.gd")
+const PROFILES=["Windgrass Plains","Amber Savanna","Redglass Desert","Moonbloom Reach"]
 var failures=0
 func check(ok,label):
 	if not ok:failures+=1
@@ -40,4 +41,40 @@ func _init():
 	for j in 83:
 		if left[0][j*83+81].y!=right[0][j*83+1].y or left[1][j*83+81]!=right[1][j*83+1]:seam=false
 	check(seam,"matching 83 shared edge heights and normals")
+	for seed_id in [74,142,614]:
+		var field=Atlas.new(seed_id)
+		var found={}
+		for z in range(-2400,2401,80):
+			for x in range(-2400,2401,80):
+				var name=field.region(x,z)
+				if name in PROFILES:found[name]=found.get(name,0)+1
+		check(found.size()==PROFILES.size(),"four terrain profiles for seed %d (%s)"%[seed_id,found])
+	var profile_seam=true
+	var active_edge=false
+	for x in [-4080.,-936.,936.,4080.]:
+		for z in [-1008.,0.,1008.]:
+			# Generate coarse east first, then compare each coincident vertex on the fine west edge.
+			var east=Batch.new(b,x+24.,z).ground(24.,8,true)
+			var west=Batch.new(a,x-24.,z).ground(24.,16,true)
+			for j in 9:
+				var e=(j+1)*11+1
+				var w=(2*j+1)*19+17
+				var coverage:float=east[Mesh.ARRAY_COLOR][e].a
+				active_edge=active_edge or (coverage>0. and east[Mesh.ARRAY_TEX_UV2][e]!=Vector2.ZERO)
+				if coverage!=west[Mesh.ARRAY_COLOR][w].a or east[Mesh.ARRAY_TEX_UV2][e]!=west[Mesh.ARRAY_TEX_UV2][w]:
+					profile_seam=false
+	check(profile_seam and active_edge,"matching terrain profile data on shared edges across LODs")
+	var terrain=Batch.new(a).ground(2400.,120)
+	var protected={}
+	for i in terrain[Mesh.ARRAY_VERTEX].size():
+		var p:Vector3=terrain[Mesh.ARRAY_VERTEX][i]
+		var color:Color=terrain[Mesh.ARRAY_COLOR][i]
+		var kind=""
+		if p.x*p.x+p.z*p.z<=650.*650.:kind="spawn"
+		elif p.y>=25.:kind="mountain"
+		elif p.y<=.65:kind="water"
+		elif color.b>=.4:kind="emerald"
+		if kind!="":protected[kind]=protected.get(kind,true) and color.a==0.
+	for kind in ["spawn","emerald","mountain","water"]:
+		check(protected.get(kind,false),"no profile material over protected %s ground"%kind)
 	quit(failures)
