@@ -1,10 +1,4 @@
 extends Control
-const PLUMES={
-	"reeds":[Color("f8be5d"),Color("f8be5d")],
-	"lupine":[Color("8d80ff"),Color("c2b4ff")],
-	"silk plume":[Color("dfcd93"),Color("fffcea")],
-	"sun spear":[Color("e85a21"),Color("ffcf44")]
-}
 # Logical canvas. Menu rows share a single pointer / keyboard action table.
 var game
 var rows=[]
@@ -529,6 +523,123 @@ func draw_multiplayer(mid):
 var searching=false
 var recipe_focus=false
 var scroll=0
+# Item art uses a 48-unit canvas centered on the slot.
+func blade(a:Vector2,b:Vector2,width:float,tint:Color):
+	var side=(b-a).orthogonal().normalized()*width
+	var mid=a.lerp(b,.46)
+	draw_colored_polygon([a,mid+side,b,mid-side],tint)
+	draw_colored_polygon([a,mid+side,b],tint.lightened(.29))
+
+func bloom(p:Vector2,r:float,n:int,tint:Color,heart:Color):
+	for i in n:
+		var d=Vector2.from_angle(i*TAU/n-PI*.5)
+		var tip=p+d*r*(.78 if n>6 else .66)
+		var w=r*(.21 if n>6 else .47)
+		draw_line(p,tip,tint,w*1.8,true)
+		draw_circle(tip,w,tint.lightened(.18 if d.y<0 else 0.),true,-1,true)
+	draw_circle(p,r*.39,heart,true,-1,true)
+	draw_circle(p-Vector2.ONE*r*.1,r*.14,cream)
+
+func botanical(n):
+	var base=Vector2(-3,21)
+	var green=Color("88ce67")
+	var deep=Color("379b74")
+	var mint=Color("81dfbb")
+	var tip=Vector2(3,-9)
+	match n:
+		"mushroom":
+			for j in 2:
+				var p=Vector2(-6,-6) if j==0 else Vector2(12,5)
+				var r=15. if j==0 else 10.
+				draw_line(p,p+Vector2(-2,r*1.46),Color("ffc68e"),r*.69,true)
+				draw_line(p,p+Vector2(-2,r*1.46),cream,r*.36,true)
+				var cap=PackedVector2Array()
+				for i in 17:cap.append(p+Vector2.from_angle(PI+i*PI/16)*r)
+				draw_colored_polygon(cap,Color("ff6341"))
+				draw_line(p-Vector2(r,0),p+Vector2(r,0),Color("913646"),r*.37,true)
+				for v in [Vector2(-.45,-.42),Vector2(.08,-.68),Vector2(.49,-.31)]:
+					draw_circle(p+v*r,r*.13,cream)
+		"fern","myrtle":
+			var fern=n=="fern"
+			for j in 2:
+				var end=Vector2(13,-22) if j==0 else Vector2(-17,-8)
+				var axis=end-base
+				draw_line(base,end,green,2,true)
+				for k in (6 if fern else 3):
+					var t=.19+k*(.13 if fern else .25)
+					var p=base+axis*t
+					for s in [-1,1]:
+						var d=axis.normalized()*6+axis.orthogonal().normalized()*s*(12-7*t)
+						blade(p,p+d,2.5 if fern else 4.4,green if s==1 else deep)
+					if not fern:draw_circle(p,3,Color("ff8064"))
+				blade(end-axis*.18,end,3,green)
+		"reeds","silk plume","coral agave":
+			for j in [-1,1,0]:
+				var p=Vector2(14*j,-20+abs(j)*8)
+				draw_line(base,p,green,1.8,true)
+				if n=="reeds":
+					draw_line(p,p+Vector2(-j*3,12),Color("e7a143"),4.6,true)
+					draw_circle(p,2.2,gold)
+				elif n=="silk plume":
+					blade(p+Vector2(-j*4,21),p,5,Color("f5dda4"))
+					draw_line(p,p+Vector2(-j*4,17),cream,1.5,true)
+				else:
+					diamond(p.x,p.y+2,4.5,Color("ff6947"),true)
+					draw_circle(p,1.8,gold)
+			for j in range(-2,3):
+				blade(base,Vector2(j*11,-7+abs(j)*8),5 if n=="coral agave" else 2.6,mint if n=="coral agave" else green)
+		_:
+			if n!="lunar lantern":draw_line(base,tip,green,2.7,true)
+			blade(base,Vector2(-19,1),5,deep)
+			blade(base,Vector2(17,6),5,green)
+			match n:
+				"daisy":bloom(tip,14,9,cream,Color("ffa827"))
+				"poppy":bloom(tip,14,5,Color("ff4737"),Color("452841"))
+				"mistbell orchid":
+					for s in [-1,1]:
+						blade(tip,tip+Vector2(18*s,-8),7,Color("a1e3fa"))
+						blade(tip,tip+Vector2(12*s,11),6,Color("65c5e2"))
+					bloom(tip,10,5,Color("e7fbff"),Color("7c58ce"))
+					blade(tip,tip+Vector2(0,13),5,Color("a57bfc"))
+				"lunar lantern":
+					for j in [-1,1]:
+						var p=Vector2(j*11,-8+j*4)
+						draw_line(base,p,mint,2,true)
+						blade(p+Vector2(0,10),p-Vector2(0,12),10,Color("9869f3"))
+						diamond(p.x,p.y-3,4,Color("d4faff"),true)
+				"lupine","sun spear":
+					var purple=n=="lupine"
+					for j in 5:
+						var p=Vector2(4-j,-19+j*5)
+						for s in [-1,1]:
+							var c=Color("9974fa") if purple else Color("ff832d")
+							var q=p+Vector2(s*(2+j),-2)
+							if purple:draw_circle(q,3+j*.44,c.lightened(.38-j*.08),true,-1,true)
+							else:blade(p+Vector2(0,4),q+Vector2(s*4,-4),3.7,c.lightened(.4-j*.1))
+
+func dye_icon(id):
+	var profile=preload("../field/gear.gd").flasks[id]
+	var tint=Color(preload("../field/pack.gd").dyes[id])
+	var lip=profile.back()
+	var bottom=(lip.y+6)*.5
+	if id=="sun dye":draw_arc(Vector2(0,-7),10,0,TAU,32,gold,2,true)
+	for i in range(1,profile.size()):
+		var a=profile[i-1]
+		var b=profile[i]
+		var y=bottom-a.y
+		var z=bottom-b.y
+		var c=tint.lightened(.52) if b==lip else tint
+		draw_colored_polygon([Vector2(-a.x,y),Vector2(a.x,y),Vector2(b.x,z),Vector2(-b.x,z)],c.darkened(.29))
+		draw_colored_polygon([Vector2(-a.x*.9,y),Vector2(a.x*.5,y),Vector2(b.x*.5,z),Vector2(-b.x*.9,z)],c)
+		line(-a.x*.67,y,-b.x*.67,z,c.lightened(.56),2)
+	draw_rect(Rect2(-lip.x,-bottom,lip.x*2,6),Color("bd7040"))
+	for y in [6,9]:line(-lip.x-2,y-bottom,lip.x+2,y-bottom,gold,2)
+	line(-profile[0].x,bottom,profile[0].x,bottom,gold,2)
+	match id:
+		"violet dye":diamond(0,5,5,gold,true)
+		"coral dye":bloom(Vector2(0,5),7,5,cream,gold)
+		"sun dye":line(-15,14,15,14,Color("077e80"),3)
+
 func icon(id,x,y,r):
 	var center=Vector2(x,y)
 	var oak=Color("b8653c")
@@ -540,22 +651,23 @@ func icon(id,x,y,r):
 	var ink=Color("121e2c")
 	var n=id.trim_suffix(" cutting")
 	draw_circle(center+Vector2(1,3),r*.84,Color("09182560"))
+	var dye=n in preload("../field/pack.gd").dyes
+	if dye or n in preload("../catalog.gd").flower_items.values():
+		draw_set_transform((center+margin)*zoom,0,Vector2.ONE*r*zoom/24.)
+		if dye:dye_icon(n)
+		else:botanical(n)
+		draw_set_transform(margin*zoom,0,Vector2.ONE*zoom)
+		if id.ends_with("cutting"):diamond(x,y+r*.47,r*.22,gold,true)
+		return
 	match n:
-		"lupine","poppy","daisy","fern","myrtle","sapling","kapok sapling","fig sapling","laurel sapling","reeds","mistbell orchid","lunar lantern","silk plume","sun spear","coral agave":
+		"sapling","kapok sapling","fig sapling","laurel sapling":
 			for j in 3:
 				var v=Vector2((j-1)*.52,-.72)*r
 				draw_line(center+Vector2(0,r*.87),center+v,leaf,r*.102,true)
 				for s in [-1,1]:
 					draw_line(center+v*.34+Vector2(0,r*.55),center+v*.62+Vector2(s*r*.24,r*.32),leaf,r*.14,true)
-				if n in PLUMES:
-					for i in 5:draw_circle(center+v*(1.12-i*.14)+Vector2((i%2)*r*.13,0),r*(.112+.02*i),PLUMES[n][i%2])
-				else:
-					var color=pale if n in ["daisy","mistbell orchid"] else (Color("ff7949") if n=="poppy" else leaf)
-					if n=="lunar lantern":color=Color("ca98ff")
-					if n=="coral agave":color=Color("ff7046")
-					for a in 5:draw_circle(center+v+Vector2.from_angle(a*TAU/5)*r*.18,r*.16,color)
-					draw_circle(center+v,r*.118,straw)
-			if id.ends_with("cutting"):diamond(x,y+r*.47,r*.22,gold,true)
+				for a in 5:draw_circle(center+v+Vector2.from_angle(a*TAU/5)*r*.18,r*.16,leaf)
+				draw_circle(center+v,r*.118,straw)
 		"axe","hammer","branch","shears":
 			var v=Vector2(.59,-.71)*r
 			draw_line(center-v,center+v,oak,r*.24,true)
@@ -578,8 +690,8 @@ func icon(id,x,y,r):
 			draw_colored_polygon([points[3],points[4],points[5],points[0],center],steel if id=="flint" else pale)
 		"binding":
 			for i in 4:draw_arc(center+Vector2(0,(i-2)*r*.19),r*.51,0,TAU,24,straw,r*.119,true)
-		"water","violet dye","coral dye","sun dye":
-			diamond(x,y,.59*r,Color(game.work.pack.dyes.get(id,"58dafa")),true)
+		"water":
+			diamond(x,y,.59*r,Color("58dafa"),true)
 			diamond(x,y,.64*r,gold)
 			diamond(x-.12*r,y-.19*r,.122*r,pale,true)
 		"log","timber":

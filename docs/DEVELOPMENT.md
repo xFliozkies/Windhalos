@@ -37,7 +37,7 @@ For one graphical case use `./dev test integration journey` or replace `journey`
 | journey | First person, F5 both on foot and in flight, guide, bell, swimming, launch, frozen photo, pause and canceled landing |
 | safety | Interrupted and repeated actions, invalid sites, chest protection and flight input |
 | proof | Supplied tools, harvest, protected cliffs, origin shift, seed isolation, reload and regrowth |
-| outing | Empty pack to chest and garden, plus a new process loading a copy via Living |
+| outing | Starter tools to chest and garden, plus a new process loading a copy via Living |
 | alt | The alternate outing on seed 142 beyond the starting hollow |
 | orchid | Supplied tools, wild cutting, spring fill, planting, watering, advancing growth 67 s, reloading and checking dusk spread and light |
 | landing | Third-person flight and touchdown after an airborne start west of Emerald |

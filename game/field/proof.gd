@@ -151,8 +151,10 @@ func place(kind):
 	await use()
 	check("place "+kind+" "+w.valid,not w.ghost and find_item(kind)<0)
 	w.cancel()
+func has_starter_tools():
+	return find_item("axe")==0 and find_item("hammer")==1 and b.bag.count({})==34
 func outing():
-	check("empty pack",b.bag.count({})==36)
+	check("starter tools",has_starter_tools())
 	if away:
 		g.pose(148.,112.,-.25,0)
 		await delay(180)
@@ -299,12 +301,10 @@ func durable():
 	var landscape=[]
 	var points=[Vector2(-3,4),Vector2(-6.8,2),Vector2(4,2),Vector2(6,-7),Vector2(19,-9),Vector2(20,3)]
 	for v in points:landscape.append(g.world.field.height(v.x,v.y))
-	check("empty before test",b.bag.count({})==36)
+	check("starter tools before test",has_starter_tools())
 	await harvest("lupine")
 	var flower=g.record.changes.keys()[0]
 	var bloom=w.objects.size()
-	b.add(b.stack("axe"))
-	b.add(b.stack("hammer"))
 	b.add(b.stack("bucket",1,3))
 	select("axe")
 	await harvest("tree")
@@ -338,7 +338,7 @@ func durable():
 	g.args.append("reload")
 	await load_seed(614)
 	await ready_at(139.,112.)
-	check("separate seed has no harvest",g.record.changes.is_empty() and b.bag.count({})==36)
+	check("separate seed has no harvest",g.record.changes.is_empty() and has_starter_tools())
 	print("seed 614 upland ",g.mx()," ",g.mz()," region ",g.area)
 	g.prefs.quality=0
 	await load_seed(74)
@@ -490,7 +490,7 @@ func safety():
 	check("pre-contact save does not consume target",not uncommitted.has(key))
 	p.position.z+=1.04
 	await delay(20)
-	check("interrupted action preserved resource",not g.record.changes.has(key) and b.bag.count({})==36)
+	check("interrupted action preserved resource",not g.record.changes.has(key) and has_starter_tools())
 	await ready_at(0.,9.)
 	g.cam.rotation.y=0.
 	await delay(4)

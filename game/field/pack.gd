@@ -32,10 +32,13 @@ static func slots(n):
 	var a=[]
 	for i in n:a.append({})
 	return a
-func _init(data):
+func _init(data,fresh=false):
 	r=data
 	r.merge({"bag":slots(36),"slot":0,"sites":{},"pin":"","serial":0,"tint":"09aaa1","track":"","damage":{}})
 	bag=r.bag
+	if fresh:
+		add(stack("axe"))
+		add(stack("hammer"))
 func held():return bag[r.slot].get("id","")
 func stack(id,n=1,water=0):
 	return {"id":id,"n":n,"water":water}

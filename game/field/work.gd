@@ -23,11 +23,11 @@ var placed={}
 var last_pos=Vector3.INF
 var ghost=false
 var marks={}
-func setup(g):
+func setup(g,fresh):
 	game=g
 	p=g.pilot
 	r=g.record
-	pack=Pack.new(r)
+	pack=Pack.new(r,fresh)
 	r.merge({"scars":{}})
 	highlight=MeshInstance3D.new()
 	highlight.mesh=TorusMesh.new()

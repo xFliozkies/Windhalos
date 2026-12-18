@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Violet, coral and sun dyes now have distinct bottles and matching icons. Each harvestable plant and mushroom has its own inventory artwork.
+
+- New worlds start with an axe in slot 1 and a hammer in slot 2.
+
+- Fixed the neck appearing above the collar when leaning forward in first person.
+
 - Pick lunar lanterns, silk plumes, sun spears and coral agaves. Use shears to take cuttings and grow them in planters.
 
 - New worlds have rolling Windgrass hills, stepped Amber terraces, wind-shaped Redglass dunes and narrow Moonbloom ridges. Look for silk plumes, sun spears, coral agaves and lunar lanterns in their respective regions. Existing saves keep their terrain and plants.

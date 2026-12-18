@@ -5,7 +5,12 @@ func check(ok,label):
 	print("PASS " if ok else "FAIL ",label)
 	if not ok:failures+=1
 func _init():
-	var b=Pack.new({})
+	var b=Pack.new({},true)
+	check(b.held()=="axe" and b.bag[1].get("id")=="hammer" and b.bag.count({})==34,"starter axe and hammer")
+	b.bag[0]={}
+	var loaded=Pack.new(b.r)
+	check(Pack.new({}).bag.count({})==36,"legacy record without inventory")
+	check(loaded.count("axe")==0 and loaded.count("hammer")==1,"reload preserves missing tool")
 	for i in 35:b.bag[i]=b.stack("stone",64)
 	b.bag[35]=b.stack("reeds",62)
 	check(b.add(b.stack("reeds",7))==5 and b.count("reeds")==64,"full pack 62 + 7 = 64 + 5 uncollected")

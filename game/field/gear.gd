@@ -4,6 +4,12 @@ const gold="ffc052"
 const iron="475973"
 const sea="087e80"
 const edge="c3e2db"
+# Radius and height pairs, from foot to lip. The inventory uses the same profiles.
+const flasks={
+	"violet dye":[Vector2(6,0),Vector2(14,16),Vector2(5,29),Vector2(5,37)],
+	"coral dye":[Vector2(10,0),Vector2(16,5),Vector2(18,14),Vector2(15,22),Vector2(7,27),Vector2(7,32)],
+	"sun dye":[Vector2(16,0),Vector2(17,5),Vector2(5,23),Vector2(5,36)]
+}
 var surface
 var item=""
 func piece(mesh,p,c,rot=Vector3.ZERO):
@@ -39,9 +45,41 @@ func loop(p,r,w,c,rot=Vector3.ZERO):
 	m.outer_radius=r+w
 	m.rings=24
 	return piece(m,p,c,rot)
+func flask(id):
+	var profile=flasks[id]
+	var pigment=Color(preload("pack.gd").dyes[id])
+	var lip=profile.back()
+	var unit=.008
+	for i in range(1,profile.size()):
+		var a=profile[i-1]
+		var b=profile[i]
+		var tint=pigment.lerp(Color.WHITE,.55) if b==lip else pigment.darkened(.19 if i==1 else 0.)
+		var section=rod(Vector3.UP*a.y*unit,Vector3.UP*b.y*unit,a.x*unit,tint,b.x*unit)
+		section.mesh.radial_segments=6 if id=="violet dye" else 16
+	rod(Vector3.UP*lip.y*unit,Vector3.UP*(lip.y+6)*unit,lip.x*unit,wood,(lip.x+1)*unit)
+	for h in [lip.y-2,lip.y]:
+		loop(Vector3.UP*h*unit,(lip.x+1)*unit,1.25*unit,gold)
+	loop(Vector3.UP*unit,profile[0].x*unit,1.3*unit,brass())
+	match id:
+		"violet dye":
+			box(Vector3(0,.128,.103),Vector3(.053,.053,.025),gold,Vector3(0,0,PI/4))
+		"coral dye":
+			for i in 5:
+				var p=Vector2.from_angle(i*TAU/5)*.025
+				var petal=SphereMesh.new()
+				petal.radius=.016
+				petal.height=.032
+				petal.radial_segments=8
+				petal.rings=4
+				piece(petal,Vector3(p.x,.112+p.y,.135),edge)
+			rod(Vector3(0,.112,.14),Vector3(0,.112,.156),.014,gold)
+		"sun dye":
+			loop(Vector3(0,.226,0),.083,.009,gold,Vector3(PI/2,0,0))
+			loop(Vector3.UP*.054,.126,.009,sea)
 func make(id,lib,water=0):
 	item=id
 	match id:
+		"violet dye","coral dye","sun dye":flask(id)
 		"axe","hammer":
 			rod(Vector3.DOWN*.185,Vector3.UP*.47,.025,wood,.018)
 			for i in 7:rod(Vector3.UP*(i*.025-.08),Vector3.UP*(i*.025-.063),.027,sea)

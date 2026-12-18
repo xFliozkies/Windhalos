@@ -214,7 +214,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	if work:work.free()
 	work=preload("field/work.gd").new()
 	add_child(work)
-	work.setup(self)
+	work.setup(self,saved.is_empty() and not bench and not menu)
 	pose(start[0],start[1],start[2],start[3])
 	if record.has("altitude"):pilot.position.y=maxf(pilot.position.y,record.altitude)
 	vel=Vector3.ZERO

@@ -60,16 +60,18 @@ In an online-enabled build, choose **Host world → Host by code** from the paus
 
 Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Hold T to advance time or V to change weather. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.
 
-## A garden from an empty pack
+## Your first garden
 
-1. Look down for the gold ring. Collect two branches, three flints and four clumps of shoreline reeds. Each clump gives three stems.
-2. Press I. Make six bindings, an axe and shears. Use the shears on a lupine or a Mistbell Orchid for a cutting.
+New worlds start with an axe in slot 1 and a hammer in slot 2.
+
+1. Look down for the gold ring. Collect one branch, two flints and four clumps of shoreline reeds. Each clump gives three stems.
+2. Press I. Make four bindings and shears. Use the shears on a lupine or a Mistbell Orchid for a cutting.
 3. Equip the axe and strike a tree three times. Wait for each swing to finish. Collect five logs near the stump. Keep the axe selected and craft timber three times for twelve pieces. Make a bucket, planter and chest.
 4. Select the bucket by the lake or stream and use it to fill four measures. Right click with the bucket to pour one away.
 5. Place the planter off the path, on dry, gently sloping ground. Use the cutting on it, then use the full bucket. After 65 seconds in play, collect three blooms. An uncut bloom is a display you can retrieve. Dyes use two matching lupines, poppies or daisies and a measure of water. Use a dye to tint Sola’s trim.
 6. Set down the chest and use it to store supplies. A sapling takes 220 seconds to mature. Trees and freestanding boulders stay gone. Loose resources and wild plants return after 360 seconds of play. Time away costs nothing.
 
-For stone, make a hammer from a pebble, branch and binding. Break a freestanding boulder in three hits. Four stones make a stone planter. Cliffs and the terrain stay fixed.
+For stone, equip the hammer. Break a freestanding boulder in three hits. Four stones make a stone planter. Cliffs and the terrain stay fixed.
 
 **Pack shortcuts.** Click a source then a destination to move, swap or merge. Right click a source to split and a destination for one. Shift-click transfers with a chest open. Select a bucket and right click another to pour one measure, or right click the source and left click the destination for as much as fits. Tab changes panels. Arrows move, Enter selects, X splits, Shift+Enter transfers, G drops a pack stack. Press / to filter recipes and Enter to finish typing. Space crafts and P pins a recipe. Close with I or Esc.
 
