@@ -101,8 +101,29 @@ func generate(slot):
 	slot.batch=b
 	slot.ms=(Time.get_ticks_usec()-start)*.001
 
+var lan_dirty={}
+
+func refresh_lan_changes(before,after,old_elapsed,new_elapsed,old_pins,new_pins):
+	var ids=before.duplicate()
+	ids.merge(after)
+	for id in ids:
+		if (before.get(id,0.)>old_elapsed)==(after.get(id,0.)>new_elapsed):continue
+		var parts=id.split(":",false,2)
+		if parts.size()<2:continue
+		var cell=Vector2i(roundi(parts[0].to_float()/WIDTH),roundi(parts[1].to_float()/WIDTH))
+		if active.has(cell):lan_dirty[cell]=true
+	if old_pins!=new_pins:
+		for pin in old_pins+new_pins:
+			var center=Vector2i(roundi(pin[0]/WIDTH),roundi(pin[1]/WIDTH))
+			for x in range(-1,2):
+				for z in range(-1,2):
+					var cell=center+Vector2i(x,z)
+					if active.has(cell):lan_dirty[cell]=true
+	if not lan_dirty.is_empty():last=Vector2.INF
+
 func attach(slot):
 	var k=slot.key
+	lan_dirty.erase(k)
 	var b=slot.batch
 	var root=Node3D.new()
 	root.position=Vector3((k.x-anchor.x)*WIDTH,0.,(k.y-anchor.y)*WIDTH)
@@ -126,6 +147,7 @@ func plan(pos:Vector3):
 		if (Vector2(k-anchor)*48.-eye).length()>distance_limit+75:
 			active[k].node.queue_free()
 			active.erase(k)
+			lan_dirty.erase(k)
 			removed+=1
 	for j in range(-n,n+1):
 		for i in range(-n,n+1):
@@ -137,7 +159,8 @@ func plan(pos:Vector3):
 			var level=0 if d<74. else (1 if d<113. else (2 if d<250 else (3 if d<425 else 4)))
 			if active.has(key):
 				var old=active[key].lod
-				if level==old or (level>old and d<[86,131,279,460,2000][old]):continue
+				if level>old and d<[86,131,279,460,2000][old]:level=old
+				if level==old and not lan_dirty.has(key):continue
 			queue.append({"key":key,"d":d,"level":level})
 	queue.sort_custom(func(a,b):return a.d<b.d)
 

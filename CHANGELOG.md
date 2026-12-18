@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Host a world for one friend on the same network. Join by local IPv4 address and explore together while the host manages and saves the world.
+
 - New seed slots open in Sunlake Grove and lead into long plains, branching ridges, volcanic cones, mesas and high mountain shelves. Older journeys keep their original geography.
 - On new terrain, distant ranges are visible in clear weather and the flight limit follows the ground. Mountain meadows, groves, rock and snow now extend above the old lowland cutoffs.
 

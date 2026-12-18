@@ -8,6 +8,16 @@ Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 99
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
+## Play with one friend on LAN
+
+1. Run the same Windhalos build on both computers and connect them to the same local network.
+2. On the host, open the world you want to share. Press Esc and choose **Host LAN world**. Give your friend the local IPv4 address shown there. If several addresses appear, use the one for the network you share.
+3. On the guest, choose **Join LAN world** on the title screen. Enter the address and press Enter. The guest arrives in Sunlake Grove, even if the host is elsewhere. The host can choose **Back** and **Resume** to return to the world.
+
+Both players can walk, swim, fly and take photos. The host handles gathering, crafting and building. The guest sees shared changes and their own saved worlds stay available when they return to the title. **Stop hosting** ends the visit and keeps the host in the world. **Save & leave** saves and closes the session.
+
+If the connection fails, check that the host is still listening, the address belongs to the shared network, and the host firewall allows UDP port **27474** from that network. This prototype uses a direct LAN connection on a trusted network.
+
 ## Moving and looking
 
 | What you want to do | Controls |

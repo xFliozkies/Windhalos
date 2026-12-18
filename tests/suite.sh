@@ -16,11 +16,15 @@ emerald_tests() {
 }
 integration() {
     local name
-    local modes=(journey safety proof outing alt orchid landing highlands)
+    local modes=(journey safety proof outing alt orchid landing highlands lan)
     if (($#)); then modes=("$1"); fi
     for name in "${modes[@]}"; do
         local args=("$name")
         if [[ $name == alt ]]; then args=(outing alt); fi
+        if [[ $name == lan ]]; then
+            checked lan '^LAN COMPLETE$' bash "$root/tests/lan.sh" "$root/tests/lan.gd" "${engine[@]}" "${video[@]}" --max-fps 60 --resolution 960x540
+            continue
+        fi
         if [[ $name == highlands ]]; then
             checked highlands "^HIGHLANDS complete" "${engine[@]}" "${video[@]}" --fixed-fps 30 --script "$root/tests/highlands.gd"
             continue
@@ -45,7 +49,7 @@ suite() {
             if (($# > 1)); then
                 (($# == 2)) || usage
                 case "$2" in
-                    journey|safety|proof|outing|alt|orchid|landing|highlands) ;;
+                    journey|safety|proof|outing|alt|orchid|landing|highlands|lan) ;;
                     *) usage ;;
                 esac
             fi

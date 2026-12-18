@@ -12,6 +12,10 @@ Close the game before making a backup. Copy the entire Windhalos directory to a 
 - `save` writes a temporary slot, flushes, closes and renames it. The explicit **Return to grove** path writes the repositioned record directly before entry. Pause, leaving, timed saves and successful field actions can update disk. The bounded garden does not persist journey changes.
 - Supplying game arguments after `--` selects `user://qa-II/`. Test modes start from scratch unless they request reload. Manual QA launches can overwrite one another. `./dev test` and scripted visual commands supply fresh process-specific directories.
 
+## LAN visits
+
+The host uses their normal seed slot and save rules. A guest starts from the host's seed, generator and shared world state in memory. Guest positions and inventories are session-local. Leaving restores the guest's previous title seed without writing the visited slot.
+
 ## Terrain identity
 
 Save format 2 has an optional `generator` field. New Living slots write `highlands-1` on their first save. This includes the grove transition, Fold 1 geography and mountain placement. The field survives ordinary saves, flight, reloading and Return to grove. A missing field in either supported save version or the explicit value `atlas` selects the original field. No old position, changed identity, garden or structure is migrated. Unknown generator identifiers stop entry before replacing the current scene.

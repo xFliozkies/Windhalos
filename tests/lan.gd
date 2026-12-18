@@ -1,0 +1,133 @@
+extends SceneTree
+
+const HOST_SLOT = "user://Living/valley-74.dat"
+const GUEST_SLOT = "user://Living/valley-142.dat"
+var game
+var exchange: String
+var failures = 0
+
+func _initialize():
+	var profile = OS.get_environment("WINDHALOS_TEST_HOME")
+	if profile.is_empty() or OS.get_environment("XDG_DATA_HOME") != profile \
+			or not OS.get_user_data_dir().begins_with(profile + "/") \
+			or not FileAccess.file_exists(profile.path_join(".windhalos-test")):
+		quit(2)
+		return
+	exchange = OS.get_environment("WINDHALOS_LAN_EXCHANGE")
+	run.call_deferred()
+
+func wait_until(condition: Callable) -> bool:
+	var deadline = Time.get_ticks_msec() + 45000
+	while not condition.call() and Time.get_ticks_msec() < deadline:
+		await process_frame
+	return condition.call()
+
+func check(ok: bool, label: String) -> bool:
+	print("PASS " if ok else "FAIL ", label)
+	if not ok:failures += 1
+	return ok
+
+func mark(name: String, data = ""):
+	var path = exchange.path_join(name)
+	var file = FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	file.store_string(data)
+	file.close()
+	DirAccess.rename_absolute(path + ".tmp", path)
+
+func marked(name: String) -> bool:
+	return FileAccess.file_exists(exchange.path_join(name))
+
+func run():
+	game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	if check(await wait_until(func():return game.ui.state == "title"), "title loaded"):
+		game.prefs.quality = 0
+		if OS.get_environment("WINDHALOS_LAN_ROLE") == "host":
+			await host()
+		else:
+			await visit()
+	game.shutdown()
+
+func host():
+	game.ui.activate()
+	if not check(await wait_until(func():return game.ui.state == "play"), "host world loaded"):return
+	game.ui.page("pause")
+	game.ui.index = 6
+	game.ui.activate()
+	if not check(game.lan.hosting and game.ui.state == "host", "Host LAN world opens a session"):return
+	game.ui.page("play")
+	mark("listening")
+	if not check(await wait_until(func():return marked("guest-ready") and is_instance_valid(game.lan.avatar)), "host sees visitor"):return
+
+	game.work.gather_near()
+	var key = ""
+	for resource in game.work.objects.values():
+		if resource.kind in ["branch", "pebble", "flint"]:
+			key = resource.key
+			break
+	if not check(not key.is_empty(), "forage near the grove"):return
+	game.work.target = game.work.objects[key]
+	game.work.apply("context")
+	game.save()
+	check(game.record.changes.has(key) and FileAccess.open(HOST_SLOT, FileAccess.READ).get_var().changes.has(key),
+		"host gathered and saved a shared resource")
+	mark("harvest", key)
+	game.pilot.flight()
+	if not check(await wait_until(func():return marked("guest-verified") and game.lan.guest == 0),
+			"guest verifies world changes and disconnects"):return
+	mark("reconnect")
+	if not check(await wait_until(func():return marked("guest-rejoined")), "guest can rejoin the same session"):return
+	game.leave()
+	check(not game.lan.hosting and not is_instance_valid(game.lan.avatar), "leaving closes the host session")
+	check(await wait_until(func():return marked("guest-left")), "guest returned to title")
+
+func visit():
+	game.code = 142
+	var fixture = {"version": 2, "location": [3., 4., 0., 0.]}
+	var file = FileAccess.open(GUEST_SLOT, FileAccess.WRITE)
+	file.store_var(fixture)
+	file.close()
+	if not check(await wait_until(func():return marked("listening")), "host listening"):return
+	join()
+	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play" and is_instance_valid(game.lan.avatar)),
+			"join from title and see host"):return
+	check(game.code == 74 and game.record.generator == game.world.Highlands.GENERATOR, "visit matches seed and generator")
+	check(game.pilot.first, "guest starts in first person")
+	mark("guest-ready")
+	if not check(await wait_until(func():return marked("harvest")), "host harvested"):return
+	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
+	if not check(await wait_until(func():return game.record.changes.has(key)), "guest received the depletion record"):return
+	check(await wait_until(func():return hidden_resource(key)),
+		"host harvest hides the resource in an already loaded guest chunk")
+	check(await wait_until(func():return is_instance_valid(game.lan.avatar) and game.lan.avatar.spread > .4),
+		"visitor sees host wings open")
+	game.save()
+	check(not FileAccess.file_exists(HOST_SLOT) and FileAccess.open(GUEST_SLOT, FileAccess.READ).get_var() == fixture,
+		"guest's local slots are untouched")
+	game.ui.page("pause")
+	game.ui.index = 4
+	game.ui.activate()
+	mark("guest-verified")
+	if not check(await wait_until(func():return game.ui.state == "title" and marked("reconnect")),
+			"guest can leave while host stays open"):return
+	join()
+	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"),
+			"guest rejoined from title"):return
+	check(game.record.changes.has(key) and hidden_resource(key), "rejoin snapshot contains prior harvest")
+	mark("guest-rejoined")
+	check(await wait_until(func():return game.ui.state == "title"), "host disconnect returns guest to title")
+	check(game.code == 142 and not game.lan.visiting and not is_instance_valid(game.lan.avatar), "guest's seed selection restored")
+	mark("guest-left")
+
+func join():
+	game.ui.index = 6
+	game.ui.activate()
+	game.ui.lan_address.text = "127.0.0.1"
+	game.ui.lan_address.text_submitted.emit(game.ui.lan_address.text)
+
+func hidden_resource(key: String) -> bool:
+	for chunk in game.world.active.values():
+		var resource = chunk.resources.get(key, {})
+		if not resource.is_empty():
+			return resource.mm.get_instance_transform(resource.index).basis.x.length() < .001
+	return false

@@ -6,6 +6,8 @@ var index=0
 var state="loading"
 var previous="title"
 var draft=""
+var lan_seed=74
+var lan_address=LineEdit.new()
 var title=preload("cinzel.ttf")
 var body=preload("manrope.ttf")
 var cream=Color("fff5de")
@@ -37,12 +39,20 @@ func _ready():
 	footer.gradient.colors=PackedColorArray([Color("040c17a0"),Color("04101a00")])
 	footer.fill_from=Vector2(.5,1.)
 	footer.fill_to=Vector2(.5,0.)
+	lan_address.placeholder_text="Host IPv4 address"
+	lan_address.max_length=15
+	lan_address.add_theme_font_override("font",body)
+	lan_address.text_submitted.connect(game.lan.join)
+	add_child(lan_address)
+	lan_address.hide()
 func say(t,d=3.6):
 	message=t
 	life=d
 
 func page(p):
-	if p=="settings" or p=="journal" or p=="seed":previous=state
+	if p in ["settings","journal","seed","join","host"]:previous=state
+	if state=="join" and p!="join" and game.lan.joining and p!="loading":game.lan.close()
+	lan_address.visible=p=="join"
 	state=p
 	index=0
 	gap=61.
@@ -50,7 +60,7 @@ func page(p):
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if p in ["play","photo"] and not game.testing else Input.MOUSE_MODE_VISIBLE
 	match state:
 		"title":
-			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit"]
+			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit","Join LAN world"]
 		"seed":
 			draft=str(game.code)
 			top=384.
@@ -61,6 +71,15 @@ func page(p):
 		"pause":
 			rows=["Resume","Field journal","Photo mode","Settings","Return to grove","Save & leave"]
 			if game.benchmark:rows[5]="Leave benchmark"
+			elif game.lan.visiting:
+				rows=["Resume","Field journal","Photo mode","Settings","Leave LAN world"]
+			else:rows.append("LAN session" if game.lan.hosting else "Host LAN world")
+		"join":
+			lan_seed=game.code
+			rows=["Join world","Back"]
+			lan_address.grab_focus.call_deferred()
+		"host":
+			rows=["Stop hosting" if game.lan.hosting else "Start hosting","Back"]
 		"settings":
 			top=245.
 			gap=57.
@@ -82,14 +101,29 @@ func activate(dir=1):
 				3:game.showroom()
 				4:game.enter(74,true)
 				5:game.shutdown()
+				6:page("join")
 		"pause":
 			match index:
 				0:page("play")
 				1:page("journal")
 				2:page("photo")
 				3:page("settings")
-				4:game.home()
+				4:
+					if game.lan.visiting:game.leave()
+					else:game.home()
 				5:game.leave()
+				6:
+					if not game.lan.hosting:game.lan.host()
+					page("host")
+		"join":
+			if index==0:game.lan.join(lan_address.text)
+			else:page("title")
+		"host":
+			if index==0:
+				if game.lan.hosting:game.lan.close()
+				else:game.lan.host()
+				rows[0]="Stop hosting" if game.lan.hosting else "Start hosting"
+			else:page("pause")
 		"settings":
 			var p=game.prefs
 			match index:
@@ -204,7 +238,7 @@ func _draw():
 		belt(mid)
 		txt(game.area,50,827,28,cream,true)
 		txt("SEED   %d      /      %02d   BELLS"%[game.code,game.record.bells.size()],52,857,15,gold)
-		txt("I   Pack     J   Journal     P   Photo     Esc   Pause",wide-398,850,17,cream)
+		txt("J   Journal     P   Photo     Esc   Pause" if game.lan.visiting else "I   Pack     J   Journal     P   Photo     Esc   Pause",wide-398,850,17,cream)
 		if target!=Vector3.INF:
 			var turn=wrapf(atan2(loc.x-target.x,loc.z-target.z)-game.cam.rotation.y,-PI,PI)
 			var u=mid-clampf(turn*175,-255.,255.)
@@ -225,7 +259,7 @@ func _draw():
 		var key_help="F2   Rebind a play key     F3   Reset bindings"
 		if game.remap==0:key_help="Press original key    ·    Esc cancels"
 		elif game.remap>0:key_help="New key for "+OS.get_keycode_string(game.remap)+"    ·    Esc cancels"
-		txt(key_help,96,776,18,gold)
+		txt(key_help,96,800,18,gold)
 	if state=="title" or state=="pause":
 		crest(143,157,33)
 		line(209,157,346,157,Color(gold,.72))
@@ -235,7 +269,17 @@ func _draw():
 	else:
 		crest(119,97,19)
 		txt("W I N D H A L O S",172,103,17,gold)
-		txt({"seed":"Worlds","journal":"Field journal","settings":"Settings"}[state],90,185,54,cream,true)
+		txt({"seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join LAN world","host":"Host LAN world"}[state],90,185,54,cream,true)
+	if state=="join":
+		txt("On the same network, enter the address shown by the host.",99,245,20,quiet)
+		lan_address.position=Vector2(99,270)*zoom+margin*zoom
+		lan_address.size=Vector2(440,55)*zoom
+		lan_address.add_theme_font_size_override("font_size",maxi(14,roundi(25*zoom)))
+	if state=="host":
+		txt("Share a LAN address with your friend   ·   UDP %d"%game.lan.PORT,99,245,20,quiet)
+		txt(game.lan.host_addresses if game.lan.hosting else "Hosting is off",99,302,24,gold)
+	if state in ["join","host"] and life>0:txt(message,99,568,20,gold)
+	if state=="title" and life>0:txt(message,99,800,20,gold)
 	if state=="seed":
 		txt("Type a seed number  ·  Existing worlds resume",99,245,20,quiet)
 		txt(draft+"_" if draft else "_",99,311,34,gold)
@@ -276,7 +320,9 @@ func _draw():
 		txt(rows[i],138 if sel else 132,row+8,24 if settings else 26,c)
 		if settings and i<8:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
 	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
-	txt("↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else ""),97,850,17,quiet)
+	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else "")
+	if state=="join":help="Enter    Join         Esc    Back"
+	txt(help,97,850,17,quiet)
 
 var searching=false
 var recipe_focus=false

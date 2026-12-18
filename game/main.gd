@@ -6,6 +6,7 @@ const UI=preload("ui/folio.gd")
 const Surface=preload("sky/heavens.gd")
 const Life=preload("sky/life.gd")
 const Score=preload("sound/music.gd")
+var lan=preload("network/lan.gd").new()
 var catalog=preload("catalog.gd").new()
 var args=OS.get_cmdline_user_args()
 var world
@@ -49,6 +50,8 @@ var warm=0
 var frames=0
 
 func _ready():
+	lan.game=self
+	add_child(lan)
 	get_tree().auto_accept_quit=false
 	testing=not args.is_empty()
 	if testing:shelf="user://qa-II/"
@@ -117,7 +120,7 @@ func saves():
 func mx():return pilot.position.x if benchmark else world.map_x(pilot.position)
 func mz():return pilot.position.z if benchmark else world.map_z(pilot.position)
 func save():
-	if title_after_load or benchmark or not world or ui.state in ["loading","photo"]:return
+	if lan.visiting or title_after_load or benchmark or not world or ui.state in ["loading","photo"]:return
 	record.location=[mx(),mz(),cam.rotation.x,cam.rotation.y]
 	record.time=sky.phase
 	record.altitude=pilot.position.y
@@ -145,13 +148,15 @@ func apply_prefs():
 	cam.fov=prefs.fov
 	music.volume=prefs.sound*.01
 	music.theme=prefs.music*.01
-	if not testing:FileAccess.open(shelf+"options.dat",FileAccess.WRITE).store_var({"code":code,"prefs":prefs})
+	if not testing:
+		var selected_seed=ui.lan_seed if lan.visiting or lan.joining else code
+		FileAccess.open(shelf+"options.dat",FileAccess.WRITE).store_var({"code":selected_seed,"prefs":prefs})
 
-func enter(s,bench=false,menu=false):
+func enter(s,bench=false,menu=false,visit={}):
 	# Resolve the generator before dismantling the current scene. Never
 	# reinterpret an unsupported slot as a fresh world.
-	var saved={}
-	if !bench and !menu and (!testing or "reload" in args):
+	var saved=visit
+	if visit.is_empty() and !bench and !menu and (!testing or "reload" in args):
 		var path=shelf+"valley-%d.dat"%s
 		if FileAccess.file_exists(path):
 			var file=FileAccess.open(path,FileAccess.READ)
@@ -181,6 +186,7 @@ func enter(s,bench=false,menu=false):
 	record.merge({"changes":{},"elapsed":0.})
 	pilot.first=true
 	pilot.visible=not menu and not filming
+	ui.life=0.
 	ui.page("loading")
 	ui.show_hud=true
 	sky.phase=record.time
@@ -223,7 +229,32 @@ func enter(s,bench=false,menu=false):
 		cam.rotation.y=.175
 		cam.rotation.x=-.071
 		cam.fov=56.
+func can_host_lan():
+	return world and not title_after_load and not benchmark and not lan.visiting
+
+func enter_visit(seed, snapshot):
+	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR]:return false
+	enter(seed,false,false,snapshot)
+	return true
+
+func apply_lan_world(state, elapsed):
+	var old_elapsed=record.elapsed
+	record.elapsed=elapsed
+	world.elapsed=elapsed
+	var changes=state.get("changes", record.changes)
+	world.refresh_lan_changes(record.changes,changes,old_elapsed,elapsed,record.pins,state.get("pins",record.pins))
+	if state.is_empty():return
+	var sites=state.sites
+	for key in work.placed.keys():
+		if record.sites.get(key)!=sites.get(key):work.refresh(key)
+	record.merge(state,true)
+	world.changes=record.changes
+	world.pins=record.pins
+	work.next_scan=0.
+	marker_dirty=true
+
 func home():
+	if lan.visiting:return
 	record.erase("altitude")
 	record.flying=false
 	record.location=[0.,9.,-.113,0.]
@@ -235,8 +266,10 @@ func home():
 		pose(0.,9.,-.113,0.)
 		ui.page("play")
 func leave():
+	var previous_seed=ui.lan_seed if lan.visiting else code
 	save()
-	enter(code,false,true)
+	lan.close()
+	enter(previous_seed,false,true)
 func pose(x,z,pitch,yaw,h=1.68):
 	var y=world.field.height(x,z)
 	if not benchmark:
@@ -285,6 +318,7 @@ func shutdown():
 	if shutting:return
 	shutting=true
 	if ui and not testing:save()
+	lan.close()
 	if world and is_instance_valid(world):
 		for stream_player in world.find_children("*","AudioStreamPlayer3D",true,false):
 			stream_player.stop()
@@ -307,6 +341,7 @@ func _notification(what):
 
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
+	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
 	if e is InputEventKey and e.pressed and e.keycode==KEY_F11:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
@@ -329,8 +364,8 @@ func _input(e):
 		return
 	if ui.state=="play" and e is InputEventMouseButton and e.pressed:
 		match e.button_index:
-			1:work.start("use")
-			2:work.start("alt")
+			1:field_action("use")
+			2:field_action("alt")
 			4,5:work.select(record.slot+(1 if e.button_index==5 else -1))
 		return
 	if ui.state not in ["play","photo"]:
@@ -368,12 +403,14 @@ func _input(e):
 		return
 	match e.keycode:
 		KEY_I,KEY_TAB:
-			if work.timer<=0:
+			if lan.visiting:ui.say("The host handles gathering and crafting in LAN visits")
+			elif work.timer<=0:
 				work.cancel()
 				ui.page("pack")
 		KEY_R:work.rotation_step+=1
-		KEY_X:work.start("lift")
-		KEY_G:work.drop(record.slot)
+		KEY_X:field_action("lift")
+		KEY_G:
+			if not lan.visiting:work.drop(record.slot)
 		KEY_ESCAPE:
 			if work.ghost:
 				work.cancel()
@@ -388,8 +425,15 @@ func _input(e):
 		KEY_EQUAL:pilot.distance=maxf(1.5,pilot.distance-.42)
 		KEY_MINUS:pilot.distance=minf(8.,pilot.distance+.42)
 		KEY_E:
-			if not glide:work.start("context")
-		KEY_B:mark_trail()
+			if not glide:field_action("context")
+		KEY_B:
+			if not lan.visiting:mark_trail()
+func field_action(verb):
+	if lan.visiting:
+		ui.say("The host handles world interactions in LAN visits")
+	else:
+		work.start(verb)
+
 func begin_photo():
 	save()
 	pilot.model.first=false
@@ -494,9 +538,16 @@ func markers():
 func _physics_process(dt):
 	if shutting or filming or not ui or ui.state!="play":return
 	pilot.approach(dt)
-	work.tick(dt)
-	record.elapsed+=dt
-	world.elapsed=record.elapsed
+	if lan.visiting:
+		work.next_scan-=dt
+		if work.next_scan<=0.:
+			work.objects.clear()
+			work.sync()
+			work.next_scan=.24
+	else:
+		work.tick(dt)
+		record.elapsed+=dt
+		world.elapsed=record.elapsed
 func free_camera(dt):
 	if photo_orbit:
 		photo_distance=clampf(photo_distance+dt*4.*(key(KEY_S)-key(KEY_W)),.35,29.)
@@ -509,6 +560,7 @@ func _process(dt):
 	if shutting or not ui or not world or ui.state=="gallery":return
 	dt=minf(dt,.05)
 	if not benchmark:world.tick(pilot.position,vel)
+	lan.tick(dt)
 	if filming:
 		pilot.hide()
 		return
@@ -527,7 +579,8 @@ func _process(dt):
 			if hit and hit.position.y>v.y-.02 and hit.position.y<v.y+5.:
 				pilot.position.y=hit.position.y+.048
 		ui.page("title" if title_after_load else "play")
-		if not title_after_load:ui.say("F   Fly     ·     I   Craft     ·     F5   View     ·     J   Journal",5.)
+		if lan.visiting:ui.say("LAN visit   ·   F Fly   ·   F5 View   ·   Esc Pause",5.)
+		elif not title_after_load:ui.say("F   Fly     ·     I   Craft     ·     F5   View     ·     J   Journal",5.)
 	var awake=ui.state=="play"
 	var photo=ui.state=="photo"
 	if awake or photo:
@@ -614,6 +667,9 @@ func run_check():
 	for i in 20:await RenderingServer.frame_post_draw
 	if "menu" in args:
 		await capture("menu")
+		ui.page("join")
+		await capture("join-lan")
+		ui.page("title")
 		ui.page("settings")
 		await capture("settings")
 		ui.page("title")
