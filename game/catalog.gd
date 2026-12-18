@@ -6,7 +6,7 @@ var groups={
 	"Stone":["Greycap","Split stone","Boulder field","Twin stone","Slate","Tumbled slate","Shelf","Lichen","Needles","Fells","Pinnacle","Escarpment"],
 	"Meadow":["Soft bent","Wind wheat","Shade grass","Fell tuft","Golden oat"],
 	"Trees":["Ember maple","Copper maple","Crimson maple","Honey maple","Jade maple","Chartreuse maple","Red pine","Wind pine","Frost fir","Silver birch","Twin birch","Lake willow","Cascading willow","Snag","Cathedral fig","Forked kapok","Rain laurel"],
-	"Wildflowers":["Star daisies","Poppies","Lupines","Fern","Toadstools","Myrtle","Reeds","Mistbell Orchid","Bird’s nest","Fan palm"],
+	"Wildflowers":["Star daisies","Poppies","Lupines","Fern","Toadstools","Myrtle","Reeds","Mistbell Orchid","Bird’s nest","Fan palm","Lunar lantern","Silk plume","Sun spear","Coral agave"],
 	"Forage":["Branch","Flint","Pebble"],
 	"Relics":["Windhalo","Guide light","Broken pillar"]
 }

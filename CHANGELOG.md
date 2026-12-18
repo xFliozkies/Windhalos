@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New worlds have rolling Windgrass hills, stepped Amber terraces, wind-shaped Redglass dunes and narrow Moonbloom ridges. Look for silk plumes, sun spears, coral agaves and lunar lanterns in their respective regions. Existing saves keep their terrain and plants.
+
 - Explore four new lowland regions beyond the starting valley. Windgrass Plains, Amber Savanna, Redglass Desert and Moonbloom Reach each have a distinctive ground palette and a discovery entry in the journal.
 
 - Updated the game engine and Linux build to Godot 4.8 stable.

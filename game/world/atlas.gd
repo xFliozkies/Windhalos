@@ -6,14 +6,16 @@ const BLEND=576.
 const SIZE=48
 const PROFILE_NAMES=["Moonbloom Reach","Windgrass Plains","Amber Savanna","Redglass Desert"]
 var code:int
+var generation:int
 var moisture=FastNoiseLite.new()
 var continental=FastNoiseLite.new()
 var climate=FastNoiseLite.new()
 var details=FastNoiseLite.new()
 
-func _init(s:int):
+func _init(s:int,version:int=0):
 	super()
 	code=s
+	generation=version
 	moisture.seed=s^73119
 	moisture.frequency=.0047
 	moisture.fractal_octaves=2
@@ -76,12 +78,35 @@ func height(x:float,z:float)->float:
 	if r<2304.:return v
 	var i=roundi(x/SIZE)
 	var j=roundi(z/SIZE)
+	var relief=1.
 	if site(i,j):
 		var center=natural(i*SIZE,j*SIZE)
 		if center>.4 and center<36.:
 			var d=maxf(absf(x-i*SIZE),absf(z-j*SIZE))
 			v=lerpf(center,v,smoothstep(6.,19.,d))
+			if generation==1:relief=smoothstep(12.,23.,d)
+	if generation==1 and relief>0.:
+		v+=relief*lowland_relief(x,z,v)
 	return v
+
+func lowland_relief(x:float,z:float,y:float)->float:
+	if x*x+z*z<=650.*650. or y<=.65 or y>=25.:return 0.
+	# Test the wetter height too, so a dip cannot bring relief into the rainforest.
+	var profile=terrain_profile(x,z,y,emerald(x,z,maxf(0.,y-5.)))
+	if profile.z<=0.:return 0.
+	var bend=sample(climate,x*.41+173.,z*.41-269.)*4.
+	var plains=1.65*sin(x*.024+z*.016+bend)
+	var rise=y+1.9*sin(z*.029-x*.018+bend)
+	var tier=rise/4.
+	var savanna=4.*(floorf(tier)+smoothstep(.24,.76,fposmod(tier,1.)))-y
+	var phase=x*.074+z*.044+bend+posmod(code,1024)*.017
+	var dunes=3.8*cos(phase+.68*cos(phase))
+	var ridge_phase=x*.066-z*.039+bend*1.3
+	var reach=5.*pow(.5+.5*cos(ridge_phase),4.)-1.2
+	var temperate=lerpf(reach,plains,profile.y)
+	var warm=lerpf(savanna,dunes,profile.y)
+	# Fade relief toward the shoreline to keep the waterline fixed.
+	return lerpf(temperate,warm,profile.x)*profile.z*smoothstep(.65,6.65,y)
 
 func hue(x:float,z:float)->float:
 	if x*x+z*z<2100.:return 0.
@@ -99,6 +124,31 @@ func terrain_profile(x:float,z:float,y:float,rain:float)->Vector3:
 	var warmth=smoothstep(-.18,.18,sample(climate,x,z))
 	var dryness=smoothstep(-.13,.23,-sample(moisture,x,z))
 	return Vector3(warmth,dryness,coverage)
+
+func lowland_openness(x:float,z:float,y:float,rain:float)->float:
+	var profile=terrain_profile(x,z,y,rain)
+	var cool_open=.56*profile.y
+	var warm_open=lerpf(.63,.94,profile.y)
+	return lerpf(cool_open,warm_open,profile.x)*profile.z
+
+func lowland_plants(b,lod:int,cell_seed:int):
+	var rng=RandomNumberGenerator.new()
+	rng.seed=cell_seed^52711
+	for i in 160:
+		var x:float=b.cx+rng.randf_range(-24.,24.)
+		var z:float=b.cz+rng.randf_range(-24.,24.)
+		var scale=rng.randf_range(.65,1.24)
+		var angle=rng.randf()*TAU
+		var chance=rng.randf()
+		var y=height(x,z)
+		var profile=terrain_profile(x,z,y,emerald(x,z,y))
+		if profile.z<.45:continue
+		var id=int(profile.x>=.5)*2+int(profile.y>=.5)
+		var patch=sample(details,x*2.,z*2.)
+		var cover=lerpf(.57,1.,smoothstep(-.24,.32,patch))*smoothstep(.45,.95,profile.z)
+		var rate=[.58,.52,.44,.16][id]
+		if chance<cover*rate and slope(x,z).y>.82:
+			b.place("Wildflowers",10+id,x,z,scale,angle,lod,y-.04)
 
 func region(x:float,z:float)->String:
 	var y=height(x,z)
@@ -119,7 +169,13 @@ func populate(b,lod:int,density:float,footprints_only=false):
 	var cz:float=b.cz
 	var rng=RandomNumberGenerator.new()
 	var cell=Vector3i(roundi(cx/SIZE),roundi(cz/SIZE),code)
-	rng.seed=hash(cell)
+	var cell_seed=hash(cell)
+	rng.seed=cell_seed
+	var thinning:RandomNumberGenerator
+	if generation==1 and (absf(cx)+24.)**2+(absf(cz)+24.)**2>650.*650.:
+		thinning=RandomNumberGenerator.new()
+		# Keep the placement draws for the original candidates independent of thinning.
+		thinning.seed=cell_seed^37463
 	if cell.x==0 and cell.y==0:
 		garden(b)
 	if site(cell.x,cell.y) and height(cx,cz)>.4 and height(cx,cz)<36.:
@@ -152,6 +208,7 @@ func populate(b,lod:int,density:float,footprints_only=false):
 				var a=rng.randf()*TAU
 				var ground=y-.1-scale*(1.-slope_y)*.86
 				var rain=emerald(x,z,y)
+				if thinning and thinning.randf()<lowland_openness(x,z,y,rain):continue
 				var old=tree
 				if rain>fmod(a*7.,1.) and y>1. and slope_y>.88:
 					tree=14+int(a*11)%2 if scale>.86 and slope_y>.96 and rain>.6 else 16
@@ -215,8 +272,12 @@ func populate(b,lod:int,density:float,footprints_only=false):
 			if scale<.021:k=4
 			if y<.61:k=6
 			var bloom_scale=rng.randf_range(.75,1.34)
-			if emerald(x,z,y)>.56 and k<3 and i%8:continue
+			if k<3:
+				var rain=emerald(x,z,y)
+				if rain>.56 and i%8:continue
+				if thinning and thinning.randf()<.85*lowland_openness(x,z,y,rain):continue
 			b.place("Wildflowers",k,x,z,bloom_scale,i,lod,y-.034)
+	if thinning:lowland_plants(b,lod,cell_seed)
 	rng.seed=salt+992
 	for i in 104:
 		var x=cx+rng.randf_range(-23.,23.)
@@ -266,8 +327,11 @@ func populate(b,lod:int,density:float,footprints_only=false):
 		if y<.24 or y>44. or path(x,z)>.45+rng.randf()*.38:continue
 		var blob=sample(details,x*5.,z*5.)
 		if y>24. and blob<.1:continue
-		if emerald(x,z,y)>.44 and i%6:continue
-		b.place("Meadow",3 if y>21 else (2 if blob<-.16 else (4 if hue(x,z)>.42 else int(blob>.33))),x,z,.56+rng.randf()*.73,i,int(i%3!=0),y)
+		var rain=emerald(x,z,y)
+		if rain>.44 and i%6:continue
+		var scale=.56+rng.randf()*.73
+		if thinning and thinning.randf()<.92*lowland_openness(x,z,y,rain):continue
+		b.place("Meadow",3 if y>21 else (2 if blob<-.16 else (4 if hue(x,z)>.42 else int(blob>.33))),x,z,scale,i,int(i%3!=0),y)
 	b.trim()
 
 func emerald(x:float,z:float,y:float)->float:

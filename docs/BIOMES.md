@@ -11,7 +11,16 @@ Beyond 650 m from the origin, the ground gradually changes with climate and mois
 | Cool | Moonbloom Reach | Windgrass Plains |
 | Warm | Amber Savanna | Redglass Desert |
 
-These profiles change surface shading and discovery names. Existing landforms, plants, relic positions and harvest keys remain in place. Run `./dev test world` to check profile distribution across seeds 74, 142 and 614.
+All worlds share the climate shading and region names. Only new worlds use [generation 1](SAVES.md) relief and vegetation. Older slots retain their existing landforms, plants, relic positions and harvest keys. Run `./dev test world` to check distribution and relief.
+
+| Region | Decorative plant | Seed 74 sample (east, north) |
+| --- | --- | --- |
+| Moonbloom Reach | Lunar lantern | −576, −2448 |
+| Windgrass Plains | Silk plume | 1488, −3120 |
+| Amber Savanna | Sun spear | −2544, 3360 |
+| Redglass Desert | Coral agave | −336, −2640 |
+
+The four plants occupy Wildflowers indices 10–13 in that order. Inspect them with `./dev showroom`. Each has two mesh detail levels. They do not create harvest entries.
 
 ## Emerald Rainforest
 

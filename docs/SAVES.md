@@ -6,6 +6,8 @@ Close the game before making a backup. Copy the entire Windhalos directory to a 
 
 ## Record lifecycle
 
+Fresh worlds store `generation = 1` inside the version 2 record. This enables lowland relief and regional vegetation. Records without this field keep generation 0, including when saved again or returned to the grove. Keep the terrain generation separate from the save format version. A seed alone no longer determines which landscape to reconstruct.
+
 - Normal play uses `user://Living/`. On startup the game copies missing root-level `options.dat` and `valley-*.dat` files there. Existing Living slots win. The old files remain separate.
 - `options.dat` holds preferences and last seed. `valley-<seed>.dat` owns that world. The filename supplies the seed. Records use Godot Variant serialization. `enter` accepts versions 1 and 2, sets version 2 in memory and merges missing field defaults. The first-person preference resets on entry.
 - Normal saves include location (global X, Z, pitch, yaw), altitude, momentum, flight, time of day, discoveries, bells, pins, active seconds, damage, scars, changed identities, sites, inventory, hotbar selection, tint, pinned recipe and tracked chest. The pack has 36 slots. A chest has 18. Water travels with each bucket.

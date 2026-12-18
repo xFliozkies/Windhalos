@@ -25,6 +25,10 @@ func make(variant_id:int,lod:int)->Mesh:
 		5: tea()
 		6: reed()
 		7,8,9: rainforest(variant_id)
+		10: lunar_lantern()
+		11: silk_plume()
+		12: sun_spear()
+		13: coral_agave()
 		_: return null
 	var a = []
 	a.resize(Mesh.ARRAY_MAX)
@@ -37,7 +41,7 @@ func make(variant_id:int,lod:int)->Mesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a)
 	var mat = ShaderMaterial.new()
 	mat.shader = FOLIAGE
-	mat.set_shader_parameter("flex",[1.3,1.4,1.1,0.9,0.035,0.38,0.84,.55,.31,.09][variant_id])
+	mat.set_shader_parameter("flex",[1.3,1.4,1.1,0.9,0.035,0.38,0.84,.55,.31,.09,.48,1.1,.38,.04][variant_id])
 	m.surface_set_material(0,mat)
 	return m
 
@@ -108,6 +112,48 @@ func blade(a:Vector3,v:Vector3,w:float,bow:float,c:Color,d:Color,detail:bool=tru
 		tri(base,spine,r)
 		quad(l,l2,tip,spine)
 		quad(spine,tip,r2,r)
+
+func lunar_lantern():
+	for j in (5 if far else 10):
+		blade(Vector3.ZERO,rad(j*GOLDEN)*.32+U*.16,.075,.12,Color("214667"),Color("51dec9"))
+	for j in 3:
+		var top=rad(j*GOLDEN)*.18+U*(.54+j*.18)
+		stem(Vector3.ZERO,top,.016,Color("214667"),Color("9572db"))
+		lathe(top,U,[Vector2(.03,0),Vector2(.115,.12),Vector2(.06,.22),Vector2(0,.27)],
+			[Color("723aca"),Color("ca98ff"),Color("99f6ed"),Color("fffbea")],5 if far else 9)
+		for i in 5:
+			blade(top,rad(i*TAU/5.)*.16+U*.17,.054,-.035,Color("4a3188"),Color("e2b8ff"),false)
+
+func silk_plume():
+	for j in (6 if far else 15):
+		var d=rad(GOLDEN*j)
+		blade(Vector3.ZERO,d*.27+U*(.18+.04*(j%5)),.022,.14,Color("527231"),Color("bfda72"),false)
+	for j in (3 if far else 5):
+		var tip=rad(GOLDEN*j)*.2+U*(.63+.09*(j%3))
+		stem(Vector3.ZERO,tip,.009,Color("759539"),Color("e3d595"))
+		lathe(tip,U+Vector3.RIGHT*.33,[Vector2(.012,0),Vector2(.045,.08),Vector2(0,.28)],
+			[Color("bca158"),Color("fff0bf"),Color("fffcea")],3 if far else 5)
+
+func sun_spear():
+	for j in (6 if far else 13):
+		blade(Vector3.ZERO,rad(GOLDEN*j)*.38+U*(.22+.08*(j%3)),.042,.17,Color("705024"),Color("e8b440"))
+	var tip=U*.89
+	stem(Vector3.ZERO,tip,.026,Color("79572b"),Color("bd5a26"))
+	stem(tip,tip+U*.32,.019,Color("bd5a26"),Color("ffcf44"))
+	for j in (7 if far else 16):
+		var t=float(j)/(7 if far else 16)
+		blade(tip+U*t*.32,rad(j*GOLDEN)*(.18-.1*t)+U*.13,.055,-.025,Color("bd3017"),Color("ffcf44"),false)
+
+func coral_agave():
+	for j in (9 if far else 19):
+		var t=float(j)/(9 if far else 19)
+		var d=rad(j*GOLDEN)
+		blade(Vector3.ZERO,d*(.58-.49*t)+U*(.14+.62*t),.105,-.045,Color("254e4d"),Color("9fd6b3"))
+	for j in 3:
+		var tip=rad(j*GOLDEN)*.23+U*(.66+.1*j)
+		stem(Vector3.ZERO,tip,.016,Color("557059"),Color("d9543b"))
+		lathe(tip,U,[Vector2(.035,0),Vector2(.067,.075),Vector2(0,.16)],
+			[Color("bb3326"),Color("ff7046"),Color("ffda62")],4 if far else 7)
 
 func flowers(kind:int):
 	var count = [7,6,6][kind]

@@ -37,6 +37,7 @@ func run():
 	while game.ui.state == "loading":
 		await process_frame
 	var r = game.record
+	check(r.get("generation", 0) == expected.get("generation", 0), "saved terrain generation")
 	check(game.code == 74 and game.world.field.code == 74 and r.version == 2, "seed and save version")
 	check(absf(game.mx() - expected.location[0]) < 0.001 and absf(game.mz() - expected.location[1]) < 0.001,
 		"position " + str([game.mx(), game.mz()]))
@@ -64,5 +65,25 @@ func run():
 	var written = FileAccess.open(SLOT, FileAccess.READ).get_var()
 	check(written.version == 2 and written.bag == r.bag and written.sites == r.sites and written.changes == r.changes, "saved record on disk")
 	check(FileAccess.open(LEGACY, FileAccess.READ).get_var() == legacy, "legacy record left intact")
+	if not fixture:
+		var legacy_height = game.world.Atlas.new(74).height(-336., 2640.)
+		check(game.world.field.height(-336., 2640.) == legacy_height, "legacy desert elevation")
+		game.enter(74)
+		while game.ui.state == "loading":
+			await process_frame
+		check(game.world.field.generation == 0 and game.world.field.height(-336., 2640.) == legacy_height, "version 2 without generation keeps legacy relief")
+		game.enter(614)
+		while game.ui.state == "loading":
+			await process_frame
+		check(game.record.get("generation", 0) == 1, "fresh terrain generation")
+		var elevation = game.world.field.height(850., -1720.)
+		check(absf(elevation - game.world.Atlas.new(614).height(850., -1720.)) > 0.1, "new atlas uses regional relief")
+		game.save()
+		var fresh = FileAccess.open("user://Living/valley-614.dat", FileAccess.READ).get_var()
+		check(fresh.get("generation", 0) == 1, "fresh terrain generation on disk")
+		game.enter(614)
+		while game.ui.state == "loading":
+			await process_frame
+		check(game.world.field.generation == 1 and game.world.field.height(850., -1720.) == elevation, "terrain generation survives reload")
 	print("RESTORE ", "outing" if fixture else "v1", " failures=", failures)
 	game.shutdown()

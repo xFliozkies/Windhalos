@@ -89,7 +89,7 @@ func plates():
 	for g in categories.size():
 		group=g
 		for k in lib.groups[categories[g]].size():
-			if study and not (categories[g]=="Trees" and k>=14 or categories[g]=="Wildflowers" and k>=7):continue
+			if study and not (categories[g]=="Trees" and k>=14 or categories[g]=="Wildflowers" and k>=7 and k<=9):continue
 			id=k
 			pick()
 			for n in 8: await RenderingServer.frame_post_draw

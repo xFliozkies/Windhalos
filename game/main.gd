@@ -156,7 +156,8 @@ func enter(s,bench=false,menu=false):
 	benchmark=bench
 	if not bench:code=s
 	title_after_load=menu
-	record={"version":1,"time":.37,"location":[0.,9.,-.113,0.],"bells":[],"pins":[],"areas":["Sunlake Grove"]}
+	# Only fresh slots opt into relief. Earlier saves have no generation key.
+	record={"version":1,"generation":1,"time":.37,"location":[0.,9.,-.113,0.],"bells":[],"pins":[],"areas":["Sunlake Grove"]}
 	if has_save() and not bench and not menu and (not testing or "reload" in args):
 		var data=FileAccess.open(shelf+"valley-%d.dat"%code,FileAccess.READ).get_var()
 		if data is Dictionary and data.get("version") in [1,2]:record=data
@@ -175,7 +176,7 @@ func enter(s,bench=false,menu=false):
 	bird_center=Vector3.ZERO
 	var start=record.location
 	if not bench:
-		world.field=world.Atlas.new(74 if menu else code)
+		world.field=world.Atlas.new(74 if menu else code,record.get("generation",0))
 		world.anchor=Vector2i(roundi(start[0]/48.),roundi(start[1]/48.))
 		world.quality=prefs.quality
 		world.changes=record.changes

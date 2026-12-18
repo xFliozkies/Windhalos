@@ -8,7 +8,7 @@ func check(ok,label):
 	print("PASS " if ok else "FAIL ",label)
 func _init():
 	var a=Atlas.new(74)
-	var b=Atlas.new(74)
+	var b=Atlas.new(74,0)
 	var c=Atlas.new(142)
 	var samples=[]
 	var deltas=0
@@ -77,4 +77,98 @@ func _init():
 		if kind!="":protected[kind]=protected.get(kind,true) and color.a==0.
 	for kind in ["spawn","emerald","mountain","water"]:
 		check(protected.get(kind,false),"no profile material over protected %s ground"%kind)
+	var fresh=Atlas.new(74,1)
+	check_landforms(a,fresh)
+	check_lowland_edges(fresh)
+	check_lowland_sites(a,fresh)
+	check_lowland_plants(a,fresh)
 	quit(failures)
+
+func check_landforms(legacy,fresh):
+	var changed={}
+	var kept={}
+	var boundaries=true
+	for z in range(-2400,2401,36):
+		for x in range(-2400,2401,36):
+			var y:float=legacy.height(x,z)
+			var next:float=fresh.height(x,z)
+			boundaries=boundaries and (y<=.65)==(next<=.65) and (y>=25.)==(next>=25.)
+			var name:String=legacy.region(x,z)
+			if name in PROFILES and absf(next-y)>.1:changed[name]=changed.get(name,0)+1
+			var kind=""
+			if x*x+z*z<=650*650:kind="spawn"
+			elif y<=.65:kind="water"
+			elif y>=25.:kind="highlands"
+			elif legacy.emerald(x,z,y)>=.4:kind="emerald"
+			if kind!="":kept[kind]=kept.get(kind,true) and next==y
+	for name in PROFILES:
+		check(changed.get(name,0)>30,"generation 1 relief in %s"%name)
+	for kind in ["spawn","water","highlands","emerald"]:
+		check(kept.get(kind,false),"generation 1 preserves %s heights"%kind)
+	check(boundaries,"generation 1 preserves shore and highland boundaries")
+
+func check_lowland_edges(fresh):
+	var span=0.
+	for x in [-4096.,48.,4096.,93849600000.]:
+		for i in 96:
+			var z=-2400.+i*.61
+			span=maxf(span,absf(fresh.height(x-.001,z)-fresh.height(x+.001,z)))
+	check(span<.11,"generation 1 continuous across chunk and noise tile edges")
+	var east=Batch.new(fresh,504.,-2352.).ground(24.,8,true)
+	var west=Batch.new(fresh,456.,-2352.).ground(24.,16,true)
+	var same=true
+	for j in 9:
+		var e=(j+1)*11+1
+		var w=(2*j+1)*19+17
+		same=same and east[Mesh.ARRAY_VERTEX][e].y==west[Mesh.ARRAY_VERTEX][w].y
+		for channel in [Mesh.ARRAY_NORMAL,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV2]:
+			same=same and east[channel][e]==west[channel][w]
+	check(same,"generation 1 shares height, normals and profile data across LOD edges")
+
+func check_lowland_sites(legacy,fresh):
+	var old=Batch.new(legacy,528.,-2160.)
+	var new=Batch.new(fresh,528.,-2160.)
+	legacy.populate(old,3,1.)
+	fresh.populate(new,3,1.)
+	check(not old.rings.is_empty() and old.objects==new.objects and old.footprints==new.footprints,
+		"generation 1 keeps relic transforms and footprints")
+	var channel:Array=legacy.spring(144.,-24.)
+	check(not channel.is_empty() and fresh.spring(144.,-24.)==channel,
+		"generation 1 keeps the Emerald source and downhill channel")
+
+func plants(batch,group:String,id_min:int,id_max:int)->Array:
+	var result=[]
+	for key in batch.objects:
+		if key[0]==group and key[1]>=id_min and key[1]<=id_max:result.append_array(batch.objects[key])
+	return result
+
+func check_lowland_plants(legacy,fresh):
+	var cells=[Vector2(624,-2352),Vector2(1440,-2400),Vector2(-1488,-2400),Vector2(480,-2352)]
+	var reverse=Atlas.new(74,1)
+	var mids=[]
+	for i in range(cells.size()-1,-1,-1):
+		var p:Vector2=cells[i]
+		var mid=Batch.new(reverse,p.x,p.y)
+		reverse.populate(mid,1,1.)
+		mids.push_front(mid)
+	var accents=[]
+	for i in cells.size():
+		var p:Vector2=cells[i]
+		var old=Batch.new(legacy,p.x,p.y)
+		var near=Batch.new(fresh,p.x,p.y)
+		legacy.populate(old,0,.45)
+		fresh.populate(near,0,.45)
+		var grown=plants(near,"Wildflowers",10+i,10+i)
+		var distant=plants(mids[i],"Wildflowers",10+i,10+i)
+		check(not grown.is_empty() and grown.size()==distant.size() and grown.all(func(t):return t in distant),
+			"%s decorative plants match across LOD, density and order"%Atlas.PROFILE_NAMES[i])
+		check(plants(old,"Wildflowers",10,13).is_empty(),"legacy %s has no new plant IDs"%Atlas.PROFILE_NAMES[i])
+		accents.append(grown.size())
+		if i==0:continue
+		check(plants(near,"Trees",0,16).size()<plants(old,"Trees",0,16).size(),
+			"fewer trees in %s"%Atlas.PROFILE_NAMES[i])
+		check(plants(near,"Meadow",0,4).size()<plants(old,"Meadow",0,4).size(),
+			"less meadow in %s"%Atlas.PROFILE_NAMES[i])
+		check(plants(near,"Wildflowers",0,2).size()<plants(old,"Wildflowers",0,2).size(),
+			"fewer common blooms in %s"%Atlas.PROFILE_NAMES[i])
+	check(accents[3]>0 and accents[3]<mini(accents[1],accents[2]),"desert accents are sparser than plains and savanna")
