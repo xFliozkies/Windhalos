@@ -67,6 +67,12 @@ func run():
 	game.shutdown()
 
 func host():
+	var invite_script = preload("res://network/invite.gd")
+	var private = "candidate:1 1 UDP 123 192.168.1.4 4567 typ host"
+	var shared = "candidate:1 1 UDP 123 100.64.1.4 4567 typ host"
+	var relay = "candidate:1 1 UDP 123 141.101.90.1 4567 typ relay"
+	check(not invite_script.public_candidate(private) and not invite_script.public_candidate(shared)
+		and invite_script.public_candidate(relay), "Cloudflare TURN candidate filter keeps public relay addresses")
 	game.ui.activate()
 	if not check(await wait_until(func():return game.ui.state == "play"), "host world loaded"):return
 	game.automate(KEY_TAB, true)

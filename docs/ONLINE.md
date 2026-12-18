@@ -1,6 +1,6 @@
 # Invite-code multiplayer
 
-Windhalos supports one host and up to three guests with WebRTC. The signaling service exchanges a temporary invite, session descriptions and ICE candidates. It does not run the game or store the world. WebRTC attempts a direct path and can use TURN when the networks block a direct connection. The bundled native extension uses UDP for TURN. Networks that block all outbound UDP may prevent invite play. All players use the same Windhalos build. Direct IP hosting and joining continue to use ENet.
+Windhalos supports one host and up to three guests with WebRTC. The signaling service exchanges a temporary invite, session descriptions and ICE candidates. It does not run the game or store the world. WebRTC attempts a direct path and can use TURN when the networks block a direct connection. The bundled native extension uses UDP for TURN. Networks that block all outbound UDP may prevent invite play. With Cloudflare TURN, invites exchange public candidates because Cloudflare denies relay permissions for private addresses. Use direct IP hosting for a local-network connection. All players use the same Windhalos build. Direct IP hosting and joining continue to use ENet.
 
 ## Deploy to Cloudflare
 

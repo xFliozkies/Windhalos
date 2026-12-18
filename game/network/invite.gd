@@ -19,6 +19,7 @@ var last_peer = 0
 var web: HTTPRequest
 var peer: WebRTCMultiplayerPeer
 var ice_servers = []
+var public_turn = false
 var links = {}
 var pending = []
 var join_nonce = ""
@@ -120,6 +121,7 @@ func response(result: int, status: int, _headers: PackedStringArray, body: Packe
 				failed.emit("The invite service does not support this multiplayer build")
 				return
 			ice_servers = data.iceServers if OS.has_feature("web") else native_ice_servers(data.iceServers)
+			public_turn = uses_public_turn(ice_servers)
 			peer = WebRTCMultiplayerPeer.new()
 			var error = peer.create_server(CHANNELS) if hosting else peer.create_client(int(data.get("id", 0)), CHANNELS)
 			if error != OK:
@@ -137,6 +139,43 @@ func response(result: int, status: int, _headers: PackedStringArray, body: Packe
 				if not links.has(guest) and not pending.has(["close", guest]):open_link(guest)
 		"exchange":
 			if links.has(id):read_exchange(id, data)
+
+static func uses_public_turn(servers: Array) -> bool:
+	for server in servers:
+		var urls = server.get("urls", [])
+		if urls is String:urls = [urls]
+		for url in urls:
+			var endpoint = str(url).to_lower().get_slice("?", 0)
+			if (endpoint in ["turn:turn.cloudflare.com", "turns:turn.cloudflare.com"]
+					or endpoint.begins_with("turn:turn.cloudflare.com:")
+					or endpoint.begins_with("turns:turn.cloudflare.com:")):
+				return true
+	return false
+
+static func public_candidate(candidate: String) -> bool:
+	var fields = candidate.split(" ", false)
+	if fields.size() < 8:return false
+	var address = fields[4].to_lower()
+	if not address.is_valid_ip_address():return false
+	if ":" in address:
+		# Cloudflare cannot relay to local, mapped, or multicast IPv6 addresses.
+		var prefix = address.get_slice(":", 0).hex_to_int()
+		return prefix >= 0x2000 and prefix < 0x4000
+	var octets = address.split(".")
+	var first = int(octets[0])
+	var second = int(octets[1])
+	return (first > 0 and first < 224 and first not in [10, 127]
+		and not (first == 100 and second >= 64 and second < 128)
+		and not (first == 169 and second == 254)
+		and not (first == 172 and second >= 16 and second < 32)
+		and not (first == 192 and second == 168)
+		and not (first == 198 and second in [18, 19]))
+
+func relay_sdp(description: String) -> String:
+	if not public_turn:return description
+	var lines = description.split("\n")
+	return "\n".join(Array(lines).filter(func(line):
+		return not line.begins_with("a=candidate:") or public_candidate(line.strip_edges())))
 
 func open_link(id: int) -> bool:
 	var link = WebRTCPeerConnection.new()
@@ -162,10 +201,10 @@ func local_description(kind: String, sdp: String, id: int):
 	if state.link.set_local_description(kind, sdp) != OK:
 		link_failed.call_deferred(id, "Could not apply the local WebRTC description")
 		return
-	state.outgoing.append({"kind": kind, "sdp": sdp})
+	state.outgoing.append({"kind": kind, "sdp": relay_sdp(sdp)})
 
 func local_candidate(media: String, index: int, candidate: String, id: int):
-	if links.has(id) and not links[id].connected:
+	if links.has(id) and not links[id].connected and (not public_turn or public_candidate(candidate)):
 		links[id].outgoing.append({"kind": "ice", "media": media, "index": index, "candidate": candidate})
 
 func read_exchange(id: int, data: Dictionary):
@@ -190,7 +229,7 @@ func apply_signal(state: Dictionary, item: Dictionary) -> bool:
 			return true
 		return add_candidate(state.link, item)
 	if kind != ("answer" if hosting else "offer") or state.description:return false
-	if state.link.set_remote_description(kind, str(item.get("sdp", ""))) != OK:return false
+	if state.link.set_remote_description(kind, relay_sdp(str(item.get("sdp", "")))) != OK:return false
 	state.description = true
 	for candidate in state.ice:
 		if not add_candidate(state.link, candidate):return false
@@ -198,8 +237,9 @@ func apply_signal(state: Dictionary, item: Dictionary) -> bool:
 	return true
 
 func add_candidate(link: WebRTCPeerConnection, item: Dictionary) -> bool:
-	return link.add_ice_candidate(str(item.get("media", "")), int(item.get("index", -1)),
-		str(item.get("candidate", ""))) == OK
+	var candidate = str(item.get("candidate", ""))
+	if public_turn and not public_candidate(candidate):return true
+	return link.add_ice_candidate(str(item.get("media", "")), int(item.get("index", -1)), candidate) == OK
 
 func _process(_dt):
 	if stopped:return

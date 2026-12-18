@@ -269,9 +269,11 @@ func home():
 	else:
 		pose(0.,9.,-.113,0.)
 		ui.page("play")
-func leave():
+func leave(notify_host=true):
+	if lan.leaving:return
 	var previous_seed=ui.lan_seed if lan.visiting else code
 	save()
+	if notify_host and lan.visiting and lan.invite:await lan.prepare_departure()
 	lan.close()
 	enter(previous_seed,false,true)
 func pose(x,z,pitch,yaw,h=1.68):

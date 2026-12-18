@@ -3,7 +3,7 @@ extends Node3D
 const Traveler = preload("../traveler/sola.gd")
 const Invite = preload("invite.gd")
 const PORT = 27474
-const PROTOCOL = 5 # Increment whenever the multiplayer RPC table or wire data changes.
+const PROTOCOL = 6 # Increment whenever the multiplayer RPC table or wire data changes.
 const MAX_GUESTS = 3
 const WORLD_PART_BYTES = 12000
 const MAX_WORLD_BYTES = 64 * 1024 * 1024
@@ -19,6 +19,8 @@ var hosting = false
 var host_addresses = ""
 var joining = false
 var visiting = false
+var leaving = false
+var departure_confirmed = false
 var guests = {}
 var roster = {}
 var roster_pings = {}
@@ -156,7 +158,7 @@ func deliver_chat(sender: int, packet: PackedByteArray):
 		game.voice.receive_chat(sender, packet, game.code)
 
 func send_voice(target: int, packet: PackedByteArray):
-	if visiting:session_voice.rpc_id(1, target, packet)
+	if visiting and not leaving:session_voice.rpc_id(1, target, packet)
 	elif hosting and guests.has(target):deliver_voice.rpc_id(target, 1, packet)
 
 # Guests only connect to the host. Relay discovery at any distance, but
@@ -204,7 +206,28 @@ func peer_ping(id: int) -> int:
 	if not remote or remote.get_state() != ENetPacketPeer.STATE_CONNECTED:return -1
 	return roundi(remote.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 
+func prepare_departure():
+	leaving = true
+	departure_confirmed = false
+	game.voice.mute_mic()
+	request_departure.rpc_id(1)
+	var deadline = Time.get_ticks_msec() + 500
+	while not departure_confirmed and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_departure():
+	var sender = multiplayer.get_remote_sender_id()
+	if not hosting or not guests.has(sender):return
+	remove_guest(sender)
+	confirm_departure.rpc_id(sender)
+
+@rpc("authority", "call_remote", "reliable")
+func confirm_departure():
+	departure_confirmed = true
+
 func close():
+	leaving = false
 	game.voice.end_session()
 	pose_at.clear()
 	hosting = false
@@ -270,8 +293,11 @@ func receive_roster(ids: Array):
 		if id != 1 and not roster.has(id):clear_avatar(id)
 
 func server_left():
+	if leaving:
+		departure_confirmed = true
+		return
 	if visiting:
-		game.leave()
+		game.leave(false)
 		game.ui.say("Disconnected from the host", 8.)
 	elif joining:
 		connection_failed()
@@ -392,6 +418,7 @@ func ping_reply(stamp: int):
 		ping_sent.erase(sender)
 
 func tick(dt: float):
+	if leaving:return
 	if joining and Time.get_ticks_msec() >= deadline:connection_failed()
 	if not (visiting or hosting and not guests.is_empty()):return
 	var ids = [1] if visiting else guests.keys()
