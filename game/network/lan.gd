@@ -3,7 +3,7 @@ extends Node3D
 const Traveler = preload("../traveler/sola.gd")
 const Invite = preload("invite.gd")
 const PORT = 27474
-const PROTOCOL = 4 # Increment whenever the multiplayer RPC table or wire data changes.
+const PROTOCOL = 5 # Increment whenever the multiplayer RPC table or wire data changes.
 const MAX_GUESTS = 3
 const WORLD_PART_BYTES = 12000
 const MAX_WORLD_BYTES = 64 * 1024 * 1024
@@ -28,6 +28,7 @@ var check_in = 0.0
 var last_world = {}
 var avatars = {}
 var remote_poses = {}
+var pose_at = {}
 
 func _ready():
 	multiplayer.peer_disconnected.connect(peer_left)
@@ -122,6 +123,62 @@ func player_ids() -> Array:
 	ids.push_front(1)
 	return ids
 
+func partners() -> Array:
+	var ids = player_ids()
+	ids.erase(multiplayer.get_unique_id())
+	return ids
+
+func player_position(id: int) -> Vector3:
+	if id == multiplayer.get_unique_id():return Vector3(game.mx(), game.pilot.position.y, game.mz())
+	if not remote_poses.has(id) or Time.get_ticks_msec() - pose_at.get(id, -10000) > 1200:return Vector3.INF
+	var pose = remote_poses[id]
+	return Vector3(pose[0], pose[1], pose[2])
+
+func partner_distance(id: int) -> float:
+	return player_position(multiplayer.get_unique_id()).distance_to(player_position(id))
+
+func send_chat(packet: PackedByteArray):
+	if visiting:session_chat.rpc_id(1, packet)
+	elif hosting:
+		for id in guests:deliver_chat.rpc_id(id, 1, packet)
+
+@rpc("any_peer", "call_remote", "reliable")
+func session_chat(packet: PackedByteArray):
+	var sender = multiplayer.get_remote_sender_id()
+	if not hosting or not guests.has(sender):return
+	if game.voice.receive_chat(sender, packet, game.code):
+		for id in guests:
+			if id != sender:deliver_chat.rpc_id(id, sender, packet)
+
+@rpc("authority", "call_remote", "reliable")
+func deliver_chat(sender: int, packet: PackedByteArray):
+	if visiting and game.ui.state != "loading" and (sender == 1 or roster.has(sender)):
+		game.voice.receive_chat(sender, packet, game.code)
+
+func send_voice(target: int, packet: PackedByteArray):
+	if visiting:session_voice.rpc_id(1, target, packet)
+	elif hosting and guests.has(target):deliver_voice.rpc_id(target, 1, packet)
+
+# Guests only connect to the host. Relay discovery at any distance, but
+# forward audio only when both travelers have recent, nearby positions.
+@rpc("any_peer", "call_remote", "unreliable")
+func session_voice(target: int, packet: PackedByteArray):
+	var sender = multiplayer.get_remote_sender_id()
+	if not hosting or not guests.has(sender) or target == sender:return
+	if target == 1:
+		game.voice.receive_audio(sender, packet, game.code)
+	elif guests.has(target):
+		if packet.size() != 8:
+			if packet.size() != game.voice.HEADER + 2 * game.voice.FRAMES:return
+			var distance = player_position(sender).distance_to(player_position(target))
+			if not is_finite(distance) or distance >= game.voice.RANGE_M:return
+		deliver_voice.rpc_id(target, sender, packet)
+
+@rpc("authority", "call_remote", "unreliable")
+func deliver_voice(sender: int, packet: PackedByteArray):
+	if visiting and (sender == 1 or roster.has(sender)):
+		game.voice.receive_audio(sender, packet, game.code)
+
 func ping_ms() -> int:
 	if visiting:return peer_ping(1)
 	var highest = -1
@@ -148,6 +205,8 @@ func peer_ping(id: int) -> int:
 	return roundi(remote.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 
 func close():
+	game.voice.end_session()
+	pose_at.clear()
 	hosting = false
 	joining = false
 	visiting = false
@@ -176,6 +235,8 @@ func clear_avatar(id: int):
 		avatars[id].queue_free()
 		avatars.erase(id)
 	remote_poses.erase(id)
+	pose_at.erase(id)
+	game.voice.remove_player(id)
 
 func peer_arrived(id):
 	if invite and hosting:invite.connected(id)
@@ -203,6 +264,8 @@ func receive_roster(ids: Array):
 	for id in ids:roster[id] = true
 	for id in roster_pings.keys():
 		if not roster.has(id):roster_pings.erase(id)
+	for id in game.voice.session_rate.keys():
+		if id != 1 and not roster.has(id):game.voice.remove_player(id)
 	for id in remote_poses.keys():
 		if id != 1 and not roster.has(id):clear_avatar(id)
 
@@ -302,13 +365,16 @@ func travel(pose: Array):
 	if not hosting or not guests.has(sender) or pose.size() != 11:return
 	for value in pose:
 		if typeof(value) != TYPE_FLOAT or not is_finite(value):return
+	pose_at[sender] = Time.get_ticks_msec()
 	remote_poses[sender] = pose
 	for id in guests:
 		if id != sender:show_pose.rpc_id(id, sender, pose)
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func show_pose(id: int, pose: Array):
-	if visiting and (id == 1 or roster.has(id)):remote_poses[id] = pose
+	if visiting and (id == 1 or roster.has(id)):
+		pose_at[id] = Time.get_ticks_msec()
+		remote_poses[id] = pose
 
 func has_link(id: int) -> bool:
 	return id == 1 if visiting else hosting and guests.has(id)

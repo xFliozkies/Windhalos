@@ -8,6 +8,8 @@ Run commands from the repository root. The integration, capture, benchmark and i
 
 | Task | Start here | Follow through | Quickest useful check |
 | --- | --- | --- | --- |
+| Global chat | [Chat input and history](../game/ui/folio.gd) | [Enter handling](../game/main.gd), [Messages](../game/sound/voice.gd), [session RPCs](../game/network/lan.gd) | Run `./dev test integration lan`, `./dev test integration rtc` and the Nearby voice check below and look for `PASS global chat`. |
+| Nearby voice | [voice.gd](../game/sound/voice.gd) | [Pause menu](../game/ui/folio.gd), [loopback test](../tests/voice.gd) | `XDG_DATA_HOME="$(mktemp -d)" "${GODOT:-godot}" --headless --path game --quit-after 300 --script "$PWD/tests/voice.gd"` and check for `PASS voice` |
 | Region, elevation or spring | [atlas.gd](../game/world/atlas.gd) · `region`, `height`, `emerald`, `spring` | [Grove profile](../game/world/bench.gd), [distribution fixture](../tests/emerald/scan.gd) | `./dev test biome emerald` |
 | Playable mountains and generator selection | [main.gd](../game/main.gd) · `enter`, [highlands.gd](../game/world/highlands.gd) | [Horizon](../game/world/stream.gd), [material](../game/world/mountain_material.gd), [save rules](SAVES.md) | `./dev test world`, `./dev test integration highlands` |
 | Mountain renders | [Staged studies](../tools/terrain/mountains.gd) · `SHOTS`, `material`, `decorate` | [Art direction](TERRAIN.md#mountain-studies) | `./dev terrain mountains`, `./dev terrain play cone` |

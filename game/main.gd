@@ -14,6 +14,7 @@ var sky
 var life
 var ui
 var music
+var voice=preload("sound/voice.gd").new()
 var cam=Camera3D.new()
 var proof=preload("field/proof.gd").new()
 var work
@@ -85,6 +86,8 @@ func _ready():
 	add_child(life)
 	music=Score.new()
 	add_child(music)
+	voice.session=lan
+	add_child(voice)
 	var layer=CanvasLayer.new()
 	add_child(layer)
 	ui=UI.new()
@@ -165,6 +168,7 @@ func enter(s,bench=false,menu=false,visit={}):
 				ui.say("Unable to open this world version")
 				return
 			saved=data
+	voice.leave()
 	if world:
 		remove_child(world)
 		world.free()
@@ -298,7 +302,9 @@ func showroom():
 			ui.page("title")
 		else:get_tree().quit())
 
-func key(k):return float(Input.is_key_pressed(prefs.bindings.get(k,k)))
+func key(k):
+	if ui.chat.visible:return 0.
+	return float(Input.is_key_pressed(prefs.bindings.get(k,k)))
 func bind_key(k):
 	if k==KEY_ESCAPE:
 		remap=-1
@@ -317,6 +323,7 @@ var shutting=false
 func shutdown():
 	if shutting:return
 	shutting=true
+	voice.leave()
 	if ui and not testing:save()
 	lan.close()
 	if world and is_instance_valid(world):
@@ -342,6 +349,17 @@ func _notification(what):
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
 	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
+	if ui.state=="play" and not benchmark:
+		if e is InputEventKey and e.pressed:
+			if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+				if not e.echo:ui.toggle_chat()
+				get_viewport().set_input_as_handled()
+				return
+			if ui.chat.visible and e.keycode==KEY_ESCAPE:
+				ui.close_chat()
+				get_viewport().set_input_as_handled()
+				return
+		if ui.chat.visible:return
 	if e is InputEventKey and e.pressed and e.keycode==KEY_F11:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
@@ -403,6 +421,13 @@ func _input(e):
 		work.select(e.keycode-KEY_1)
 		return
 	match e.keycode:
+		KEY_Y:
+			if not voice.enabled:ui.say("Enable Nearby voice in the pause menu")
+			elif not benchmark:voice.toggle_speaker()
+		KEY_T:
+			if not voice.enabled:ui.say("Enable Nearby voice in the pause menu")
+			elif voice.open_mic:voice.mute_mic()
+			elif not benchmark:voice.open_mic=true
 		KEY_I,KEY_TAB:
 			if e.keycode==KEY_TAB and lan.active():return
 			if lan.visiting:ui.say("The host handles gathering and crafting during visits")
@@ -558,8 +583,16 @@ func free_camera(dt):
 	var dir=Vector3(key(KEY_D)-key(KEY_A),key(KEY_E)-key(KEY_Q),key(KEY_S)-key(KEY_W))
 	var p=cam.position+cam.basis*dir*dt*7.
 	cam.position=photo_pose.origin+(p-photo_pose.origin).limit_length(33.)
+func voice_has_focus():
+	return get_window().has_focus() or DisplayServer.get_name()=="headless"
+
 func _process(dt):
 	if shutting or not ui or not world or ui.state=="gallery":return
+	if not testing and not benchmark and not filming:
+		if ui.state=="play" and voice_has_focus():
+			voice.tick(code,Vector3(mx(),pilot.position.y,mz()))
+		elif voice.link or voice.open_mic or voice.in_session:
+			voice.suspend()
 	dt=minf(dt,.05)
 	if not benchmark:world.tick(pilot.position,vel)
 	lan.tick(dt)

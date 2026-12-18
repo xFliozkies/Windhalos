@@ -72,12 +72,17 @@ func refresh():
 	sun.light_energy=lerpf(.18,1.53,day)*(1.-cloudiness*.8)
 	env.ambient_light_color=Color("829cfa").lerp(Color("a7caff").lerp(Color("e3b5d4"),gold),day)
 	env.ambient_light_energy=lerpf(.21,.56-gold*.24,day)
-	env.fog_density=(.000034 if mountains else .0037)+mist*.018+rain*.004
+	# Keep valley mist near the lake without obscuring the landscape from above.
+	var camera=get_viewport().get_camera_3d()
+	var altitude=camera.global_position.y if camera else 0.
+	var above_valley=smoothstep(12.,80.,altitude)
+	var valley_mist=mist*lerpf(1.,.10,above_valley)
+	env.fog_density=(.000034 if mountains else lerpf(.0037,.0022,above_valley))+valley_mist*.018+rain*.004
 	env.fog_light_color=Color("475e9b").lerp(Color("99cdf9").lerp(Color("ffb690"),gold),day)
 	if mountains:env.fog_light_color=env.fog_light_color.lerp(Color("939fd9"),day*.74)
 	env.fog_light_energy=lerpf(.32,1.-.34*cloudiness,day)
 	env.volumetric_fog_enabled=quality>=3
-	env.volumetric_fog_density=.0017+mist*.008
+	env.volumetric_fog_density=.0017+valley_mist*.008
 	env.volumetric_fog_length=74.
 	env.volumetric_fog_sky_affect=.28
 	env.volumetric_fog_albedo=Color("e0efff")

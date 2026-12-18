@@ -8,6 +8,22 @@ Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 99
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
+## Global chat
+
+Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels. Open chat again to see recent messages. Chat clears when you leave the world.
+
+In a hosted world, Global reaches all connected players at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Your computer account name accompanies each message and cannot be edited in the game. Names are unverified. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.
+
+## Nearby voice
+
+Press **Y** to mute or restore other players’ voices. The speaker beside the mic turns blue when you hear speech and red when muted. Your own microphone, music and game sounds are independent. You can still send and receive Global messages with either control muted.
+
+In a hosted world, voice uses the same connection as the game. LAN discovery stops even while the host waits for a guest. For automatic discovery outside a hosted world, enter the same seed on a trusted local network. During play, Windhalos automatically finds up to eight other players over IPv4. Discovery needs local broadcasts and UDP port 49742. No address entry or host selection is needed.
+
+Press **T** to toggle the microphone. The mic is red when muted and white when quiet. Blue rises inside the mic as your voice gets louder, even while playing alone. You can listen while muted. Voices fade with distance and stop at 30 metres, including vertical distance. Opening menus or switching windows mutes you. Press T again after returning to play.
+
+**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat available. Outside a hosted world, discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. LAN discovery and direct IP play send unencrypted audio. WebRTC carries speech over the game connection. The host relays guest audio to nearby listeners.
+
 ## Play with friends
 
 1. Run the same Windhalos build on all computers. On the host, open the world, press Esc, and choose **Host world**.

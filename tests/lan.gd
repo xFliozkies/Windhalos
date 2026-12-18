@@ -1,10 +1,19 @@
 extends SceneTree
 
+class SessionGame extends "res://main.gd":
+	# Synthetic audio tests must run even if the desktop keeps another window focused.
+	func voice_has_focus():
+		return true
+
+	func _notification(what):
+		if what != NOTIFICATION_APPLICATION_FOCUS_OUT:super._notification(what)
+
 const HOST_SLOT = "user://Living/valley-74.dat"
 const GUEST_SLOT = "user://Living/valley-142.dat"
 var game
 var exchange: String
 var failures = 0
+var messages = []
 var role = OS.get_environment("WINDHALOS_LAN_ROLE")
 var uses_invite = OS.get_environment("WINDHALOS_TEST_INVITE") == "1"
 
@@ -42,8 +51,11 @@ func marked(name: String) -> bool:
 	return FileAccess.file_exists(exchange.path_join(name))
 
 func run():
-	game = load("res://main.tscn").instantiate()
+	game = SessionGame.new()
+	game.name = "Windhalos"
 	root.add_child(game)
+	game.voice.username = role
+	game.voice.message_received.connect(func(author, body):messages.append([author, body]))
 	if check(await wait_until(func():return game.ui.state == "title"), "title loaded"):
 		game.prefs.quality = 0
 		if role == "host":
@@ -84,6 +96,11 @@ func host():
 	if uses_invite:
 		if not check(await wait_until(func():return game.lan.avatars.size() == 3 and marked("guest2-ready") and marked("guest3-ready")),
 				"host sees all three guests"):return
+	game.voice.send_chat(game.code, "hello")
+	if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat reaches host"):return
+	if not check(await wait_until(func():return game.voice.hearing), "host hears nearby guest"):return
+	mark("host-heard")
+	if not check(await wait_until(func():return marked("voice-done")), "guest completed voice test"):return
 	game.work.gather_near()
 	var key = ""
 	for resource in game.work.objects.values():
@@ -147,6 +164,29 @@ func visit():
 	await process_frame
 	check(not game.ui.player_list_visible() and game.ui.state == "play", "releasing Tab closes the list")
 	if not uses_invite:mark("guest-ready")
+	if not check(await wait_until(func():return ["host","hello"] in messages), "host chat reaches guest"):return
+	check(game.voice.in_session and not game.voice.link, "session replaces LAN discovery")
+	game.voice.send_chat(game.code, "reply")
+	game.voice.prepare_input()
+	var source = AudioStreamGenerator.new()
+	source.mix_rate = 48000
+	game.voice.mic.stream = source
+	game.automate(KEY_T, true)
+	await create_timer(.15).timeout
+	game.automate(KEY_T, false)
+	if not check(game.voice.open_mic and game.voice.mic.playing, "T enabled generated mic"):return
+	var output = game.voice.mic.get_stream_playback()
+	var samples = PackedVector2Array()
+	for i in 960:samples.append(Vector2.ONE * .25 * sin(i * .2))
+	for i in 300:
+		if marked("host-heard") and (not uses_invite or (marked("guest2-heard") and marked("guest3-heard"))):break
+		if output.can_push_buffer(960):output.push_buffer(samples)
+		await create_timer(.02).timeout
+	game.automate(KEY_T, true)
+	await create_timer(.15).timeout
+	game.automate(KEY_T, false)
+	check(not game.voice.open_mic and not game.voice.mic.playing, "T muted mic")
+	mark("voice-done")
 	if not check(await wait_until(func():return marked("harvest")), "host harvested"):return
 	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
 	if not check(await wait_until(func():return game.record.changes.has(key)), "guest received the depletion record"):return
@@ -186,6 +226,17 @@ func additional_guest():
 	mark(role + "-ready")
 	check(await wait_until(func():return game.lan.player_ids().size() == 4 and game.lan.avatars.size() == 3),
 		"additional guest receives all players")
+	if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat relayed"):return
+	if not check(await wait_until(func():return game.voice.hearing), "guest speech relayed"):return
+	game.automate(KEY_Y, true)
+	await create_timer(.15).timeout
+	game.automate(KEY_Y, false)
+	check(not game.voice.listening and not game.voice.hearing, "Y muted speaker")
+	await process_frame
+	game.automate(KEY_Y, true)
+	if not check(await wait_until(func():return game.voice.hearing), "Y restored incoming speech"):return
+	game.automate(KEY_Y, false)
+	mark(role + "-heard")
 	if not check(await wait_until(func():return marked("harvest")), "host shared a harvest"):return
 	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
 	check(await wait_until(func():return game.record.changes.has(key)), "additional guest sees shared world changes")
