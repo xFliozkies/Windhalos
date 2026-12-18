@@ -15,6 +15,9 @@ float distance_z(vec2 uv, mat4 inv){
 void vertex(){
 	p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
+float impact_hash(vec2 cell){
+	return fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+}
 void fragment(){
 	vec2 q=p.xz;
 	vec2 uv=q*vec2(.046,.105);
@@ -57,5 +60,22 @@ void fragment(){
 	float drift=smoothstep(.48,.76,b.g*.55+a.r*.45);
 	base+=(.09*drift+.04*(a.a-.5))*lit*vec3(.45,.87,1.);
 	vec3 water=mix(base,reflection,.135+.63*fresnel)+lit*(glint*6.+lace*.68+sparkle*1.05);
-	ALBEDO=mix(water,lit*vec3(.32,.54,.79),smoothstep(55.,660.,length(VERTEX)));
+	float view_distance=length(VERTEX);
+	if(storm>0. && view_distance<30.){
+		vec2 grid=q*2.1;
+		grid.x+=impact_hash(vec2(floor(grid.y),7.));
+		vec2 cell=floor(grid);
+		float clock=TIME*1.45+impact_hash(cell);
+		vec2 event=cell+floor(clock)*vec2(19.,37.);
+		float age=fract(clock);
+		float size=mix(.55,1.,impact_hash(event+3.));
+		vec2 center=.5+(vec2(impact_hash(event+13.),impact_hash(event+47.))-.5)*(1.-.56*size);
+		float radius=length(fract(grid)-center)/size;
+		float ring=1.-smoothstep(.012,.038,abs(radius-mix(.022,.235,age)));
+		float splash=(1.-smoothstep(.015,.061,radius))*(1.-smoothstep(0.,.16,age));
+		float strength=smoothstep(0.,.12,storm*.82-impact_hash(event+71.));
+		float fade=(1.-smoothstep(.16,.94,age))*(1.-smoothstep(10.,30.,view_distance));
+		water+=vec3(.33,.47,.53)*(ring*.29+splash*.64)*strength*fade*mix(.24,1.,day);
+	}
+	ALBEDO=mix(water,lit*vec3(.32,.54,.79),smoothstep(55.,660.,view_distance));
 }

@@ -80,6 +80,9 @@ func refresh():
 	env.fog_density=(.000034 if mountains else lerpf(.0037,.0022,above_valley))+valley_mist*.018+rain*.004
 	env.fog_light_color=Color("475e9b").lerp(Color("99cdf9").lerp(Color("ffb690"),gold),day)
 	if mountains:env.fog_light_color=env.fog_light_color.lerp(Color("939fd9"),day*.74)
+	sun.light_color=sun.light_color.lerp(Color("cad8eb"),rain*.24)
+	env.ambient_light_color=env.ambient_light_color.lerp(Color("a1b6cc"),rain*.19)
+	env.fog_light_color=env.fog_light_color.lerp(Color("96b3cc"),rain*.17)
 	env.fog_light_energy=lerpf(.32,1.-.34*cloudiness,day)
 	env.volumetric_fog_enabled=quality>=3
 	env.volumetric_fog_density=.0017+valley_mist*.008

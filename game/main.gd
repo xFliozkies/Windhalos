@@ -35,12 +35,15 @@ var damp=0.
 var last_saved=0.
 var climate_clock=0.
 var weather=-1
+const WEATHER_NAMES=["Clear","Rain","Mist","Thunderstorm"]
+var storm
 var lights={}
 var marker_dirty=true
 var photo_orbit=false
 var photo_distance=4.
 var photo_fov=63.
 var photo_pose
+var photo_time=-1
 var wind=0.
 var shelf="user://Living/"
 var title_after_load=true
@@ -82,6 +85,8 @@ func _ready():
 	cam.near=.06
 	sky=Surface.new()
 	add_child(sky)
+	storm=preload("sky/storm.gd").new()
+	add_child(storm)
 	life=Life.new()
 	add_child(life)
 	music=Score.new()
@@ -195,6 +200,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	ui.show_hud=true
 	sky.phase=record.time
 	weather=-1
+	storm.clear(sky)
 	sky.rain=0
 	sky.mist=0
 	apply_prefs()
@@ -415,9 +421,16 @@ func _input(e):
 				photo_orbit=not photo_orbit
 				photo_distance=clampf(cam.position.distance_to(pilot.position+Vector3.UP),1.1,28.)
 			KEY_ENTER:snap()
+			KEY_T:
+				photo_time=(photo_time+1)%4
+				sky.phase=[.32,.57,.72,.99][photo_time]
+				sky.refresh()
+				ui.say(["Morning","Afternoon","Sunset","Night"][photo_time])
 			KEY_V:
-				weather=posmod(weather+1,3)
-				ui.say(["Clear","Rain","Mist"][weather])
+				weather=posmod(weather+1,WEATHER_NAMES.size())
+				storm.clear(sky)
+				storm.active=weather==3
+				ui.say(WEATHER_NAMES[weather])
 		return
 	if e.keycode>=KEY_1 and e.keycode<=KEY_9:
 		work.select(e.keycode-KEY_1)
@@ -465,6 +478,7 @@ func field_action(verb):
 
 func begin_photo():
 	save()
+	photo_time=-1
 	pilot.model.first=false
 	pilot.model.animate(0.,0.)
 	photo_fov=cam.fov
@@ -600,6 +614,7 @@ func _process(dt):
 	lan.tick(dt)
 	if filming:
 		pilot.hide()
+		RenderingServer.global_shader_parameter_set("forest_wet",sky.rain)
 		return
 	if ui.state=="loading":
 		# Build one crown per loading frame so new families do not stall fast travel.
@@ -622,12 +637,16 @@ func _process(dt):
 	var photo=ui.state=="photo"
 	if awake or photo:
 		if photo:free_camera(dt)
-		else:pilot.camera(dt)
-		sky.phase=fposmod(sky.phase+dt*(.044*key(KEY_T) if photo else 1./1360.),1.)
+		else:
+			pilot.camera(dt)
+			sky.phase=fposmod(sky.phase+dt/1360.,1.)
 		climate_clock+=dt
 		if climate_clock>.18:
 			var change=sin(sky.phase*TAU*4.+.37)+.26*sin(sky.phase*TAU*11.)
-			var rain=smoothstep(.61,1.,change) if weather<0 else float(weather==1)
+			if weather<0:
+				if change>1.12:storm.active=true
+				elif storm.active and change<1.:storm.clear(sky)
+			var rain=smoothstep(.61,1.,change) if weather<0 else float(weather==1 or storm.active)
 			var mist=smoothstep(.66,1.1,-change) if weather<0 else float(weather==2)
 			sky.rain=move_toward(sky.rain,rain,.035 if weather<0 else .15)
 			sky.mist=move_toward(sky.mist,mist,.034 if weather<0 else .15)
@@ -652,12 +671,13 @@ func _process(dt):
 				save()
 	bird_center=bird_center.lerp(cam.position,1.-exp(-dt*.085))
 	life.flock=bird_center
-	life.update(dt,cam.position,sky)
+	storm.update(dt,self,awake or photo)
+	life.update(dt,cam.position,sky,storm.strength)
 	var surface="wade" if cam.position.y<1.96 else ("grit" if world.field.path(mx(),mz())>.51 else "grass")
 	damp=move_toward(damp,sky.rain,dt*(.22 if sky.rain>damp else .032))
 	RenderingServer.global_shader_parameter_set("forest_wet",damp)
 	RenderingServer.global_shader_parameter_set("forest_walker",Vector4(pilot.position.x,pilot.position.y+.64,pilot.position.z,1.85 if glide else 1.02))
-	music.update(dt,pilot.position,sky,vel.length(),surface,false,area=="Emerald Rainforest")
+	music.update(dt,pilot.position,sky,vel.length(),surface,false,area=="Emerald Rainforest",storm.active)
 func shoot():
 	ui.hide()
 	filming=true
