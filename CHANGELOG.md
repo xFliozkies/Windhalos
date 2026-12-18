@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Newly cut stumps match the original trunk's width and orientation, including after reloading a world.
+
+- All 17 tree varieties have distinct saplings, stumps and logs. Replanted trees keep their variety and fall like wild trees without shrinking. Logs stack by variety and all work for timber.
+
 - Violet, coral and sun dyes now have distinct bottles and matching icons. Each harvestable plant and mushroom has its own inventory artwork.
 
 - New worlds start with an axe in slot 1 and a hammer in slot 2.

@@ -69,7 +69,7 @@ New worlds start with an axe in slot 1 and a hammer in slot 2.
 3. Equip the axe and strike a tree three times. Wait for each swing to finish. Collect five logs near the stump. Keep the axe selected and craft timber three times for twelve pieces. Make a bucket, planter and chest.
 4. Select the bucket by the lake or stream and use it to fill four measures. Right click with the bucket to pour one away.
 5. Place the planter off the path, on dry, gently sloping ground. Use the cutting on it, then use the full bucket. After 65 seconds in play, collect three blooms. An uncut bloom is a display you can retrieve. Dyes use two matching lupines, poppies or daisies and a measure of water. Use a dye to tint Sola’s trim.
-6. Set down the chest and use it to store supplies. A sapling takes 220 seconds to mature. Trees and freestanding boulders stay gone. Loose resources and wild plants return after 360 seconds of play. Time away costs nothing.
+6. Set down the chest and use it to store supplies. A sapling keeps its parent tree's variety and takes 220 seconds to mature. Young trees can be lifted and replanted. Mature trees take three axe strikes to fell. Logs and saplings stack by variety, and any log works for timber. Trees and freestanding boulders stay gone. Loose resources and wild plants return after 360 seconds of play. Time away costs nothing.
 
 For stone, equip the hammer. Break a freestanding boulder in three hits. Four stones make a stone planter. Cliffs and the terrain stay fixed.
 

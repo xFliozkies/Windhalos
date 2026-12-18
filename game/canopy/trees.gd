@@ -57,9 +57,17 @@ func make(variant_id:int,detail:int)->Mesh:
 	bark.resource_name="Umber • fluted maple"
 	_finish(bark)
 	if family==13:return mesh
+	# Approximate contact with the upper crown. Low fronds and willow trails can bend.
+	var limits=Vector2(1.4,1.4)
 	for i in clouds.size():
+		var center=Vector2(clouds[i].x,clouds[i].y)
+		if center.y>tall*4.:
+			var spread=asin(clampf(radii[i]*.8/center.length(),0.,1.))
+			limits.x=minf(limits.x,atan2(center.y,-center.x)-spread)
+			limits.y=minf(limits.y,atan2(center.y,center.x)-spread)
 		rng.seed=321947+i*43+id*517
 		_cluster(clouds[i],radii[i])
+	mesh.set_meta("fall_angles",limits)
 	var leaf := ShaderMaterial.new()
 	leaf.shader=LEAF_SHADER
 	leaf.set_shader_parameter("sprays",ACER)
@@ -134,6 +142,28 @@ func _tube(path:Array,thickness:Array,sides:int,smooth:bool=false):
 			if j>0 and k>0:
 				index.append_array(PackedInt32Array([start-sides-2,start-1,start,start-sides-2,start,start-sides-1]))
 
+# Called immediately after the first tube, before any roots or branches are added.
+func trunk_section(sides:int,height:float)->PackedVector3Array:
+	var ring=PackedVector3Array()
+	var stride=sides+1
+	for i in sides:
+		for j in range(i+stride,vertices.size(),stride):
+			var a=vertices[j-stride]
+			var b=vertices[j]
+			if a.y<=height and b.y>height:
+				ring.append(a.lerp(b,(height-a.y)/(b.y-a.y)))
+				break
+	ring.reverse()
+	return ring
+
+func record_trunk(sides:int):
+	var rim=trunk_section(sides,.43)
+	mesh.set_meta("cut_rim",rim)
+	mesh.set_meta("foot_rim",trunk_section(sides,0.))
+	var radius=0.
+	for point in rim:radius+=Vector2(point.x,point.z).length()
+	mesh.set_meta("cut_radius",radius/rim.size())
+
 func _build():
 	# The trunk bends twice, with an asymmetric sweep in the upper crown.
 	var stem:Array=[
@@ -146,6 +176,7 @@ func _build():
 		stem[j].y*=tall
 	if lod<2:
 		_tube(stem,[.77,.8,.68,.525,.485,.443,.338,.284,.235,.148,.091,.023],[24,9][lod],true)
+		record_trunk([24,9][lod])
 	else:
 		_tube([stem[0],stem[4],stem[6],stem[10]],[.68,.51,.36,.09],5)
 	for j in 10:
@@ -289,6 +320,7 @@ func rain_tree():
 	tall=h*.1
 	var fork=h*(.39 if family==15 else .61)
 	_tube([-u,u*.6,u*3,u*fork*.7,u*fork],[1.7,1.29,.94,.78,.61],28)
+	record_trunk(28)
 	for i in 7:
 		var d=_dir(i*TAU/7+.12*sin(i))
 		var q=d*_r(2.2,3.7)*weight

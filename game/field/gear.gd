@@ -76,7 +76,16 @@ func flask(id):
 		"sun dye":
 			loop(Vector3(0,.226,0),.083,.009,gold,Vector3(PI/2,0,0))
 			loop(Vector3.UP*.054,.126,.009,sea)
-func make(id,lib,water=0):
+func make(id,lib,water=0,tree=-1,detail=1):
+	if id.ends_with("sapling") or id in ["log","stump"]:
+		item=id
+		var m=MeshInstance3D.new()
+		var kind="sapling" if id.ends_with("sapling") else id
+		if tree<0:tree=preload("pack.gd").species({"id":id})
+		var trunk=lib.mesh("Trees",tree,detail) if kind=="stump" else null
+		m.mesh=preload("../canopy/wood.gd").new().make(kind,tree,trunk)
+		add_child(m)
+		return self
 	item=id
 	match id:
 		"violet dye","coral dye","sun dye":flask(id)
@@ -98,26 +107,21 @@ func make(id,lib,water=0):
 				loop(Vector3(0,0,.044*s),.042,.009,gold,Vector3(0,0,PI/2))
 				rod(Vector3(.008*s,.024,.04*s),Vector3(.008*s,.269,-.062*s),.018,edge,.001)
 			rod(Vector3(-.028,.11,0),Vector3(.028,.11,0),.018,brass())
-		"bucket","planter","stone planter","stump","log":
+		"bucket","planter","stone planter":
 			var bucket=id=="bucket"
-			var raw=id in ["stump","log"]
 			var stone=id=="stone planter"
-			var r=.147 if bucket else (.43 if id=="stump" else .16 if raw else .335)
-			var h=.285 if bucket else (.76 if id=="log" else .43)
-			rod(Vector3.DOWN*.09,Vector3.UP*(h*.92 if raw else .06),r*.82,"503032",r*.91)
+			var r=.147 if bucket else .335
+			var h=.285 if bucket else .43
+			rod(Vector3.DOWN*.09,Vector3.UP*.06,r*.82,"503032",r*.91)
 			for j in 16:
 				var a=TAU*j/16
 				var p=Vector3(sin(a),0,cos(a))
 				rod(p*r*.82-Vector3.UP*.083,p*r*.93+Vector3.UP*h,r*.189,["858ea3","a5b5bd"][j%2] if stone else [wood,"a8653d","734232"][j%3],r*.196)
-			if raw:
-				rod(Vector3.UP*(h-.052),Vector3.UP*h,r,"df9e58")
-				for i in 4:loop(Vector3.UP*h,(i+1)*r*.18,.005,wood)
-			else:
-				for f in [.14,.79,.94]:loop(Vector3.UP*h*f,r*(1.01+.11*f),.016,sea if f<.9 else gold)
-				if bucket:
-					loop(Vector3.UP*h,.167,.013,iron,Vector3(PI/2,0,0))
-					if water:surface=rod(Vector3.UP*.067,Vector3.UP*(.07+.049*water),.119,"23c6d3")
-				else:rod(Vector3.UP*.07,Vector3.UP*.39,.305,"43252a")
+			for f in [.14,.79,.94]:loop(Vector3.UP*h*f,r*(1.01+.11*f),.016,sea if f<.9 else gold)
+			if bucket:
+				loop(Vector3.UP*h,.167,.013,iron,Vector3(PI/2,0,0))
+				if water:surface=rod(Vector3.UP*.067,Vector3.UP*(.07+.049*water),.119,"23c6d3")
+			else:rod(Vector3.UP*.07,Vector3.UP*.39,.305,"43252a")
 		"chest":
 			for i in 5:
 				box(Vector3(0,.055+i*.114,0),Vector3(.98,.109,.625),wood if i%2 else "9d5738")
@@ -133,9 +137,6 @@ func make(id,lib,water=0):
 			var n=id.trim_suffix(" cutting")
 			var flower=lib.flower_items.find_key(n)
 			if n in ["flint","branch","pebble"]:m.mesh=lib.mesh("Forage",["branch","flint","pebble"].find(n),0)
-			elif n.ends_with("sapling"):
-				m.mesh=lib.mesh("Trees",{"fig sapling":14,"kapok sapling":15,"laurel sapling":16}.get(n,0),1)
-				m.scale=Vector3.ONE*.11
 			elif n in ["stone"]:m.mesh=lib.mesh("Stone",1,0);m.scale=Vector3.ONE*.17
 			elif flower!=null:
 				m.mesh=lib.mesh("Wildflowers",flower,0)

@@ -74,7 +74,9 @@ func sync():
 		var id=item.id if kind=="drop" else kind
 		var growth=clampf((r.elapsed-a.since)/65.,0.,1.) if a.moist else 0.
 		if not placed.has(key):
-			var node=Gear.new().make(id,game.catalog,item.get("water",0))
+			var species=Pack.species(item if kind=="drop" else a)
+			var detail=1 if a.get("planted",true) else 0
+			var node=Gear.new().make(id,game.catalog,item.get("water",0),species,detail)
 			node.rotation.y=a.rot
 			add_child(node)
 			placed[key]=node
@@ -82,14 +84,25 @@ func sync():
 				node.scale=Vector3.ONE*.78
 				if id=="log":
 					node.rotation.z=PI*.5
+					node.get_child(0).position.y=-node.get_child(0).mesh.get_aabb().size.y*.5
 					node.scale=Vector3.ONE*.94
 			else:
-				var box=BoxShape3D.new()
-				box.size=Vector3(.99,.61,.66) if kind=="chest" else Vector3(.74,.45,.74)
 				var b=StaticBody3D.new()
 				var c=CollisionShape3D.new()
-				c.shape=box
-				c.position.y=box.size.y*.5
+				if kind=="stump":
+					var trunk=game.catalog.mesh("Trees",species,detail)
+					var scale_factor=a.get("tree_scale",1.)
+					node.get_child(0).scale=Vector3.ONE*scale_factor
+					var cylinder=CylinderShape3D.new()
+					cylinder.radius=trunk.get_meta("cut_radius")*scale_factor
+					cylinder.height=trunk.get_meta("cut_rim")[0].y*scale_factor
+					c.shape=cylinder
+					c.position.y=cylinder.height*.5
+				else:
+					var box=BoxShape3D.new()
+					box.size=Vector3(.99,.61,.66) if kind=="chest" else Vector3(.74,.45,.74)
+					c.shape=box
+					c.position.y=box.size.y*.5
 				b.set_meta("key",key)
 				b.add_child(c)
 				node.add_child(b)
@@ -120,12 +133,33 @@ func sync():
 					flower.add_child(glow)
 				flower.get_node("Pearl").light_energy=dusk*1.4
 		if kind.ends_with("sapling"):
-			var growth_scale=lerpf(1.,6.,clampf((r.elapsed-a.since)/220.,0,1))
-			node.get_child(0).scale=Vector3.ONE*.11*growth_scale
-			var hull=node.get_child(1).get_child(0)
-			hull.shape.size=Vector3(.16,.85,.16)*growth_scale
-			hull.position.y=hull.shape.size.y*.5
+			grow_tree(node,Pack.species(a),clampf((r.elapsed-a.since)/220.,0.,1.))
 		objects[key]={"key":key,"kind":kind,"v":node.position,"size":1.,"site":a}
+
+func grow_tree(node,tree,age):
+	var young=node.get_child(0)
+	var hull=node.get_child(1).get_child(0)
+	var blend=smoothstep(.22,.34,age)
+	var height=young.mesh.get_aabb().end.y
+	var target=height*(1.+age*4.)
+	young.visible=blend<1.
+	young.transparency=blend
+	young.scale=Vector3.ONE*(target/height)
+	if blend>0.:
+		var adult=node.get_node_or_null("Crown")
+		if not adult:
+			adult=MeshInstance3D.new()
+			adult.name="Crown"
+			adult.mesh=game.catalog.mesh("Trees",tree,1)
+			node.add_child(adult)
+		var full=adult.mesh.get_aabb().end.y
+		target=lerpf(target,full*.66,smoothstep(.28,1.,age))
+		adult.scale=Vector3.ONE*(target/full)
+		adult.transparency=1.-blend
+	var size=lerpf(.16,.96,age)
+	hull.shape.size=Vector3(size,minf(target,.85+4.25*age),size)
+	hull.position.y=hull.shape.size.y*.5
+
 func gather_near():
 	objects.clear()
 	sync()
@@ -152,14 +186,15 @@ func gather_near():
 func equip():
 	var id=pack.held()
 	var water=pack.bag[r.slot].get("water",0)
-	var signature=id+str(water)
+	var tree=Pack.species(pack.bag[r.slot])
+	var signature=id+str(water)+":"+str(tree)
 	if signature!=previous:
 		p.model.tool=id
 		p.model.draw_amount=1. if id!="" else 0.
 		if is_instance_valid(held):held.queue_free()
 		held=null
 		if id!="":
-			held=Gear.new().make(id,game.catalog,water)
+			held=Gear.new().make(id,game.catalog,water,tree)
 			p.model.hand.add_child(held)
 			if id=="bucket":held.position.y=-.45
 			elif id not in Pack.tools:held.scale=Vector3.ONE*.36
@@ -168,6 +203,9 @@ func equip():
 	if held:
 		held.visible=p.model.grasp
 		if held.surface:held.surface.rotation.x=sin(r.elapsed*4.)*.045
+func mature_tree(ob):
+	return ob.kind.ends_with("sapling") and r.elapsed-ob.site.since>=220.
+
 func aim():
 	target={}
 	highlight.hide()
@@ -181,7 +219,7 @@ func aim():
 	var straight=hit.collider.get_meta("key","") if hit else ""
 	for ob in objects.values():
 		if not is_instance_valid(ob.get("root",self)):continue
-		var big=ob.kind in ["tree","boulder"]
+		var big=ob.kind in ["tree","boulder"] or mature_tree(ob)
 		var v=ob.v+Vector3.UP*(.92 if big else .26)
 		var d=v-origin
 		var along=forward.dot(d)
@@ -207,8 +245,8 @@ func aim():
 		var site=target.get("site",{})
 		prompt="Pick "+k
 		if k=="drop":
-			var fits=mini(site.item.n,pack.room(site.item.id))
-			prompt="Collect %s × %d"%[site.item.id,site.item.n]
+			var fits=mini(site.item.n,pack.room(site.item.id,Pack.species(site.item)))
+			prompt="Collect %s × %d"%[Pack.label(site.item,game.catalog),site.item.n]
 			if fits<site.item.n:prompt+="   ·   %d fit"%fits
 		if k=="tree":
 			var variety=game.catalog.groups.Trees[target.get("variant",int(target.key.split(":")[3]))]
@@ -217,7 +255,9 @@ func aim():
 		if k=="stump":prompt="Clear stump with axe"
 		if k in Pack.blooms and id=="shears":prompt="Take "+k+" cutting"
 		if k=="chest":prompt="Open cache   ·   X   Recover"
-		if k.ends_with("sapling"):prompt="Lift sapling" if r.elapsed-site.since<220 else "Chop with axe"
+		if k.ends_with("sapling"):
+			var species=game.catalog.groups.Trees[Pack.species(site)]
+			prompt="Lift "+species+" sapling" if r.elapsed-site.since<220 else "Chop "+species+" with axe"
 		if k in Pack.vessels:
 			prompt="Plant bloom or cutting   ·   X   Recover"
 			if site.plant!="":
@@ -241,8 +281,13 @@ func placement():
 	if id not in Pack.sites or game.glide or p.launch>0.:
 		cancel()
 		return
+	var tree=Pack.species(pack.bag[r.slot])
+	if is_instance_valid(preview) and (preview.item!=id or preview.get_meta("tree")!=tree):
+		preview.queue_free()
+		preview=null
 	if not is_instance_valid(preview):
-		preview=Gear.new().make(id,game.catalog)
+		preview=Gear.new().make(id,game.catalog,0,tree)
+		preview.set_meta("tree",tree)
 		add_child(preview)
 	var v=ground(p.position+Vector3.FORWARD.rotated(Vector3.UP,game.cam.rotation.y)*1.97)
 	preview.position=v
@@ -295,7 +340,8 @@ func start(verb):
 	elif id=="bucket" and verb=="alt":verb="pour"
 	elif id=="bucket" and near_water() and (target.is_empty() or target.kind not in Pack.vessels):verb="fill"
 	elif target.is_empty():return
-	p.model.gather_low=float(target.get("kind","") not in ["tree","boulder"] or verb in ["fill","place","pour"])
+	var tall=not target.is_empty() and (target.kind in ["tree","boulder"] or mature_tree(target))
+	p.model.gather_low=float(not tall or verb in ["fill","place","pour"])
 	waiting={"key":target.get("key",""),"id":id,"verb":verb,"origin":p.position}
 	p.action=.55
 	timer=.28
@@ -323,8 +369,8 @@ func tick(dt):
 				game.save()
 	for a in rotations.duplicate():
 		a.t+=dt
-		a.node.rotation.z=smoothstep(0.,1.18,a.t)*a.limit
-		a.node.scale=Vector3.ONE*a.scale*maxf(.001,1.-smoothstep(.62,1.42,a.t))
+		a.node.rotation.z=smoothstep(0.,1.06,a.t)*a.limit
+		a.node.transparency=smoothstep(1.06,1.42,a.t)
 		if a.t>1.42:
 			a.node.queue_free()
 			rotations.erase(a)
@@ -349,7 +395,8 @@ func apply(verb):
 	var slot=pack.bag[r.slot]
 	if verb=="place":
 		if ghost and id in Pack.sites and valid=="":
-			spawn(id,preview.position,{},preview.rotation.y)
+			var placed_key=spawn(id,preview.position,{},preview.rotation.y)
+			if id.ends_with("sapling"):r.sites[placed_key].tree=Pack.species(slot)
 			pack.consume()
 			cancel()
 			game.music.play("grit",.74,.66)
@@ -401,7 +448,7 @@ func apply(verb):
 	if k=="chest" and a.slots.any(func(i):return not i.is_empty()) or k in Pack.vessels and a.plant!="":
 		game.ui.say("Empty it first")
 		return
-	var mature=k.ends_with("sapling") and r.elapsed-a.since>=220
+	var mature=mature_tree(o)
 	if k in ["tree","boulder","stump"] or mature:
 		if id!=("hammer" if k=="boulder" else "axe"):return
 		r.damage[key]=r.damage.get(key,0)+1
@@ -416,35 +463,20 @@ func apply(verb):
 		marks.erase(key)
 		if k=="tree" or mature:
 			var stump=ground(o.v)
-			spawn("stump",stump)
-			spawn("drop",ground(stump.direction_to(p.position)*1.03+stump),pack.stack("log",5))
-			spawn("drop",ground(stump+Vector3(.69,0,.51)),pack.stack(k if mature else {14:"fig sapling",15:"kapok sapling",16:"laurel sapling"}.get(o.get("variant",0),"sapling")))
-			if k=="tree":
-				var falling=MeshInstance3D.new()
-				falling.mesh=o.mm.mesh
-				add_child(falling)
-				falling.position=o.v
-				falling.rotation.y=o.t.basis.get_euler().y
-				var signum=signf((o.v-p.position).dot(falling.basis.x))
-				var end=o.v+falling.basis.x*signum*8.*o.size
-				var limited=false
-				for h in [1.5,4.,7.]:
-					var offset=falling.basis.x*signum*1.1*o.size
-					if p.ray(o.v+offset+Vector3.UP*h,end+Vector3.UP*h):
-						limited=true
-				falling.scale=Vector3.ONE*o.size
-				# Track the bending stem through the fall. Leaves do not block movement.
-				var stem=CylinderShape3D.new()
-				stem.radius=.43
-				stem.height=5.9
-				var col=CollisionShape3D.new()
-				col.shape=stem
-				col.position.y=3.3
-				var body=StaticBody3D.new()
-				body.add_child(col)
-				falling.add_child(body)
-				rotations.append({"node":falling,"t":0.,"scale":o.size,"limit":-signum*(.24 if limited else 1.4)})
-				burst(o.v+Vector3.UP*2.,"f56226")
+			var tree=Pack.species(a) if mature else o.variant
+			var crown=placed[key].get_node("Crown") if mature else null
+			var mesh=crown.mesh if mature else o.mm.mesh
+			var yaw=a.rot if mature else o.t.basis.get_euler().y
+			var size=crown.scale.x if mature else o.size
+			var stump_key=spawn("stump",stump,{},yaw)
+			r.sites[stump_key].merge({"tree":tree,"tree_scale":size,"planted":mature})
+			var clearance=mesh.get_meta("cut_radius")*size*1.81+.38
+			var toward=stump.direction_to(p.position).slide(Vector3.UP).normalized()
+			if toward.is_zero_approx():toward=Vector3.FORWARD
+			spawn("drop",ground(stump+toward*maxf(1.03,clearance)),pack.stack("log",5,0,tree))
+			var across=toward.rotated(Vector3.UP,PI*.5)
+			spawn("drop",ground(stump+across*maxf(1.11,clearance)),pack.stack(Pack.sapling(tree),1,0,tree))
+			fell(mesh,o.v,yaw,size,key)
 		elif k=="boulder":spawn("drop",ground(p.position.lerp(o.v,.45)),pack.stack("stone",6))
 	elif k=="drop":
 		var left=pack.add(a.item)
@@ -455,7 +487,7 @@ func apply(verb):
 	else:
 		var item=k
 		if k in Pack.blooms and id=="shears":item+=" cutting"
-		var q=pack.stack(item,3 if k=="reeds" else 1)
+		var q=pack.stack(item,3 if k=="reeds" else 1,0,Pack.species(a))
 		if pack.add(q,pack.bag.duplicate(true)):
 			game.ui.say("Pack full")
 			return
@@ -473,6 +505,38 @@ func apply(verb):
 		r.changes[key]=INF if k in ["tree","boulder"] else r.elapsed+360.
 	objects.erase(key)
 	game.music.play("lyre",.49,1.65)
+
+func fell(mesh,origin,yaw,size,key):
+	var falling=MeshInstance3D.new()
+	falling.mesh=mesh
+	add_child(falling)
+	falling.position=origin
+	falling.rotation.y=yaw
+	var side=1. if (origin-p.position).dot(falling.basis.x)>=0. else -1.
+	var direction=falling.basis.x*side
+	var reach=mesh.get_aabb().end.y*size
+	var limited=false
+	for h in [1.5,4.,7.]:
+		var start=origin+Vector3.UP*h
+		var hit=p.ray(start+direction*1.1*size,start+direction*reach)
+		if hit and hit.collider.get_meta("key","")!=key:
+			limited=true
+			break
+	falling.scale=Vector3.ONE*size
+	var stem=CylinderShape3D.new()
+	stem.radius=.43
+	stem.height=5.9
+	var col=CollisionShape3D.new()
+	col.shape=stem
+	col.position.y=3.3
+	var body=StaticBody3D.new()
+	body.add_child(col)
+	falling.add_child(body)
+	var angles=mesh.get_meta("fall_angles",Vector2(1.4,1.4))
+	var angle=angles.x if side<0. else angles.y
+	rotations.append({"node":falling,"t":0.,"limit":-side*(.24 if limited else maxf(.24,angle))})
+	burst(origin+Vector3.UP*2.,"f56226")
+
 func drop(i):
 	if i<0 or i>=36 or pack.bag[i].is_empty() or game.glide:return
 	var v=ground(p.position+Vector3.FORWARD.rotated(Vector3.UP,game.cam.rotation.y)*1.25)

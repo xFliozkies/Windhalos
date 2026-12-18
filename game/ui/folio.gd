@@ -640,12 +640,12 @@ func dye_icon(id):
 		"coral dye":bloom(Vector2(0,5),7,5,cream,gold)
 		"sun dye":line(-15,14,15,14,Color("077e80"),3)
 
-func icon(id,x,y,r):
+func icon(id,x,y,r,tree=-1):
 	var center=Vector2(x,y)
 	var oak=Color("b8653c")
 	var straw=Color("f8be5d")
 	var pale=Color("ffefc1")
-	var leaf=Color("77be68")
+	if tree>=0:oak=Color(preload("../canopy/wood.gd").traits[tree][0])
 	var sea=Color("4cd6bf")
 	var steel=Color("94b5cf")
 	var ink=Color("121e2c")
@@ -661,13 +661,17 @@ func icon(id,x,y,r):
 		return
 	match n:
 		"sapling","kapok sapling","fig sapling","laurel sapling":
+			var tint=Color(preload("../canopy/wood.gd").traits[maxi(tree,0)][2])
+			line(x,y+r*.89,x,y-r*.81,oak,r*.13)
 			for j in 3:
-				var v=Vector2((j-1)*.52,-.72)*r
-				draw_line(center+Vector2(0,r*.87),center+v,leaf,r*.102,true)
-				for s in [-1,1]:
-					draw_line(center+v*.34+Vector2(0,r*.55),center+v*.62+Vector2(s*r*.24,r*.32),leaf,r*.14,true)
-				for a in 5:draw_circle(center+v+Vector2.from_angle(a*TAU/5)*r*.18,r*.16,leaf)
-				draw_circle(center+v,r*.118,straw)
+				for side in [-1,1]:
+					var start=center+Vector2(0,.51-j*.44)*r
+					var tip=start+Vector2(side*(.73-j*.17),-.36)*r
+					draw_line(start,tip,oak,r*.085,true)
+					if tree==13:continue
+					if tree in [6,7,8]:tip.y+=r*.35
+					blade(start,tip,r*.19,tint)
+					if tree in [11,12]:blade(tip,tip+Vector2(0,r*.49),r*.1,tint)
 		"axe","hammer","branch","shears":
 			var v=Vector2(.59,-.71)*r
 			draw_line(center-v,center+v,oak,r*.24,true)
@@ -716,7 +720,7 @@ func slot(a,i,pt,w,on):
 	draw_rect(Rect2(pt,Vector2.ONE*w),gold if on else Color("628084a5"),false,2.5 if on else 1.)
 	if i<9:txt(str(i+1),pt.x+6,pt.y+17,13,cream if on else quiet)
 	if a.is_empty():return
-	icon(a.id,pt.x+w*.5,pt.y+w*.48,w*.31)
+	icon(a.id,pt.x+w*.5,pt.y+w*.48,w*.31,preload("../field/pack.gd").species(a))
 	if a.n>1:txt(str(a.n),pt.x+w-18,pt.y+w-6,16,cream,false,true)
 	if a.id=="bucket":
 		for j in 4:draw_rect(Rect2(pt.x+7+j*w*.21,pt.y+w-9,w*.17,4),Color("57ebff") if a.water>j else quiet.darkened(.5))
@@ -727,7 +731,7 @@ func belt(mid):
 	var s=66 if game.prefs.large else 59
 	var x=mid-s*4.5
 	for i in 9:slot(b.bag[i],i,Vector2(x+i*s,865-s),s-5,r.slot==i)
-	txt(b.held().capitalize(),mid,792,18,cream,false,true)
+	txt(b.label(b.bag[r.slot],game.catalog),mid,792,18,cream,false,true)
 	if game.glide:
 		txt("Q   Dive     E   Climb     F   "+("Resume" if game.pilot.landing else "Land"),mid,92,18,cream,false,true)
 	elif w.prompt!="":
@@ -763,7 +767,7 @@ func desk():
 		txt("Right click splits a stack or pours one measure into a bucket.",116,658,19,quiet)
 		txt("Shift click transfers to a cache.  G drops a stack.",116,696,19,quiet)
 	var a=b.get_item(b.focus)
-	if a.size():txt(a.id.capitalize()+"    %d / %d"%[a.n,b.limit(a.id)]+("    Water %d / 4"%a.water if a.id=="bucket" else ""),114,799,20,cream)
+	if a.size():txt(b.label(a,game.catalog)+"    %d / %d"%[a.n,b.limit(a.id)]+("    Water %d / 4"%a.water if a.id=="bucket" else ""),114,799,20,cream)
 	txt("Workshop",945,149,39,gold if recipe_focus else cream,true)
 	txt("/   "+(b.filter+"_" if searching else (b.filter if b.filter!="" else "Search")),1280,145,19,gold)
 	var m=matches()

@@ -40,8 +40,26 @@ func _init(data,fresh=false):
 		add(stack("axe"))
 		add(stack("hammer"))
 func held():return bag[r.slot].get("id","")
-func stack(id,n=1,water=0):
-	return {"id":id,"n":n,"water":water}
+# Keep existing IDs for recipes and older saves. Untagged wood defaults to Ember maple.
+const rainforest=["fig sapling","kapok sapling","laurel sapling"]
+static func sapling(tree):
+	return rainforest[tree-14] if tree>=14 else "sapling"
+static func species(a):
+	var id=a.get("id",a.get("kind",""))
+	if id in rainforest:return 14+rainforest.find(id)
+	if id=="sapling" or id=="log" or id=="stump":return clampi(a.get("tree",0),0,16)
+	return -1
+static func label(a,catalog):
+	var id=a.get("id","")
+	var tree=species(a)
+	if tree<0:return id.capitalize()
+	return catalog.groups.Trees[tree]+(" Log" if id=="log" else " Sapling")
+static func matches(a,b):
+	return a.id==b.id and species(a)==species(b)
+func stack(id,n=1,water=0,tree=-1):
+	var item={"id":id,"n":n,"water":water}
+	if tree>=0:item.tree=tree
+	return item
 func limit(id):return 1 if id in tools else 64
 func count(id,inv=bag):
 	var total=0
@@ -49,10 +67,11 @@ func count(id,inv=bag):
 		if id=="water":total+=a.get("water",0)
 		elif a.get("id")==id:total+=a.n
 	return total
-func room(id):
+func room(id,tree=-1):
+	var incoming=stack(id,1,0,tree)
 	var space=0
 	for item in bag:
-		if not item or item.id==id:space+=limit(id)-item.get("n",0)
+		if not item or matches(item,incoming):space+=limit(id)-item.get("n",0)
 	return space
 func add(item,inv=bag):
 	var left=item.n
@@ -60,9 +79,9 @@ func add(item,inv=bag):
 		for i in inv.size():
 			var a=inv[i]
 			if a.is_empty()!=empty:continue
-			if not empty and a.id!=item.id:continue
+			if not empty and not matches(a,item):continue
 			var n=mini(left,limit(item.id)-a.get("n",0))
-			if empty:inv[i]=stack(item.id,n,item.water)
+			if empty:inv[i]=stack(item.id,n,item.water,species(item))
 			else:a.n+=n
 			left-=n
 			if left==0:return 0
@@ -130,13 +149,13 @@ func click(i,half=false,quick=false):
 		a.water+=q
 		b.water-=q
 		status="Poured %d / 4"%q
-	elif not a.is_empty() and (a.id!=b.id or a.n==limit(b.id)):
+	elif not a.is_empty() and (not matches(a,b) or a.n==limit(b.id)):
 		if not split and not half:
 			put(j,a)
 			put(i,b)
 	else:
 		var q=mini(1 if half else (ceili(b.n*.5) if split else b.n),limit(b.id)-a.get("n",0))
-		if a.is_empty():put(i,stack(b.id,q,b.water))
+		if a.is_empty():put(i,stack(b.id,q,b.water,species(b)))
 		else:a.n+=q
 		b.n-=q
 		if b.n<=0:put(j,{})

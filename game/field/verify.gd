@@ -34,7 +34,43 @@ func _init():
 	b.bag[2]=b.stack("poppy",2)
 	check(b.craft("coral dye") and b.count("water")==0 and b.count("poppy")==0,"spent 2 poppies and one water")
 	check(not b.craft("coral dye") and b.count("coral dye")==1,"second craft cannot duplicate")
+	var wood=Pack.new({},true)
+	wood.chest=Pack.slots(18)
+	for species in 17:
+		var seedling=Pack.sapling(species)
+		wood.add(wood.stack(seedling,2,0,species))
+		wood.add(wood.stack("log",5,0,species))
+	check(not wood.bag.has({}) and wood.room("log",6)==59,"separate species stacks in full pack")
+	wood.click(14,true)
+	wood.click(36)
+	wood.click(15,false,true)
+	check(Pack.species(wood.chest[0])==6 and Pack.species(wood.chest[1])==6,"split and transfer preserve species")
+	wood.click(36,false,true)
+	wood.click(37,false,true)
+	check(wood.bag[14].n==2 and wood.count("log")==85,"matching species merge")
+	check(Pack.species({"id":"fig sapling"})==14 and Pack.species({"id":"sapling"})==0,"untagged saplings load")
+	wood.bag[35]={}
+	check(wood.craft("timber") and wood.count("log")==79,"timber accepts tagged logs")
 	var lib=preload("../catalog.gd").new()
+	var shapes={}
+	for tree in lib.groups.Trees.size():
+		for kind in [Pack.sapling(tree),"log","stump"]:
+			var gear=preload("gear.gd").new().make(kind,lib,0,tree)
+			var model=gear.get_child(0).mesh
+			var vertices=model.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			shapes[hash(vertices)]=true
+			gear.free()
+		for detail in 2:
+			var trunk=lib.mesh("Trees",tree,detail)
+			var stump=preload("gear.gd").new().make("stump",lib,0,tree,detail)
+			var points=stump.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+			var rim=trunk.get_meta("cut_rim")
+			check(rim.size()==(28 if tree>=14 else [24,9][detail]) and Array(rim).all(func(v):return points.has(v)),
+				"stump follows trunk %d detail %d"%[tree,detail])
+			stump.free()
+	check(shapes.size()==51,"distinct geometry for all saplings, logs and stumps")
+	var saved=Pack.new(bytes_to_var(var_to_bytes(wood.r)))
+	check(Pack.species(saved.bag[14])==6 and Pack.species(saved.bag[15])==6,"saved sapling and log retain tree")
 	for i in 12:
 		var m=lib.mesh("Stone",i)
 		var solid=m.create_trimesh_shape()

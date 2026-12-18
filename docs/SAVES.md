@@ -28,7 +28,7 @@ Use a different seed to start a Highlands world alongside an existing Atlas slot
 
 [Batch.add_models](../game/world/batch.gd) constructs a key from chunk center X/Z, catalog group, original variant and local X/Z rounded to millimetres. The seed is implicit in the slot. Keep that exact format, order, random sequence and Emerald substitution mapping. Both visible levels use the same transform source. A harvested instance gets zero scale and loses its solid body.
 
-[Work.apply](../game/field/work.gd) records trees and boulders indefinitely. Other wild finds replenish after 360 active seconds. A tree’s stump and loot are committed at contact, separately from its falling visual. Constructed objects and drops use global coordinates and a per-record serial. A watered cutting and a planted sapling advance on the play clock. No inventory operation should change terrain.
+[Work.apply](../game/field/work.gd) records trees and boulders indefinitely. Other wild finds replenish after 360 active seconds. A tree’s stump and loot are committed at contact, separately from its falling visual. Constructed objects and drops use global coordinates and a per-record serial. Log and sapling stacks and planted sapling and stump sites can carry a `tree` index from the tree catalog. New stumps retain the felled tree's scale in `tree_scale`, orientation in `rot` and mesh choice in `planted`. Prior stumps default to unit scale. Untagged generic wood uses Ember maple. Legacy fig, kapok and laurel sapling IDs still select their original species. A watered cutting and a planted sapling advance on the play clock. No inventory operation should change terrain.
 
 ## Testing
 
