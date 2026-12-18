@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Host up to three guests with a reusable invite code or direct IP. The player list and remote travelers include everyone in the world.
+
 - Host a world by invite code in an online-enabled release, with the service URL and WebRTC extension bundled for players. WebRTC can connect directly or use a configured TURN relay. Direct IP play remains available.
 
 - Host a world for one friend over a local network or a direct internet connection. Join by IPv4 or IPv6, see connection ping in the HUD, and hold Tab to see both players.

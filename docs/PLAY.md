@@ -8,21 +8,21 @@ Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 99
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
-## Play with one friend
+## Play with friends
 
-1. Run the same Windhalos build on both computers. On the host, open the world, press Esc, and choose **Host world**.
+1. Run the same Windhalos build on all computers. On the host, open the world, press Esc, and choose **Host world**.
 2. **On the same network**, share the host’s local IP address shown on the host screen. **Over the internet with IPv4**, forward UDP port **27474** on the host’s router to the host computer and share the router’s public IPv4 address. With a reachable public IPv6 address, share that address and allow inbound UDP **27474** through the host’s firewall.
 3. On the guest, choose **Join world** from the title screen, enter the address, and press Enter. The guest starts in Sunlake Grove, even if the host is elsewhere. The host can choose **Back** and **Resume** to return to play.
 
-The ping in the top right is the connection’s round-trip latency in milliseconds. Hold **Tab** while playing to see the host and guest. The host opens the pack with **I** during multiplayer.
+The ping in the top right is the connection’s round-trip latency in milliseconds. Hold **Tab** while playing to see the host and guests. The host opens the pack with **I** during multiplayer.
 
-Both players can walk, swim, fly and take photos. The host handles gathering, crafting and building. Guests see shared changes, and their local save slots stay intact. **Stop hosting** ends the visit. **Save & leave** saves and closes the world.
+All four players can walk, swim, fly and take photos. The host handles gathering, crafting and building. Guests see shared changes, and their local save slots stay intact. **Stop hosting** ends the visit. **Save & leave** saves and closes the world.
 
 If the connection fails, check that the host is still listening, the address is correct, and UDP **27474** can reach the host. If the host’s ISP uses carrier-grade NAT and there is no reachable public address, both players can use a private mesh VPN and join via the host’s VPN address.
 
 ### Join with an invite code
 
-In an online-enabled build, choose **Host world → Host by code** from the pause menu. Share the code with one friend. They paste it into **Join world** from the title screen. The release operator configures the service and bundles the WebRTC extension before distributing the build.
+In an online-enabled build, choose **Host world → Host by code** from the pause menu. Share the same code with up to three friends. They paste it into **Join world** from the title screen. When a guest leaves, another can use the same code. The release operator configures the service and bundles the WebRTC extension before distributing the build.
 
 ## Moving and looking
 

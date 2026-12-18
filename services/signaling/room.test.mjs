@@ -15,13 +15,13 @@ function fixture() {
   };
 }
 
-test("one guest exchanges signals with the host and cannot impersonate the host", async () => {
+test("guest signals are isolated and a guest cannot impersonate the host", async () => {
   const request = fixture();
   const [, host] = await request({ action: "create", iceServers: [] });
   const [, guest] = await request({ action: "join" });
   assert.notEqual(host.token, guest.token);
-  assert.equal((await request({ action: "join" }))[0], 409);
-  const exchange = { action: "exchange", from: 0, after: 0 };
+  const [, second] = await request({ action: "join" });
+  const exchange = { action: "exchange", id: guest.id, from: 0, after: 0 };
   const offer = { kind: "offer", sdp: "offer sdp" };
   const answer = { kind: "answer", sdp: "answer sdp" };
   assert.equal((await request({ ...exchange, token: "wrong", signals: [offer] }))[0], 403);
@@ -30,6 +30,8 @@ test("one guest exchanges signals with the host and cannot impersonate the host"
     assert.deepEqual(await request({ ...exchange, token: host.token, signals: [offer] }),
       [200, { received: 1, signals: [] }]);
   }
+  assert.deepEqual(await request({ ...exchange, token: second.token, signals: [] }),
+    [200, { received: 0, signals: [] }]);
   assert.deepEqual(await request({ ...exchange, token: guest.token, signals: [answer] }),
     [200, { received: 1, signals: [offer] }]);
   assert.deepEqual(await request({ ...exchange, token: host.token, from: 1, signals: [] }),
@@ -39,9 +41,37 @@ test("one guest exchanges signals with the host and cannot impersonate the host"
 test("rooms close, expire, and reject malformed batches", async () => {
   const request = fixture();
   const [, host] = await request({ action: "create", iceServers: [] });
-  const invalid = { action: "exchange", from: 3, after: 0, signals: [], token: host.token };
+  const [, guest] = await request({ action: "join" });
+  const invalid = { action: "exchange", id: guest.id, from: 3, after: 0, signals: [], token: host.token };
   assert.equal((await request(invalid))[0], 400);
   assert.equal((await request({ action: "join" }, 100 + roomMs))[0], 404);
   assert.equal((await request({ action: "close", token: host.token }))[0], 200);
   assert.equal((await request({ action: "join" }))[0], 404);
+});
+
+test("the same invite seats three guests and reuses released or expired capacity", async () => {
+  const request = fixture();
+  const [, host] = await request({ action: "create", iceServers: [] });
+  const guests = [];
+  for (let index = 0; index < 3; index++) {
+    const [status, guest] = await request({ action: "join" });
+    assert.equal(status, 200);
+    guests.push(guest);
+  }
+  assert.equal((await request({ action: "join" }))[0], 409);
+  assert.deepEqual(await request({ action: "list", token: host.token }), [200, { guests: [2, 3, 4] }]);
+  assert.equal((await request({ action: "ready", id: 2, token: host.token }))[0], 200);
+  assert.equal((await request({ action: "close", token: guests[1].token }))[0], 200);
+  assert.equal((await request({ action: "join" }))[1].id, 5);
+  assert.deepEqual(await request({ action: "list", token: host.token }, 60101), [200, { guests: [2] }]);
+  assert.equal((await request({ action: "join" }, 60101))[1].id, 6);
+});
+
+test("retries of a join request reuse its reservation", async () => {
+  const request = fixture();
+  await request({ action: "create", iceServers: [] });
+  const input = { action: "join", nonce: "b".repeat(32) };
+  const first = await request(input);
+  assert.deepEqual(await request(input), first);
+  assert.equal((await request({ action: "join" }))[1].id, first[1].id + 1);
 });

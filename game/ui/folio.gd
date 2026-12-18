@@ -348,20 +348,24 @@ func draw_multiplayer(mid):
 	var latency=game.lan.ping_ms()
 	var value="%d ms"%latency if latency>=0 else "Waiting"
 	draw_rect(Rect2(wide-179,top_edge+24,151,38),Color("081d2be6"))
-	txt("Ping   "+value,wide-165,top_edge+49,17,cream)
+	txt(("Max ping   " if game.lan.hosting else "Ping   ")+value,wide-165,top_edge+49,17,cream)
 	if not player_list_visible():return
-	var has_guest=game.lan.visiting or game.lan.guest!=0
+	var ids=game.lan.player_ids()
+	var self_id=multiplayer.get_unique_id()
 	var left=mid-214
 	var top_row=top_edge+112
-	draw_rect(Rect2(left,top_row,428,154 if has_guest else 112),Color("081d2bf2"))
+	draw_rect(Rect2(left,top_row,428,70+42*ids.size()),Color("081d2bf2"))
 	txt("Players",left+22,top_row+35,24,cream,true)
-	txt("PING",left+337,top_row+35,14,quiet)
+	txt("PING TO HOST",left+294,top_row+35,14,quiet)
 	line(left+22,top_row+49,left+406,top_row+49,Color(gold,.42))
-	txt("Host" if game.lan.visiting else "Host  ·  You",left+22,top_row+80,20,cream)
-	txt(value if game.lan.visiting else "—",left+337,top_row+80,18,quiet)
-	if has_guest:
-		txt("Guest  ·  You" if game.lan.visiting else "Guest",left+22,top_row+122,20,cream)
-		txt("—" if game.lan.visiting else value,left+337,top_row+122,18,quiet)
+	for i in ids.size():
+		var id=ids[i]
+		var label="Host" if id==1 else "Guest %d"%i
+		if id==self_id:label+="  ·  You"
+		var ping=game.lan.roster_ping(id)
+		var y=top_row+80+42*i
+		txt(label,left+22,y,20,cream)
+		txt("%d ms"%ping if ping>=0 else "—",left+337,y,18,quiet)
 
 var searching=false
 var recipe_focus=false

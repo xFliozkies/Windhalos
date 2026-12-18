@@ -1,5 +1,7 @@
 export const roomMs = 15 * 60 * 1000;
+const reservationMs = 60 * 1000;
 const maxSignals = 128;
+const maxGuests = 3;
 
 export function reply(value, status = 200) {
   return Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
@@ -20,36 +22,62 @@ function validSignal(signal, host) {
     && typeof signal.candidate === "string" && signal.candidate.length <= 2000;
 }
 
-// The caller serializes access per room. This logic has no Cloudflare dependencies.
+// The adapter serializes all operations for a room.
 export async function handleRoom(storage, input, now = Date.now()) {
   const room = await storage.get("room");
   if (input.action === "create") {
     if (room && room.expires > now) return reply({ error: "Room code collision" }, 409);
-    const created = {
-      host: token(), guest: "", expires: now + roomMs,
-      hostSignals: [], guestSignals: [], iceServers: input.iceServers,
-    };
+    const created = { host: token(), guests: [], nextId: 2, expires: now + roomMs,
+      iceServers: input.iceServers };
     await storage.put("room", created);
-    return reply({ token: created.host, iceServers: created.iceServers, expiresIn: roomMs / 1000 });
+    return reply({ token: created.host, iceServers: created.iceServers });
   }
-  if (!room || room.expires <= now) return reply({ error: "Invite expired or unknown" }, 404);
+  if (!room || room.expires <= now || !Array.isArray(room.guests)) {
+    return reply({ error: "Invite expired or unknown" }, 404);
+  }
+  const active = room.guests.filter(guest => guest.ready || guest.expires > now);
   if (input.action === "join") {
-    if (room.guest) return reply({ error: "Invite was already used" }, 409);
-    room.guest = token();
+    const nonce = typeof input.nonce === "string" && /^[0-9a-f]{32}$/.test(input.nonce) ? input.nonce : "";
+    const existing = nonce && active.find(guest => guest.nonce === nonce);
+    if (existing) return reply({ id: existing.id, token: existing.token, iceServers: room.iceServers });
+    if (active.length >= maxGuests) return reply({ error: "This world is full" }, 409);
+    const guest = { id: room.nextId++, token: token(), nonce, expires: now + reservationMs,
+      ready: false, hostSignals: [], guestSignals: [] };
+    room.guests = [...active, guest];
     await storage.put("room", room);
-    return reply({ token: room.guest, iceServers: room.iceServers, expiresIn: Math.ceil((room.expires - now) / 1000) });
+    return reply({ id: guest.id, token: guest.token, iceServers: room.iceServers });
   }
 
   const host = input.token === room.host;
-  if (!host && (!room.guest || input.token !== room.guest)) {
-    return reply({ error: "Invalid session token" }, 403);
+  const guest = active.find(entry => host ? input.id === entry.id : input.token === entry.token);
+  if (!host && !guest) return reply({ error: "Join reservation expired or invalid" }, 403);
+  if (input.action === "list" && host) {
+    // Refresh the lease at most once per minute to keep idle polling read-only.
+    const renew = room.expires < now + roomMs - 60000;
+    if (renew || active.length !== room.guests.length) {
+      if (renew) room.expires = now + roomMs;
+      room.guests = active;
+      await storage.put("room", room);
+    }
+    return reply({ guests: active.map(entry => entry.id) });
   }
   if (input.action === "close") {
-    await storage.delete("room");
+    if (host && input.id === undefined) await storage.delete("room");
+    else if (guest) {
+      room.guests = active.filter(entry => entry !== guest);
+      await storage.put("room", room);
+    }
     return reply({});
   }
-  const sent = host ? room.hostSignals : room.guestSignals;
-  const remote = host ? room.guestSignals : room.hostSignals;
+  if (!guest) return reply({ error: "Join reservation expired or invalid" }, 404);
+  if (input.action === "ready" && host) {
+    guest.ready = true;
+    await storage.put("room", room);
+    return reply({});
+  }
+  if (input.action !== "exchange") return reply({ error: "Invalid operation" }, 400);
+  const sent = host ? guest.hostSignals : guest.guestSignals;
+  const remote = host ? guest.guestSignals : guest.hostSignals;
   const { from, after, signals } = input;
   if (!Number.isInteger(from) || from < 0 || from > sent.length
     || !Number.isInteger(after) || after < 0 || after > remote.length
@@ -57,8 +85,6 @@ export async function handleRoom(storage, input, now = Date.now()) {
     || !signals.every(signal => validSignal(signal, host))) {
     return reply({ error: "Invalid signaling batch" }, 400);
   }
-
-  // In a retry, the receiver may already have committed the batch.
   const added = signals.slice(sent.length - from);
   if (added.length) {
     sent.push(...added);

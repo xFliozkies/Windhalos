@@ -5,6 +5,7 @@ const GUEST_SLOT = "user://Living/valley-142.dat"
 var game
 var exchange: String
 var failures = 0
+var role = OS.get_environment("WINDHALOS_LAN_ROLE")
 var uses_invite = OS.get_environment("WINDHALOS_TEST_INVITE") == "1"
 
 func _initialize():
@@ -25,7 +26,9 @@ func wait_until(condition: Callable) -> bool:
 
 func check(ok: bool, label: String) -> bool:
 	print("PASS " if ok else "FAIL ", label)
-	if not ok:failures += 1
+	if not ok:
+		failures += 1
+		if game and game.ui:print("In-game status: ", game.ui.message)
 	return ok
 
 func mark(name: String, data = ""):
@@ -43,10 +46,12 @@ func run():
 	root.add_child(game)
 	if check(await wait_until(func():return game.ui.state == "title"), "title loaded"):
 		game.prefs.quality = 0
-		if OS.get_environment("WINDHALOS_LAN_ROLE") == "host":
+		if role == "host":
 			await host()
-		else:
+		elif role == "guest":
 			await visit()
+		else:
+			await additional_guest()
 	game.shutdown()
 
 func host():
@@ -73,9 +78,12 @@ func host():
 		if not check(game.lan.hosting, "direct host is listening"):return
 		mark("listening")
 	game.ui.page("play")
-	if not check(await wait_until(func():return marked("guest-ready") and is_instance_valid(game.lan.avatar)), "host sees visitor"):return
+	if not check(await wait_until(func():return marked("guest-ready") and not game.lan.avatars.is_empty()), "host sees visitor"):return
 
 	check(await wait_until(func():return game.lan.ping_ms() >= 0), "host measures guest ping")
+	if uses_invite:
+		if not check(await wait_until(func():return game.lan.avatars.size() == 3 and marked("guest2-ready") and marked("guest3-ready")),
+				"host sees all three guests"):return
 	game.work.gather_near()
 	var key = ""
 	for resource in game.work.objects.values():
@@ -91,16 +99,20 @@ func host():
 	mark("harvest", key)
 	game.pilot.flight()
 	if uses_invite:
-		if not check(await wait_until(func():return marked("guest-verified")), "guest verified WebRTC play"):return
+		if not check(await wait_until(func():return marked("guest-verified") and marked("guest2-updated") and marked("guest3-updated")),
+				"all three guests received the host's changes"):return
+		mark("cycle-slot")
+		if not check(await wait_until(func():return marked("guest3-rejoined") and game.lan.guests.size() == 3),
+				"a new connection reuses the freed slot"):return
 		game.leave()
 		check(await wait_until(func():return marked("guest-left")), "guest returned to title when WebRTC host left")
 		return
-	if not check(await wait_until(func():return marked("guest-verified") and game.lan.guest == 0),
+	if not check(await wait_until(func():return marked("guest-verified") and game.lan.guests.is_empty()),
 			"guest verifies world changes and disconnects"):return
 	mark("reconnect")
 	if not check(await wait_until(func():return marked("guest-rejoined")), "guest can rejoin the same session"):return
 	game.leave()
-	check(not game.lan.hosting and not is_instance_valid(game.lan.avatar), "leaving closes the host session")
+	check(not game.lan.hosting and game.lan.avatars.is_empty(), "leaving closes the host session")
 	check(await wait_until(func():return marked("guest-left")), "guest returned to title")
 
 func visit():
@@ -111,13 +123,20 @@ func visit():
 	file.close()
 	if not check(await wait_until(func():return marked("listening")), "host listening"):return
 	join(FileAccess.get_file_as_string(exchange.path_join("listening")) if uses_invite else "127.0.0.1")
-	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play" and is_instance_valid(game.lan.avatar)),
+	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play" and not game.lan.avatars.is_empty()),
 			"join from title and see host"):return
 	check(game.code == 74 and game.record.generator == game.world.Highlands.GENERATOR, "visit matches seed and generator")
 	check(game.pilot.first, "guest starts in first person")
 	if uses_invite:
 		check(game.record.changes.size() == 1000, "received a snapshot larger than one WebRTC packet")
+		mark("guest-ready")
+		check(await wait_until(func():return game.lan.player_ids().size() == 4 and game.lan.avatars.size() == 3),
+			"guest receives the full roster and sees three other travelers")
 	check(await wait_until(func():return game.lan.ping_ms() >= 0), "guest measures host ping")
+	check(await wait_until(func():return game.lan.player_ids().all(func(id):return game.lan.roster_ping(id) >= 0)),
+		"guest sees latency for every player including their own")
+	check(game.lan.roster_ping(1) == 0 and game.lan.roster_ping(game.multiplayer.get_unique_id()) == game.lan.ping_ms(),
+		"host is local and guest row matches their own ping")
 	game.automate(KEY_TAB, true)
 	await process_frame
 	check(game.ui.player_list_visible(), "holding Tab opens the player list")
@@ -127,13 +146,13 @@ func visit():
 	game.automate(KEY_TAB, false)
 	await process_frame
 	check(not game.ui.player_list_visible() and game.ui.state == "play", "releasing Tab closes the list")
-	mark("guest-ready")
+	if not uses_invite:mark("guest-ready")
 	if not check(await wait_until(func():return marked("harvest")), "host harvested"):return
 	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
 	if not check(await wait_until(func():return game.record.changes.has(key)), "guest received the depletion record"):return
 	check(await wait_until(func():return hidden_resource(key)),
 		"host harvest hides the resource in an already loaded guest chunk")
-	check(await wait_until(func():return is_instance_valid(game.lan.avatar) and game.lan.avatar.spread > .4),
+	check(await wait_until(func():return not game.lan.avatars.is_empty() and game.lan.avatars[1].spread > .4),
 		"visitor sees host wings open")
 	game.save()
 	check(not FileAccess.file_exists(HOST_SLOT) and FileAccess.open(GUEST_SLOT, FileAccess.READ).get_var() == fixture,
@@ -156,8 +175,31 @@ func visit():
 	check(game.record.changes.has(key) and hidden_resource(key), "rejoin snapshot contains prior harvest")
 	mark("guest-rejoined")
 	check(await wait_until(func():return game.ui.state == "title"), "host disconnect returns guest to title")
-	check(game.code == 142 and not game.lan.visiting and not is_instance_valid(game.lan.avatar), "guest's seed selection restored")
+	check(game.code == 142 and not game.lan.visiting and game.lan.avatars.is_empty(), "guest's seed selection restored")
 	mark("guest-left")
+
+func additional_guest():
+	if not check(await wait_until(func():return marked("listening")), "host listening"):return
+	var code = FileAccess.get_file_as_string(exchange.path_join("listening"))
+	join(code)
+	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"), "additional guest joins same code"):return
+	mark(role + "-ready")
+	check(await wait_until(func():return game.lan.player_ids().size() == 4 and game.lan.avatars.size() == 3),
+		"additional guest receives all players")
+	if not check(await wait_until(func():return marked("harvest")), "host shared a harvest"):return
+	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
+	check(await wait_until(func():return game.record.changes.has(key)), "additional guest sees shared world changes")
+	mark(role + "-updated")
+	if role == "guest3":
+		if not check(await wait_until(func():return marked("cycle-slot")), "host requests slot reuse check"):return
+		var old_id = game.multiplayer.get_unique_id()
+		game.leave()
+		if not check(await wait_until(func():return game.ui.state == "title"), "guest leaves freely"):return
+		join(code)
+		if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"), "same code admits guest again"):return
+		check(game.multiplayer.get_unique_id() != old_id and game.record.changes.has(key), "fresh peer ID and current world snapshot")
+		mark("guest3-rejoined")
+	check(await wait_until(func():return game.ui.state == "title"), "additional guest returns to title")
 
 func join(address = "127.0.0.1"):
 	game.ui.index = 6
