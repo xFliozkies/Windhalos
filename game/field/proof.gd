@@ -447,6 +447,16 @@ func journey():
 	check("F5 third person during flight",not p.first and g.glide)
 	await press(KEY_F5)
 	check("F5 first person during flight",p.first and g.glide)
+	await press(KEY_ENTER)
+	var chat_position=p.position
+	var chat_time=g.world.elapsed
+	g.automate(KEY_W,true)
+	await delay(5)
+	check("chat ignores movement keys",g.ui.chat.visible and Input.is_key_pressed(KEY_W) and g.key(KEY_W)==0.)
+	check("flight and time continue in chat",g.glide and p.position!=chat_position and g.world.elapsed>chat_time)
+	g.automate(KEY_W,false)
+	await press(KEY_ESCAPE)
+	check("closing chat stays in play",not g.ui.chat.visible and g.ui.state=="play")
 	await press(KEY_ESCAPE)
 	var old=p.position
 	await delay(6)

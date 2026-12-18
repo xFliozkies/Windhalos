@@ -38,6 +38,7 @@ func run():
 		await process_frame
 	var r = game.record
 	check(r.get("generation", 0) == expected.get("generation", 0), "saved terrain generation")
+	check(game.world.field.get_script() == preload("res://world/atlas.gd"), "unversioned slot retains Atlas")
 	check(game.code == 74 and game.world.field.code == 74 and r.version == 2, "seed and save version")
 	check(absf(game.mx() - expected.location[0]) < 0.001 and absf(game.mz() - expected.location[1]) < 0.001,
 		"position " + str([game.mx(), game.mz()]))
@@ -72,15 +73,27 @@ func run():
 		while game.ui.state == "loading":
 			await process_frame
 		check(game.world.field.generation == 0 and game.world.field.height(-336., 2640.) == legacy_height, "version 2 without generation keeps legacy relief")
-		game.enter(614)
+		game.enter(616)
 		while game.ui.state == "loading":
 			await process_frame
-		check(game.record.get("generation", 0) == 1, "fresh terrain generation")
+		var highlands = preload("res://world/highlands.gd")
+		check(game.world.field.get_script() == highlands, "new slot uses Highlands")
+		var mountain_height = game.world.field.height(850., -1720.)
+		game.save()
+		game.enter(616)
+		while game.ui.state == "loading":
+			await process_frame
+		check(game.world.field.get_script() == highlands and game.world.field.height(850., -1720.) == mountain_height, "Highlands survives reload")
+		var atlas_slot = legacy.duplicate(true)
+		atlas_slot.generation = 1
+		game.enter(614, false, false, atlas_slot)
+		while game.ui.state == "loading":
+			await process_frame
 		var elevation = game.world.field.height(850., -1720.)
 		check(absf(elevation - game.world.Atlas.new(614).height(850., -1720.)) > 0.1, "new atlas uses regional relief")
 		game.save()
 		var fresh = FileAccess.open("user://Living/valley-614.dat", FileAccess.READ).get_var()
-		check(fresh.get("generation", 0) == 1, "fresh terrain generation on disk")
+		check(fresh.get("generation", 0) == 1, "Atlas generation on disk")
 		game.enter(614)
 		while game.ui.state == "loading":
 			await process_frame

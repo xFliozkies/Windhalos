@@ -1,6 +1,9 @@
 extends Node3D
 const Batch=preload("batch.gd")
 const Atlas=preload("atlas.gd")
+const Highlands=preload("highlands.gd")
+const Rings=preload("rings.gd")
+const MountainMaterial=preload("mountain_material.gd")
 const WIDTH=48
 var changes={}
 var pins=[]
@@ -29,22 +32,36 @@ var distant=ShaderMaterial.new()
 
 # A second, coarser elevation shell remains visible under pending terrain.
 # Only its shader samples the occupancy map. The near material keeps early Z.
+# Fold's numerical caches are private to each job. Atlas is read-only.
+func worker_field():
+	return Highlands.new(field.code) if field is Highlands else field
+
 func backdrop(job):
 	var key=job.key
-	var b=Batch.new(field,float(key.x)*WIDTH,float(key.y)*WIDTH)
-	job.data=b.ground(1152.,144)
+	var b=Batch.new(worker_field(),float(key.x)*WIDTH,float(key.y)*WIDTH)
+	job.data=[]
+	if b.field is Highlands:
+		for level in 8:
+			job.data.append(Rings.ring(b.field,b.cx,b.cz,level,Vector2i.ZERO,[],Vector2i.ZERO,1152.))
+	else:
+		job.data.append(b.ground(1152.,144))
 	job.builder=b
 
 func update_shell(pos):
 	var changed=false
-	if not horizon_job.is_empty() and WorkerThreadPool.is_task_completed(horizon_job.task):
+	if horizon_job.has("task") and WorkerThreadPool.is_task_completed(horizon_job.task):
 		WorkerThreadPool.wait_for_task_completion(horizon_job.task)
-		if horizon:horizon.queue_free()
-		horizon=Node3D.new()
+		horizon_job.staged=Node3D.new()
+		horizon_job.erase("task")
+	if horizon_job.has("staged"):
+		var staged=horizon_job.staged
+		horizon_job.builder.add_ground(staged,horizon_job.data.pop_front(),distant)
+		staged.get_child(-1).cast_shadow=0
+		if !horizon_job.data.is_empty():return false
 		var d=horizon_job.key-anchor
-		horizon.position=Vector3(d.x*WIDTH,0.,d.y*WIDTH)
-		horizon_job.builder.add_ground(horizon,horizon_job.data,distant)
-		horizon.get_child(0).cast_shadow=0
+		staged.position=Vector3(d.x*WIDTH,0.,d.y*WIDTH)
+		if horizon:horizon.queue_free()
+		horizon=staged
 		add_child(horizon)
 		horizon_job={}
 		changed=true
@@ -54,13 +71,22 @@ func update_shell(pos):
 	return changed
 
 func _ready():
-	mat.shader=preload("land.gdshader")
-	mat.set_shader_parameter("gesso",preload("../stone/gesso.png"))
-	distant.shader=Shader.new()
-	distant.shader.code=mat.shader.code.replace("void fragment(){","uniform sampler2D coverage: filter_nearest;\nvoid fragment(){ if(texture(coverage,(floor(p.xz/48.+.5)+48.5)/96.).r>.5)discard;")
-	distant.set_shader_parameter("gesso",preload("../stone/gesso.png"))
+	if field is Highlands:
+		mat=MountainMaterial.make()
+		distant=MountainMaterial.make(true)
+		update_material_origin()
+	else:
+		mat.shader=preload("land.gdshader")
+		mat.set_shader_parameter("gesso",preload("../stone/gesso.png"))
+		distant.shader=Shader.new()
+		distant.shader.code="#define SHELL\n"+mat.shader.code
+		distant.set_shader_parameter("gesso",preload("../stone/gesso.png"))
 	distant.set_shader_parameter("coverage",mask)
 	distance_limit=[438,555,694,840,1000][quality]
+
+func update_material_origin():
+	for material in [mat,distant]:
+		material.set_shader_parameter("world_offset",Vector2(anchor)*WIDTH)
 
 func map_x(pos):return float(anchor.x)*WIDTH+pos.x
 func map_z(pos):return float(anchor.y)*WIDTH+pos.z
@@ -68,15 +94,36 @@ func map_z(pos):return float(anchor.y)*WIDTH+pos.z
 func generate(slot):
 	var start=Time.get_ticks_usec()
 	var k:Vector2i=slot.key
-	var b=Batch.new(field,float(k.x)*WIDTH,float(k.y)*WIDTH)
+	var b=Batch.new(worker_field(),float(k.x)*WIDTH,float(k.y)*WIDTH)
 	var level:int=slot.level
 	slot.terrain=b.ground(24.,[80,36,16,8,5][level],true)
-	field.populate(b,level,[.45,.62,.83,1.,1.12][quality])
+	b.field.populate(b,level,[.45,.62,.83,1.,1.12][quality])
 	slot.batch=b
 	slot.ms=(Time.get_ticks_usec()-start)*.001
 
+var lan_dirty={}
+
+func refresh_lan_changes(before,after,old_elapsed,new_elapsed,old_pins,new_pins):
+	var ids=before.duplicate()
+	ids.merge(after)
+	for id in ids:
+		if (before.get(id,0.)>old_elapsed)==(after.get(id,0.)>new_elapsed):continue
+		var parts=id.split(":",false,2)
+		if parts.size()<2:continue
+		var cell=Vector2i(roundi(parts[0].to_float()/WIDTH),roundi(parts[1].to_float()/WIDTH))
+		if active.has(cell):lan_dirty[cell]=true
+	if old_pins!=new_pins:
+		for pin in old_pins+new_pins:
+			var center=Vector2i(roundi(pin[0]/WIDTH),roundi(pin[1]/WIDTH))
+			for x in range(-1,2):
+				for z in range(-1,2):
+					var cell=center+Vector2i(x,z)
+					if active.has(cell):lan_dirty[cell]=true
+	if not lan_dirty.is_empty():last=Vector2.INF
+
 func attach(slot):
 	var k=slot.key
+	lan_dirty.erase(k)
 	var b=slot.batch
 	var root=Node3D.new()
 	root.position=Vector3((k.x-anchor.x)*WIDTH,0.,(k.y-anchor.y)*WIDTH)
@@ -100,6 +147,7 @@ func plan(pos:Vector3):
 		if (Vector2(k-anchor)*48.-eye).length()>distance_limit+75:
 			active[k].node.queue_free()
 			active.erase(k)
+			lan_dirty.erase(k)
 			removed+=1
 	for j in range(-n,n+1):
 		for i in range(-n,n+1):
@@ -111,7 +159,8 @@ func plan(pos:Vector3):
 			var level=0 if d<74. else (1 if d<113. else (2 if d<250 else (3 if d<425 else 4)))
 			if active.has(key):
 				var old=active[key].lod
-				if level==old or (level>old and d<[86,131,279,460,2000][old]):continue
+				if level>old and d<[86,131,279,460,2000][old]:level=old
+				if level==old and not lan_dirty.has(key):continue
 			queue.append({"key":key,"d":d,"level":level})
 	queue.sort_custom(func(a,b):return a.d<b.d)
 
@@ -149,6 +198,7 @@ func rebase(pos:Vector3)->Vector3:
 	if absf(pos.x)<384 and absf(pos.z)<384:return Vector3.ZERO
 	var offset=Vector2i(roundi(pos.x/48.),roundi(pos.z/48.))
 	anchor+=offset
+	if field is Highlands:update_material_origin()
 	var delta=Vector3(offset.x*48.,0,offset.y*48.)
 	if horizon:horizon.position-=delta
 	for item in active.values():item.node.position-=delta
@@ -156,6 +206,7 @@ func rebase(pos:Vector3)->Vector3:
 	return delta
 
 func _exit_tree():
+	if horizon_job.has("staged"):horizon_job.staged.free()
 	if horizon_job.has("task"):WorkerThreadPool.wait_for_task_completion(horizon_job.task)
 	for item in pending.values():WorkerThreadPool.wait_for_task_completion(item.task)
 

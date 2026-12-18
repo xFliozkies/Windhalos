@@ -7,6 +7,18 @@
 - New worlds have rolling Windgrass hills, stepped Amber terraces, wind-shaped Redglass dunes and narrow Moonbloom ridges. Look for silk plumes, sun spears, coral agaves and lunar lanterns in their respective regions. Existing saves keep their terrain and plants.
 
 - Explore four new lowland regions beyond the starting valley. Windgrass Plains, Amber Savanna, Redglass Desert and Moonbloom Reach each have a distinctive ground palette and a discovery entry in the journal.
+- Host up to three guests with a reusable invite code or direct IP. The player list and remote travelers include everyone in the world.
+- Press Enter for Global chat. Hosted worlds use the game connection for chat and nearby voice, including WebRTC invites. Outside a session, discovery uses the same LAN and seed. Messages appear over the scenery, and typing leaves flight and world time running.
+- Nearby voice connects automatically within the same seed. T controls the microphone and Y controls incoming speech. The two controls work independently, and disabling voice keeps Global chat available.
+- The mic fills blue as you speak louder. The speaker turns blue when you hear another player.
+- Mist thins as you climb above the lake, keeping hills and trees visible in flight.
+
+- Host a world by invite code in an online-enabled release, with the service URL and WebRTC extension bundled for players. WebRTC can connect directly or use a configured TURN relay. Direct IP play remains available.
+
+- Host a world for one friend over a local network or a direct internet connection. Join by IPv4 or IPv6, see connection ping in the HUD, and hold Tab to see both players.
+
+- New seed slots open in Sunlake Grove and lead into long plains, branching ridges, volcanic cones, mesas and high mountain shelves. Older journeys keep their original geography.
+- On new terrain, distant ranges are visible in clear weather and the flight limit follows the ground. Mountain meadows, groves, rock and snow now extend above the old lowland cutoffs.
 
 - Updated the game engine and Linux build to Godot 4.8 stable.
 - The current game starts in first person. F5 switches perspective on foot and during flight.

@@ -8,17 +8,12 @@ Take flight as Sola in the Sunken Highlands. Follow the bells across drowned val
 
 ## Play from a checkout
 
-See [requirements and platform status](REQUIREMENTS.md) for native Godot setup on Linux, Windows and macOS. For the supported Linux workflow below, put `godot` on PATH or export `GODOT` with the path to the executable. Use Bash and GNU coreutils.
+- **Windows** — Follow the [Windows editor setup](docs/SETUP-WINDOWS.md), then press **F5** in Godot.
+- **Linux** — Follow the [Linux development workflow](docs/DEVELOPMENT.md) to import and run the checkout.
 
-```sh
-./dev doctor
-./dev setup
-./dev run
-```
+Open **Begin journey** or **Worlds**. Start with seed **74**. An unused seed gives you the new [Highlands terrain](docs/TERRAIN.md). Existing slots keep their original landscapes.
 
-Open **Begin journey** or **Worlds**. Start with seed **74**. For the editor, use `./dev editor` or import [game/project.godot](game/project.godot). For a quick look near the orchid, `./dev run -- emerald` starts a separate QA journey in daylight.
-
-**Protect existing journeys.** Normal play shares `user://Living/` with earlier builds and saves automatically. Back up your Windhalos data before trying a development build. To try a disposable profile use `XDG_DATA_HOME="$(mktemp -d)" ./dev run`. Read [save compatibility](docs/SAVES.md) before testing changes.
+**Protect existing journeys.** Normal play shares `user://Living/` with earlier builds and saves automatically. Back up your Windhalos data before trying a development build. Read [save compatibility](docs/SAVES.md) before testing changes.
 
 ## Your first crossing
 
@@ -37,6 +32,6 @@ The [player guide](docs/PLAY.md) covers the workshop, planting and the route to 
 
 ## Work on the game
 
-Start with the [task index](docs/INDEX.md) and [contribution guide](CONTRIBUTING.md). Run `./dev test` headlessly or `./dev test integration` on a Vulkan desktop. See [testing and Linux builds](docs/DEVELOPMENT.md) for the other commands.
+Start with the [task index](docs/INDEX.md) and [contribution guide](CONTRIBUTING.md). See [testing and Linux builds](docs/DEVELOPMENT.md) for contributor commands.
 
 No project license has been approved. This checkout grants no general permission to redistribute Windhalos. Third-party terms and notices are listed in [credits](CREDITS.md).

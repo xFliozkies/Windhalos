@@ -12,6 +12,11 @@ var index=0
 var state="loading"
 var previous="title"
 var draft=""
+var chat=LineEdit.new()
+var messages=[]
+var chat_time=0.
+var lan_seed=74
+var lan_address=LineEdit.new()
 var title=preload("cinzel.ttf")
 var body=preload("manrope.ttf")
 var cream=Color("fff5de")
@@ -33,6 +38,20 @@ var heights=900.
 const PRESETS=["Low","Medium","High","Ultra","Cinematic"]
 
 func _ready():
+	add_child(chat)
+	chat.hide()
+	chat.max_length=game.voice.MAX_TEXT
+	chat.placeholder_text="Type a message…"
+	chat.add_theme_font_override("font",body)
+	chat.add_theme_color_override("font_color",cream)
+	chat.add_theme_color_override("font_placeholder_color",Color("e1eaf0"))
+	chat.add_theme_color_override("font_outline_color",Color("06111dec"))
+	chat.add_theme_constant_override("outline_size",4)
+	chat.add_theme_color_override("caret_color",gold)
+	chat.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+	chat.add_theme_stylebox_override("focus",StyleBoxEmpty.new())
+	chat.context_menu_enabled=false
+	game.voice.message_received.connect(add_message)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	mouse_filter=MOUSE_FILTER_IGNORE
 	fade.width=600
@@ -43,12 +62,23 @@ func _ready():
 	footer.gradient.colors=PackedColorArray([Color("040c17a0"),Color("04101a00")])
 	footer.fill_from=Vector2(.5,1.)
 	footer.fill_to=Vector2(.5,0.)
+	lan_address.placeholder_text="Invite code or host IP address"
+	lan_address.max_length=45
+	lan_address.add_theme_font_override("font",body)
+	lan_address.text_submitted.connect(game.lan.join)
+	add_child(lan_address)
+	lan_address.hide()
 func say(t,d=3.6):
 	message=t
 	life=d
 
 func page(p):
-	if p=="settings" or p=="journal" or p=="seed":previous=state
+	if p!="play":close_chat()
+	if p in ["loading","title"]:messages.clear()
+	if (game.voice.link or game.voice.open_mic or game.voice.in_session) and p!="play":game.voice.suspend()
+	if p in ["settings","journal","seed","join","host"]:previous=state
+	if state=="join" and p!="join" and game.lan.joining and p!="loading":game.lan.close()
+	lan_address.visible=p=="join"
 	state=p
 	index=0
 	gap=61.
@@ -56,7 +86,7 @@ func page(p):
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if p in ["play","photo"] and not game.testing else Input.MOUSE_MODE_VISIBLE
 	match state:
 		"title":
-			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit"]
+			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit","Join world"]
 		"seed":
 			draft=str(game.code)
 			top=384.
@@ -67,6 +97,21 @@ func page(p):
 		"pause":
 			rows=["Resume","Field journal","Photo mode","Settings","Return to grove","Save & leave"]
 			if game.benchmark:rows[5]="Leave benchmark"
+			elif game.lan.visiting:
+				rows=["Resume","Field journal","Photo mode","Settings","Leave world"]
+			else:rows.append("Multiplayer" if game.lan.hosting else "Host world")
+			if not game.benchmark:
+				gap=50.
+				rows.append("Nearby voice")
+		"voice":
+			top=420.
+			rows=["Disable nearby voice" if game.voice.enabled else "Enable nearby voice","Back"]
+		"join":
+			lan_seed=game.code
+			rows=["Join world","Back"]
+			lan_address.grab_focus.call_deferred()
+		"host":
+			rows=["Stop hosting" if game.lan.hosting else "Start direct hosting","Back","Host by code"]
 		"settings":
 			top=245.
 			gap=57.
@@ -88,14 +133,42 @@ func activate(dir=1):
 				3:game.showroom()
 				4:game.enter(74,true)
 				5:game.shutdown()
+				6:page("join")
 		"pause":
 			match index:
 				0:page("play")
 				1:page("journal")
 				2:page("photo")
 				3:page("settings")
-				4:game.home()
-				5:game.leave()
+				4:
+					if game.lan.visiting:game.leave()
+					else:game.home()
+				5:
+					if game.lan.visiting:page("voice")
+					else:game.leave()
+				6:
+					if not game.lan.hosting and game.lan.Invite.service_url().is_empty():game.lan.host()
+					page("host")
+				7:page("voice")
+		"voice":
+			if index==1:page("pause")
+			else:
+				game.voice.enabled=not game.voice.enabled
+				game.voice.leave()
+				page("voice")
+		"join":
+			if index==0:game.lan.join(lan_address.text)
+			else:page("title")
+		"host":
+			if index==0:
+				if game.lan.hosting:game.lan.close()
+				else:game.lan.host()
+			elif index==1:page("pause")
+			elif game.lan.invite:
+				if not game.lan.invite.code.is_empty():
+					DisplayServer.clipboard_set(game.lan.invite.code)
+					say("Invite copied")
+			else:game.lan.host_invite()
 		"settings":
 			var p=game.prefs
 			match index:
@@ -140,6 +213,7 @@ func handle(e):
 				if state=="settings":activate(1 if e.keycode==KEY_RIGHT else -1)
 			KEY_ESCAPE:
 				if state=="pause":page("play")
+				elif state=="voice":page("pause")
 				elif state!="title":page(previous)
 			_:
 				if state=="seed":
@@ -172,9 +246,112 @@ func crest(x,y,r):
 	diamond(x,y,.21*r,gold,true)
 
 func _process(dt):
+	if not chat.visible:chat_time=maxf(0.,chat_time-dt)
+	if state=="host":
+		rows[0]="Stop hosting" if game.lan.hosting else "Start direct hosting"
+		rows[2]="Copy invite code" if game.lan.invite and not game.lan.invite.code.is_empty() else "Host by code"
 	highlight=lerpf(highlight,float(index),1.-exp(-dt*19.))
 	if state in ["play","photo"]:life=maxf(0.,life-dt)
 	queue_redraw()
+func close_chat():
+	chat.release_focus()
+	chat.hide()
+	chat.clear()
+
+func toggle_chat():
+	if chat.visible:
+		if not chat.text.strip_edges().is_empty():
+			game.voice.send_chat(game.code,chat.text)
+		close_chat()
+	else:
+		chat.add_theme_font_size_override("font_size",21 if game.prefs.large else 18)
+		chat.show()
+		chat.grab_focus()
+
+func add_message(sender,text):
+	messages.push_front({"text":sender+"   ·   "+text,"size":0,"layout":null})
+	if messages.size()>20:messages.pop_back()
+	chat_time=9.
+
+func draw_chat():
+	if not chat.visible and (chat_time<=0 or messages.is_empty()):return
+	var bottom=784.
+	var pt=21 if game.prefs.large else 18
+	if chat.visible:
+		draw_string_outline(body,Vector2(62,766),"Global",HORIZONTAL_ALIGNMENT_LEFT,-1,pt,4,Color("06111dec"))
+		draw_string(body,Vector2(62,766),"Global",HORIZONTAL_ALIGNMENT_LEFT,-1,pt,gold)
+		chat.scale=Vector2.ONE*zoom
+		chat.position=(margin+Vector2(145,739))*zoom
+		chat.size=Vector2(402,40)
+		bottom=728.
+	var alpha=1. if chat.visible else minf(chat_time,1.)
+	for entry in messages:
+		if entry.size!=pt:
+			entry.size=pt
+			entry.layout=TextParagraph.new()
+			entry.layout.width=484.
+			entry.layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
+			entry.layout.add_string(entry.text,body,pt)
+		var paragraph=entry.layout
+		var h=paragraph.get_size().y+12.
+		if bottom< (728. if chat.visible else 784.) and bottom-h<(430 if chat.visible else 596):break
+		bottom-=h
+		paragraph.draw_outline(get_canvas_item(),Vector2(62,bottom+6),4,Color("06111d",.93*alpha))
+		paragraph.draw(get_canvas_item(),Vector2(62,bottom+6),Color(cream,alpha))
+		bottom-=2.
+
+func mic_badge():
+	var muted=not game.voice.open_mic
+	var hint=Color("f5f7f9b8")
+	var ink=Color("ff555bb8") if muted else hint
+	var level=0. if muted else game.voice.level
+	var size_px=maxf(zoom*.65,.56)*(1.15 if game.prefs.large else 1.)
+	# Keep the mic inside the viewport even in a small window.
+	var inset=roundf(maxf(34.*zoom,18.*size_px+8.))
+	var center=Vector2(size.x-inset,inset)
+	draw_set_transform(center-Vector2(38.*size_px,0),0,Vector2.ONE*size_px)
+	var speaker=Color("159cff") if game.voice.hearing else hint
+	if not game.voice.listening:speaker=Color("ff555bb8")
+	draw_colored_polygon(PackedVector2Array([Vector2(-11,-4),Vector2(-6,-4),Vector2(1,-10),Vector2(1,10),Vector2(-6,4),Vector2(-11,4)]),speaker)
+	for radius in [6.,10.]:
+		draw_arc(Vector2.ZERO,radius,-.85,.85,14,speaker,2.,true)
+	if not game.voice.listening:
+		line(-10,-10,10,10,Color("101c2990"),4.5)
+		line(-10,-10,10,10,speaker,2.)
+	for width in [4.,2.]:
+		var key_ink=Color("08131e68") if width>3. else hint
+		line(-5,19,0,25,key_ink,width)
+		line(5,19,0,25,key_ink,width)
+		line(0,25,0,31,key_ink,width)
+	draw_set_transform(center,0,Vector2.ONE*size_px)
+	line(0,-7,0,0,ink,7.)
+	for y in [-7,0]:draw_circle(Vector2(0,y),3.5,ink,true,-1.,true)
+	if level>.02:
+		# Clip the blue fill to the capsule's rounded ends, growing from below.
+		var top=lerpf(3.5,-10.5,level)
+		var fill=PackedVector2Array()
+		for i in 17:
+			var y=lerpf(top,3.5,i/16.)
+			var dy=y-clampf(y,-7.,0.)
+			var x=sqrt(maxf(0.,3.5*3.5-dy*dy))
+			fill.append(Vector2(x,y))
+		for i in range(15,-1,-1):
+			if fill[i].x>0.:fill.append(Vector2(-fill[i].x,fill[i].y))
+		draw_colored_polygon(fill,Color("159cff"))
+	draw_arc(Vector2.ZERO,6.7,0.,PI,18,ink,1.9,true)
+	for x in [-6.7,6.7]:line(x,-2,x,0,ink,1.9)
+	line(0,6,0,10,ink,2.)
+	line(-4,10,4,10,ink,2.)
+	if muted:
+		line(-9,-9,9,9,Color("101c2990"),4.5)
+		line(-9,-9,9,9,ink,2.)
+	# The key hint shares the mic's scale but is about 60% as tall.
+	for width in [4.,2.]:
+		var color=Color("08131e68") if width>3. else hint
+		line(-5,19,5,19,color,width)
+		line(0,19,0,31,color,width)
+	draw_set_transform(margin*zoom,0,Vector2.ONE*zoom)
+
 func _draw():
 	if not game:return
 	zoom=minf(size.x/1600.,size.y/900.)
@@ -198,7 +375,11 @@ func _draw():
 		line(mid-111,630,mid-111+222.*ratio,630,gold,2.)
 		return
 	if state=="play" or state=="photo":
-		if not show_hud:return
+		if state=="play" and not game.benchmark and game.voice.enabled and (show_hud or game.voice.open_mic):
+			mic_badge()
+		if not show_hud:
+			if chat.visible:draw_chat()
+			return
 		if state=="photo":
 			if life>0:txt(message,mid,785,20,gold,false,true)
 			txt("PHOTO    /    O   Orbit    WASD   Move    QE   Rise    Wheel   Lens    T   Time    V   Weather    C   Traveler    H   HUD    Enter   Capture    Esc   Back",mid,842,18,cream,false,true)
@@ -208,9 +389,14 @@ func _draw():
 		var distance=Vector2(loc.x-target.x,loc.z-target.z).length()
 		draw_texture_rect(footer,Rect2(0,heights-176-margin.y,wide,176),false)
 		belt(mid)
+		if not game.benchmark:draw_chat()
 		txt(game.area,50,827,28,cream,true)
 		txt("SEED   %d      /      %02d   BELLS"%[game.code,game.record.bells.size()],52,857,15,gold)
-		txt("I   Pack     J   Journal     P   Photo     Esc   Pause",wide-398,850,17,cream)
+		var controls="I   Pack     J   Journal     P   Photo     Esc   Pause"
+		if game.lan.visiting:controls="Tab   Players     J   Journal     P   Photo     Esc   Pause"
+		elif game.lan.hosting:controls="Tab   Players     "+controls
+		txt(controls,wide-(515 if game.lan.active() else 398),850,17,cream)
+		if game.lan.active():draw_multiplayer(mid)
 		if target!=Vector3.INF:
 			var turn=wrapf(atan2(loc.x-target.x,loc.z-target.z)-game.cam.rotation.y,-PI,PI)
 			var u=mid-clampf(turn*175,-255.,255.)
@@ -231,7 +417,7 @@ func _draw():
 		var key_help="F2   Rebind a play key     F3   Reset bindings"
 		if game.remap==0:key_help="Press original key    ·    Esc cancels"
 		elif game.remap>0:key_help="New key for "+OS.get_keycode_string(game.remap)+"    ·    Esc cancels"
-		txt(key_help,96,776,18,gold)
+		txt(key_help,96,800,18,gold)
 	if state=="title" or state=="pause":
 		crest(143,157,33)
 		line(209,157,346,157,Color(gold,.72))
@@ -241,7 +427,32 @@ func _draw():
 	else:
 		crest(119,97,19)
 		txt("W I N D H A L O S",172,103,17,gold)
-		txt({"seed":"Worlds","journal":"Field journal","settings":"Settings"}[state],90,185,54,cream,true)
+		txt({"voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
+	if state=="voice":
+		var mode="Hosted world" if game.lan.active() else "Automatic discovery"
+		txt(mode if game.voice.enabled else "Voice disabled",99,252,26,gold)
+		txt("Same world seed   /   Players before pause   %d"%game.voice.last_count,99,303,20,cream)
+		txt(game.voice.notice,99,351,18,gold)
+		txt("Chat and voice stay in this session." if game.lan.active() else "Players on your local network connect automatically.",99,585,19,cream)
+		txt("The microphone starts muted. You can still listen.",99,616,19,cream)
+		txt("T   Open or mute mic in play   /   Range 30 m",99,647,19,cream)
+		txt("Menus and switching windows mute your mic.",99,682,19,cream)
+		txt("Y   Mute or restore incoming speech" if game.lan.invite else "Trusted networks only. Position and voice are unencrypted.",99,736,17,quiet)
+	if state=="join":
+		txt("Enter the invite code or IP address shared by the host.",99,245,20,quiet)
+		lan_address.position=Vector2(99,270)*zoom+margin*zoom
+		lan_address.size=Vector2(440,55)*zoom
+		lan_address.add_theme_font_size_override("font_size",maxi(14,roundi(25*zoom)))
+	if state=="host":
+		if game.lan.invite:
+			var code=game.lan.invite.code
+			txt("Creating invite…" if code.is_empty() else "Invite code   ·   "+code,99,276,27,gold)
+		else:
+			txt("Direct connection   ·   Share an IP address",99,239,20,quiet)
+			txt(game.lan.host_addresses if game.lan.hosting else "Hosting is off",99,276,24,gold)
+			txt("Internet   ·   Public IP   ·   UDP %d"%game.lan.PORT,99,321,20,quiet)
+	if state in ["join","host"] and life>0:txt(message,99,568,20,gold)
+	if state=="title" and life>0:txt(message,99,800,20,gold)
 	if state=="seed":
 		txt("Type a seed number  ·  Existing worlds resume",99,245,20,quiet)
 		txt(draft+"_" if draft else "_",99,311,34,gold)
@@ -282,7 +493,38 @@ func _draw():
 		txt(rows[i],138 if sel else 132,row+8,24 if settings else 26,c)
 		if settings and i<8:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
 	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
-	txt("↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else ""),97,850,17,quiet)
+	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else "")
+	if state=="join":help="Enter    Join         Esc    Back"
+	txt(help,97,850,17,quiet)
+
+func player_list_visible() -> bool:
+	return state=="play" and show_hud and not chat.visible and game.lan.active() and Input.is_key_pressed(KEY_TAB)
+
+func draw_multiplayer(mid):
+	var top_edge=-margin.y
+	var latency=game.lan.ping_ms()
+	var value="%d ms"%latency if latency>=0 else "Waiting"
+	# Leave the upper-right corner clear for the mic and speaker controls.
+	var ping_right=wide-(112 if game.voice.enabled else 28)
+	draw_rect(Rect2(ping_right-177,top_edge+24,177,38),Color("081d2be6"))
+	txt(("Max ping   " if game.lan.hosting else "Ping   ")+value,ping_right-163,top_edge+49,17,cream)
+	if not player_list_visible():return
+	var ids=game.lan.player_ids()
+	var self_id=multiplayer.get_unique_id()
+	var left=mid-214
+	var top_row=top_edge+112
+	draw_rect(Rect2(left,top_row,428,70+42*ids.size()),Color("081d2bf2"))
+	txt("Players",left+22,top_row+35,24,cream,true)
+	txt("PING TO HOST",left+294,top_row+35,14,quiet)
+	line(left+22,top_row+49,left+406,top_row+49,Color(gold,.42))
+	for i in ids.size():
+		var id=ids[i]
+		var label="Host" if id==1 else "Guest %d"%i
+		if id==self_id:label+="  ·  You"
+		var ping=game.lan.roster_ping(id)
+		var y=top_row+80+42*i
+		txt(label,left+22,y,20,cream)
+		txt("%d ms"%ping if ping>=0 else "—",left+337,y,18,quiet)
 
 var searching=false
 var recipe_focus=false
