@@ -86,6 +86,7 @@ func _ready():
 	add_child(life)
 	music=Score.new()
 	add_child(music)
+	voice.session=lan
 	add_child(voice)
 	var layer=CanvasLayer.new()
 	add_child(layer)
@@ -585,9 +586,9 @@ func free_camera(dt):
 func _process(dt):
 	if shutting or not ui or not world or ui.state=="gallery":return
 	if not testing and not benchmark and not filming:
-		if ui.state=="play" and get_window().has_focus():
+		if ui.state=="play" and (get_window().has_focus() or DisplayServer.get_name()=="headless"):
 			voice.tick(code,Vector3(mx(),pilot.position.y,mz()))
-		elif voice.link or voice.open_mic:
+		elif voice.link or voice.open_mic or voice.in_session:
 			voice.suspend()
 	dt=minf(dt,.05)
 	if not benchmark:world.tick(pilot.position,vel)

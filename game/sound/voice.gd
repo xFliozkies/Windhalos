@@ -26,6 +26,9 @@ var listening=true
 var hearing=false
 var level=0.
 var peers={}
+var session
+var in_session=false
+var session_rate={}
 var local_ips=PackedStringArray()
 var retry_at=0
 var announce_at=0
@@ -61,15 +64,23 @@ func send_chat(seed_id,text:String):
 	packet[8]=author.size()
 	packet.append_array(author)
 	packet.append_array(body.to_utf8_buffer())
-	for ip in peers:send_to(ip,packet)
+	if session and session.active():
+		var partner=session.partner()
+		if partner:session.session_chat.rpc_id(partner,packet)
+	elif link:
+		for ip in peers:send_to(ip,packet)
 	message_received.emit(username,body)
 
+func receive_chat(sender,packet,seed_id):
+	if packet.size()<CHAT_HEADER or packet.decode_u32(0)!=CHAT or packet.decode_u32(4)!=seed_id:return
+	read_chat(sender,packet,Time.get_ticks_msec())
+
 func read_chat(ip,packet,now):
-	if not peers.has(ip) or packet.size()<CHAT_HEADER+2:return
+	var peer=session_rate if ip is int else peers.get(ip)
+	if peer==null or packet.size()<CHAT_HEADER+2:return
 	var split=CHAT_HEADER+packet[8]
 	if packet[8]==0 or packet[8]>4*MAX_NAME or split>=packet.size():return
 	if packet.size()-split>4*MAX_TEXT:return
-	var peer=peers[ip]
 	# Permit short bursts when several messages arrive in the same frame.
 	if now>=peer.get("reset_at",0):
 		peer.reset_at=now+1000
@@ -93,7 +104,9 @@ func listen():
 	notice=""
 
 func send_to(ip,packet):
-	if link.set_dest_address(ip,PORT)==OK:
+	if ip is int:
+		if in_session and ip==session.partner():session.session_voice.rpc_id(ip,packet)
+	elif link and link.set_dest_address(ip,PORT)==OK:
 		link.put_packet(packet)
 
 func announce(seed_id,ip="255.255.255.255"):
@@ -125,11 +138,16 @@ func mute_mic():
 	if mic.playing:mic.stop()
 	capture.clear_buffer()
 
+func end_session():
+	session_rate.clear()
+	if in_session:suspend()
+
 func suspend():
 	hearing=false
 	mute_mic()
+	if link or in_session:last_count=peers.size()
+	in_session=false
 	if link:
-		last_count=peers.size()
 		link.close()
 		link=null
 	for ip in peers.keys():forget(ip)
@@ -183,11 +201,15 @@ func header(seed_id,pos):
 	packet.encode_float(16,pos.z)
 	return packet
 
+func receive_audio(sender,packet,seed_id):
+	if not in_session or packet.size() not in [8,HEADER+FRAMES*2]:return
+	receive(sender,packet,seed_id,Vector3.ZERO,Time.get_ticks_msec())
+
 func receive(ip,packet:PackedByteArray,seed_id,pos,now):
 	if packet.size()<8 or packet.decode_u32(4)!=seed_id:return
 	var kind=packet.decode_u32(0)
 	if kind==CHAT:
-		read_chat(ip,packet,now)
+		if ip is String:read_chat(ip,packet,now)
 		return
 	if packet.size()==8 and kind in [MAGIC,CHAT_ONLY,SPEAKER_OFF]:
 		if kind==CHAT_ONLY and peers.has(ip) and peers[ip].mode!=CHAT_ONLY:forget(ip)
@@ -207,7 +229,8 @@ func receive(ip,packet:PackedByteArray,seed_id,pos,now):
 	peer.seen=now
 	peer.position=remote
 	peer.position_at=now
-	if not listening or packet.size()==HEADER or pos.distance_to(remote)>=RANGE_M:return
+	var distance=session.partner_distance() if in_session else pos.distance_to(remote)
+	if not listening or packet.size()==HEADER or distance>=RANGE_M:return
 	if not peer.speaker:
 		var stream=AudioStreamGenerator.new()
 		stream.mix_rate=RATE
@@ -216,6 +239,7 @@ func receive(ip,packet:PackedByteArray,seed_id,pos,now):
 		peer.speaker.stream=stream
 		add_child(peer.speaker)
 	var speaker=peer.speaker
+	speaker.volume_db=volume_at(distance)
 	var starting=not speaker.playing
 	if starting:speaker.play()
 	var playback=speaker.get_stream_playback()
@@ -246,8 +270,10 @@ func encode_audio(packet:PackedByteArray,samples:PackedVector2Array):
 		packet.encode_s16(HEADER+2*i,clampi(roundi(value*16384./(end-first)),-32768,32767))
 	return packet
 
-func tick(seed_id,pos):
-	var now=Time.get_ticks_msec()
+func volume_at(distance):
+	return linear_to_db(maxf(.0001,1.-smoothstep(3.,RANGE_M,distance)))
+
+func poll_lan(seed_id,pos,now):
 	if not link:
 		if now<retry_at:return
 		retry_at=now+5000
@@ -261,6 +287,21 @@ func tick(seed_id,pos):
 		var ip=link.get_packet_ip()
 		if link.get_packet_port()==PORT and ip not in local_ips and private_ip(ip):
 			receive(ip,packet,seed_id,pos,now)
+
+func tick(seed_id,pos):
+	var now=Time.get_ticks_msec()
+	if session and session.active():
+		if link:suspend()
+		in_session=true
+		notice=""
+		var partner=session.partner()
+		if partner and now>=announce_at:
+			announce(seed_id,partner)
+			announce_at=now+400
+	else:
+		if in_session:end_session()
+		poll_lan(seed_id,pos,now)
+		if not link:return
 	var listeners=[]
 	hearing=false
 	for ip in peers.keys():
@@ -269,14 +310,14 @@ func tick(seed_id,pos):
 			forget(ip)
 			continue
 		if not enabled or peer.mode==CHAT_ONLY:continue
-		if now>=update_at:send_to(ip,header(seed_id,pos))
+		if not in_session and now>=update_at:send_to(ip,header(seed_id,pos))
 		if now-peer.get("position_at",-2000)>TIMEOUT_MS:
 			peer.position=Vector3.INF
-		var distance=pos.distance_to(peer.position)
+		var distance=session.partner_distance() if in_session else pos.distance_to(peer.position)
 		if distance<RANGE_M:
 			if peer.mode==MAGIC:listeners.append(ip)
 			if peer.speaker:
-				peer.speaker.volume_db=linear_to_db(maxf(.0001,1.-smoothstep(3.,RANGE_M,distance)))
+				peer.speaker.volume_db=volume_at(distance)
 				if listening and peer.speaker.playing and peer.get("active_until",0)>now:hearing=true
 		elif peer.speaker and peer.speaker.playing:peer.speaker.stop()
 	if now>=update_at:update_at=now+100

@@ -5,6 +5,7 @@ const GUEST_SLOT = "user://Living/valley-142.dat"
 var game
 var exchange: String
 var failures = 0
+var messages = []
 var uses_invite = OS.get_environment("WINDHALOS_TEST_INVITE") == "1"
 
 func _initialize():
@@ -41,6 +42,8 @@ func marked(name: String) -> bool:
 func run():
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
+	game.voice.username = OS.get_environment("WINDHALOS_LAN_ROLE")
+	game.voice.message_received.connect(func(author, body):messages.append([author, body]))
 	if check(await wait_until(func():return game.ui.state == "title"), "title loaded"):
 		game.prefs.quality = 0
 		if OS.get_environment("WINDHALOS_LAN_ROLE") == "host":
@@ -74,6 +77,17 @@ func host():
 		mark("listening")
 	game.ui.page("play")
 	if not check(await wait_until(func():return marked("guest-ready") and is_instance_valid(game.lan.avatar)), "host sees visitor"):return
+	game.voice.send_chat(game.code, "hello")
+	if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat reaches host"):return
+	if not check(await wait_until(func():return game.voice.peers.has(game.lan.guest) and game.lan.partner_distance()<30.), "nearby guest without LAN discovery"):return
+	var samples = PackedVector2Array()
+	for i in 320:samples.append(Vector2.ONE * .25 * sin(i * .2))
+	var packet = game.voice.encode_audio(game.voice.header(game.code, Vector3.ZERO), samples)
+	for i in 100:
+		if marked("heard"):break
+		game.voice.send_to(game.lan.guest, packet)
+		await create_timer(.03).timeout
+	check(marked("heard"), "guest played session audio")
 
 	check(await wait_until(func():return game.lan.ping_ms() >= 0), "host measures guest ping")
 	game.work.gather_near()
@@ -128,6 +142,13 @@ func visit():
 	await process_frame
 	check(not game.ui.player_list_visible() and game.ui.state == "play", "releasing Tab closes the list")
 	mark("guest-ready")
+	if not check(await wait_until(func():return ["host","hello"] in messages), "host chat reaches guest"):return
+	check(game.voice.in_session and not game.voice.link, "session replaces LAN discovery")
+	game.voice.send_chat(game.code, "reply")
+	if not check(await wait_until(func():return game.voice.hearing), "nearby speech received"):return
+	game.voice.toggle_speaker()
+	check(not game.voice.hearing and not game.voice.peers[1].speaker.playing, "speaker mute stops playback")
+	mark("heard")
 	if not check(await wait_until(func():return marked("harvest")), "host harvested"):return
 	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
 	if not check(await wait_until(func():return game.record.changes.has(key)), "guest received the depletion record"):return

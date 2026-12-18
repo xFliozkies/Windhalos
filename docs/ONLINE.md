@@ -25,12 +25,12 @@ Windhalos can connect two players with WebRTC. The signaling service exchanges a
 
 3. Open `https://<your-worker-host>/v1/health` in a browser. It should return `{"version":1}`. This verifies deployment. To verify TURN, play from two separate networks and check Cloudflare Realtime's TURN usage. A successful game can use a direct path and generate no TURN traffic.
 
-## Package for players
+## Build player packages on Linux
 
-On the release machine, install both Godot 4.8 release templates through **Editor → Manage Export Templates**. Install `curl`, `zip` and `unzip`, then run this from the repository root with the deployed Worker URL.
+On the Linux release machine, install both Godot 4.8 release templates through **Editor → Manage Export Templates**. Install `curl`, `zip` and `unzip`, then run this from the repository root. The build uses the official Windhalos service by default. Set `WINDHALOS_SIGNAL_URL` when packaging against another deployment.
 
 ```bash
-WINDHALOS_SIGNAL_URL=https://your-worker.workers.dev ./dev package online
+./dev package online
 ```
 
 Distribute the Linux and Windows archives from `builds/`. The packager checks the service health, verifies the WebRTC Native download by SHA-256, bundles the native libraries, and embeds the public service URL in both builds. The TURN key stays in Cloudflare. Players extract their archive and launch `Play.sh` on Linux or `Windhalos.exe` on Windows. Keep the executable and bundled native library together.
@@ -39,7 +39,7 @@ In-game, choose **Esc → Host world → Host by code**, then **Copy invite code
 
 The Worker limits anonymous room creation to 12 invites per source IP per hour and 1,000 invitations across the service per UTC day. A shared mobile IP can hit the per-IP limit. These limits control room creation. TURN usage is metered separately.
 
-For development from source, extract the [Godot WebRTC Native 1.2.2 extension](https://github.com/godotengine/webrtc-native/releases/tag/1.2.2-stable) into `game/`, then set `WINDHALOS_SIGNAL_URL` in the launch environment. This also overrides an embedded URL for testing or migration.
+For source play, follow the [Windows editor setup](SETUP-WINDOWS.md) or the [Linux development workflow](DEVELOPMENT.md). Both use the official invite service by default.
 
 ## Use another provider
 

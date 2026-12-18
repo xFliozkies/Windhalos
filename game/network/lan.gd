@@ -25,6 +25,7 @@ var check_in = 0.0
 var last_world = {}
 var avatar: Node3D
 var remote_pose = []
+var pose_at = -10000
 var snap_pose = true
 
 func _ready():
@@ -113,6 +114,28 @@ func join(address: String):
 func active() -> bool:
 	return hosting or visiting
 
+func partner() -> int:
+	return 1 if visiting else guest
+
+# Only the admitted player can deliver session messages. Keep chat reliable
+# and avoid retransmitting stale speech or mixing it into the travel channel.
+@rpc("any_peer", "call_remote", "reliable")
+func session_chat(packet: PackedByteArray):
+	var sender = multiplayer.get_remote_sender_id()
+	if sender != 0 and sender == partner() and game.ui.state != "loading":
+		game.voice.receive_chat(sender, packet, game.code)
+
+@rpc("any_peer", "call_remote", "unreliable")
+func session_voice(packet: PackedByteArray):
+	var sender = multiplayer.get_remote_sender_id()
+	if sender != 0 and sender == partner() and game.ui.state == "play":
+		game.voice.receive_audio(sender, packet, game.code)
+
+func partner_distance() -> float:
+	if remote_pose.is_empty() or Time.get_ticks_msec() - pose_at > 1200:return INF
+	var local = Vector3(game.mx(), game.pilot.position.y, game.mz())
+	return local.distance_to(Vector3(remote_pose[0], remote_pose[1], remote_pose[2]))
+
 func ping_ms() -> int:
 	if not visiting and guest == 0:return -1
 	if invite:return rtt
@@ -145,6 +168,7 @@ func close():
 		multiplayer.multiplayer_peer = null
 
 func clear_avatar():
+	game.voice.end_session()
 	if is_instance_valid(avatar):
 		avatar.hide()
 		avatar.queue_free()
@@ -259,6 +283,7 @@ func travel(x: float, y: float, z: float, yaw: float, spread: float, air: float,
 	if not ((hosting and guest != 0 and sender == guest) or (visiting and sender == 1)):return
 	for value in [x, y, z, yaw, spread, air, bank, swim, speed, power, lean]:
 		if not is_finite(value):return
+	pose_at = Time.get_ticks_msec()
 	remote_pose = [x, y, z, wrapf(yaw, -PI, PI), clampf(spread, 0., 1.),
 		clampf(air, 0., 1.), clampf(bank, -2., 2.), clampf(swim, 0., 1.), clampf(speed, 0., 100.),
 		clampf(power, 0., 1.), clampf(lean, 0., 1.)]

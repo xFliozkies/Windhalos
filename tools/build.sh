@@ -37,6 +37,9 @@ package_linux() {
 
 package_online() {
     local endpoint=${WINDHALOS_SIGNAL_URL:-}
+    if [[ -z $endpoint ]]; then
+        endpoint=$(sed -n 's|^network/signaling_url="\(.*\)"$|\1|p' game/project.godot)
+    fi
     [[ $endpoint =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._/-]*)?$ ]] ||
         die "Set WINDHALOS_SIGNAL_URL to the public HTTPS invite service URL."
     [[ -s $template && -s $template_dir/windows_release_x86_64.exe ]] ||
@@ -45,15 +48,12 @@ package_online() {
     curl -fsS --max-time 15 "${endpoint%/}/v1/health" | grep -Eq '"version"[[:space:]]*:[[:space:]]*1([[:space:]]*[,}])' ||
         die "The configured invite service did not report protocol version 1."
 
-    local native_url=https://github.com/godotengine/webrtc-native/releases/download/1.2.2-stable/godot-extension-webrtc_native.zip
-    local native_sha=98e9446921740d995bd9ca1be48798dc3c2ceed51e044a25ce18b3cff11f56e5
+    source tools/webrtc.sh
     local stage="$scratch/online-project"
     mkdir -p "$stage" builds
     tar --exclude='./.godot' --exclude='./addons/webrtc_native' --exclude='./override.cfg' \
         --exclude='./export_credentials.cfg' -C game -cf - . | tar -C "$stage" -xf -
-    curl -fLSs --max-time 180 "$native_url" -o "$scratch/webrtc.zip"
-    printf '%s  %s\n' "$native_sha" "$scratch/webrtc.zip" | sha256sum -c -
-    unzip -q "$scratch/webrtc.zip" 'addons/webrtc_native/*' -d "$stage"
+    install_webrtc "$stage" || die "Could not bundle the WebRTC Native extension."
     printf '%s\n' "${endpoint%/}" > "$stage/network/service.cfg"
 
     local online_headless=("$godot" --path "$stage" --headless)

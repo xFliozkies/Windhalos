@@ -8,7 +8,7 @@ Run commands from the repository root. The integration, capture, benchmark and i
 
 | Task | Start here | Follow through | Quickest useful check |
 | --- | --- | --- | --- |
-| Global LAN chat | [Chat input and history](../game/ui/folio.gd) | [Enter handling](../game/main.gd), [LAN messages](../game/sound/voice.gd) | Run the Nearby voice check below and look for `PASS global chat`. |
+| Global chat | [Chat input and history](../game/ui/folio.gd) | [Enter handling](../game/main.gd), [Messages](../game/sound/voice.gd), [session RPCs](../game/network/lan.gd) | Run `./dev test integration lan`, `./dev test integration rtc` and the Nearby voice check below and look for `PASS global chat`. |
 | Nearby voice | [voice.gd](../game/sound/voice.gd) | [Pause menu](../game/ui/folio.gd), [loopback test](../tests/voice.gd) | `XDG_DATA_HOME="$(mktemp -d)" "${GODOT:-godot}" --headless --path game --quit-after 300 --script "$PWD/tests/voice.gd"` and check for `PASS voice` |
 | Region, elevation or spring | [atlas.gd](../game/world/atlas.gd) · `region`, `height`, `emerald`, `spring` | [Grove profile](../game/world/bench.gd), [distribution fixture](../tests/emerald/scan.gd) | `./dev test biome emerald` |
 | Playable mountains and generator selection | [main.gd](../game/main.gd) · `enter`, [highlands.gd](../game/world/highlands.gd) | [Horizon](../game/world/stream.gd), [material](../game/world/mountain_material.gd), [save rules](SAVES.md) | `./dev test world`, `./dev test integration highlands` |
@@ -24,7 +24,7 @@ Run commands from the repository root. The integration, capture, benchmark and i
 | Gathering, tools, water, planting | [work.gd](../game/field/work.gd) · `aim`, `start`, `tick`, `apply` | [gear](../game/field/gear.gd), [forage](../game/world/forage.gd) | `./dev test integration safety` |
 | Recipes, pack, chests | [pack.gd](../game/field/pack.gd) · `craft`, `click` | [folio](../game/ui/folio.gd) · `pack_input`, [unit checks](../game/field/verify.gd) | `./dev test gameplay` |
 | Save migration and reload | [main.gd](../game/main.gd) · `_ready`, `enter`, `save` | [restore check](../tests/restore.gd), [record format](SAVES.md) | `./dev test gameplay`, then `./dev test integration outing` |
-| Invite codes, WebRTC and signaling providers | [invite.gd](../game/network/invite.gd) | [Setup and API](ONLINE.md), [Worker](../services/signaling/worker.mjs) | `./dev test integration rtc` with local signaling and the native extension |
+| Invite codes, WebRTC and signaling providers | [invite.gd](../game/network/invite.gd) | [Setup and API](ONLINE.md), [Windows editor setup](SETUP-WINDOWS.md), [Worker](../services/signaling/worker.mjs) | `./dev test integration rtc` with local signaling and the native extension |
 | Hosting, joining, ping and shared world updates | [lan.gd](../game/network/lan.gd) · `host`, `join`, `admit` | [main.gd](../game/main.gd) · `enter_visit`, `apply_lan_world`, [player guide](PLAY.md#play-with-one-friend) | `./dev test integration lan` |
 | Menus, journal, photo | [folio.gd](../game/ui/folio.gd) · `page`, `activate`, `_draw` | [main.gd](../game/main.gd) · `begin_photo`, `free_camera`, `snap` | `./dev capture menu`, `./dev capture` |
 | Bells, guides and updrafts | [main.gd](../game/main.gd) · `ring`, `mark_trail`, `markers` | [halos](../game/shrines/halos.gd), [pilot](../game/traveler/pilot.gd) | `./dev test integration journey` |

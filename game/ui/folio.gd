@@ -69,7 +69,7 @@ func say(t,d=3.6):
 func page(p):
 	if p!="play":close_chat()
 	if p in ["loading","title"]:messages.clear()
-	if (game.voice.link or game.voice.open_mic) and p!="play":game.voice.suspend()
+	if (game.voice.link or game.voice.open_mic or game.voice.in_session) and p!="play":game.voice.suspend()
 	if p in ["settings","journal","seed","join","host"]:previous=state
 	if state=="join" and p!="join" and game.lan.joining and p!="loading":game.lan.close()
 	lan_address.visible=p=="join"
@@ -423,14 +423,15 @@ func _draw():
 		txt("W I N D H A L O S",172,103,17,gold)
 		txt({"voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
 	if state=="voice":
-		txt("Automatic discovery" if game.voice.enabled else "Voice disabled",99,252,26,gold)
+		var mode="Hosted world" if game.lan.active() else "Automatic discovery"
+		txt(mode if game.voice.enabled else "Voice disabled",99,252,26,gold)
 		txt("Same world seed   /   Players before pause   %d"%game.voice.last_count,99,303,20,cream)
 		txt(game.voice.notice,99,351,18,gold)
-		txt("Players on your local network connect automatically.",99,585,19,cream)
+		txt("Chat and voice stay in this session." if game.lan.active() else "Players on your local network connect automatically.",99,585,19,cream)
 		txt("The microphone starts muted. You can still listen.",99,616,19,cream)
 		txt("T   Open or mute mic in play   /   Range 30 m",99,647,19,cream)
 		txt("Menus and switching windows mute your mic.",99,682,19,cream)
-		txt("Trusted LAN only. Position and voice are unencrypted.",99,736,17,quiet)
+		txt("Y   Mute or restore incoming speech" if game.lan.invite else "Trusted networks only. Position and voice are unencrypted.",99,736,17,quiet)
 	if state=="join":
 		txt("Enter the invite code or IP address shared by the host.",99,245,20,quiet)
 		lan_address.position=Vector2(99,270)*zoom+margin*zoom
