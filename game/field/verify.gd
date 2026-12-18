@@ -38,6 +38,22 @@ func _init():
 	var atlas=preload("../world/atlas.gd").new(74)
 	var chunks={}
 	var batch=preload("../world/batch.gd")
+	var flowers=batch.new(atlas)
+	var holder=Node3D.new()
+	for id in range(8,14):
+		flowers.place("Wildflowers",id,id,0.,1.,0.,0,1.)
+	flowers.add_models(holder,lib)
+	check(flowers.resources.size()==4,"four lowland resources, rainforest foliage excluded")
+	var lowland=["lunar lantern","silk plume","sun spear","coral agave"]
+	for i in lowland.size():
+		var name=lowland[i]
+		var id=10+i
+		var item=preload("gear.gd").new().make(name+" cutting",lib)
+		var registered=flowers.resources.values().any(func(o):return o.kind==name and o.variant==id)
+		check(registered and name in Pack.blooms and item.get_child(0).mesh==lib.mesh("Wildflowers",id),
+			name+" harvest and cutting mesh")
+		item.free()
+	holder.free()
 	for i in [-1,0,1]:
 		var a=batch.new(atlas,48.*i,0.)
 		atlas.populate(a,0,.45)

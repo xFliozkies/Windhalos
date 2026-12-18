@@ -161,7 +161,7 @@ func check_lowland_plants(legacy,fresh):
 		var grown=plants(near,"Wildflowers",10+i,10+i)
 		var distant=plants(mids[i],"Wildflowers",10+i,10+i)
 		check(not grown.is_empty() and grown.size()==distant.size() and grown.all(func(t):return t in distant),
-			"%s decorative plants match across LOD, density and order"%Atlas.PROFILE_NAMES[i])
+			"%s harvestable plants match across LOD, density and order"%Atlas.PROFILE_NAMES[i])
 		check(plants(old,"Wildflowers",10,13).is_empty(),"legacy %s has no new plant IDs"%Atlas.PROFILE_NAMES[i])
 		accents.append(grown.size())
 		if i==0:continue

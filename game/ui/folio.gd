@@ -1,4 +1,10 @@
 extends Control
+const PLUMES={
+	"reeds":[Color("f8be5d"),Color("f8be5d")],
+	"lupine":[Color("8d80ff"),Color("c2b4ff")],
+	"silk plume":[Color("dfcd93"),Color("fffcea")],
+	"sun spear":[Color("e85a21"),Color("ffcf44")]
+}
 # Logical canvas. Menu rows share a single pointer / keyboard action table.
 var game
 var rows=[]
@@ -293,16 +299,18 @@ func icon(id,x,y,r):
 	var n=id.trim_suffix(" cutting")
 	draw_circle(center+Vector2(1,3),r*.84,Color("09182560"))
 	match n:
-		"lupine","poppy","daisy","fern","myrtle","sapling","kapok sapling","fig sapling","laurel sapling","reeds","mistbell orchid":
+		"lupine","poppy","daisy","fern","myrtle","sapling","kapok sapling","fig sapling","laurel sapling","reeds","mistbell orchid","lunar lantern","silk plume","sun spear","coral agave":
 			for j in 3:
 				var v=Vector2((j-1)*.52,-.72)*r
 				draw_line(center+Vector2(0,r*.87),center+v,leaf,r*.102,true)
 				for s in [-1,1]:
 					draw_line(center+v*.34+Vector2(0,r*.55),center+v*.62+Vector2(s*r*.24,r*.32),leaf,r*.14,true)
-				if n in ["reeds","lupine"]:
-					for i in 5:draw_circle(center+v*(1.12-i*.14)+Vector2((i%2)*r*.13,0),r*(.112+.02*i),[Color("8d80ff"),Color("c2b4ff")][i%2] if n=="lupine" else straw)
+				if n in PLUMES:
+					for i in 5:draw_circle(center+v*(1.12-i*.14)+Vector2((i%2)*r*.13,0),r*(.112+.02*i),PLUMES[n][i%2])
 				else:
 					var color=pale if n in ["daisy","mistbell orchid"] else (Color("ff7949") if n=="poppy" else leaf)
+					if n=="lunar lantern":color=Color("ca98ff")
+					if n=="coral agave":color=Color("ff7046")
 					for a in 5:draw_circle(center+v+Vector2.from_angle(a*TAU/5)*r*.18,r*.16,color)
 					draw_circle(center+v,r*.118,straw)
 			if id.ends_with("cutting"):diamond(x,y+r*.47,r*.22,gold,true)

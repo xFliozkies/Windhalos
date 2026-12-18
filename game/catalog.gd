@@ -1,5 +1,11 @@
 extends RefCounted
 
+# Mesh indices are part of the saved resource key. IDs 8 and 9 are decorative.
+const flower_items={
+	0:"daisy",1:"poppy",2:"lupine",3:"fern",4:"mushroom",5:"myrtle",6:"reeds",7:"mistbell orchid",
+	10:"lunar lantern",11:"silk plume",12:"sun spear",13:"coral agave"
+}
+
 var sources={}
 var cache={}
 var groups={

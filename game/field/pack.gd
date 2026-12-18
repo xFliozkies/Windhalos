@@ -14,7 +14,7 @@ const recipes={
 	"sun dye":[{"daisy":2,"water":1},"Tint your mantle with daisies"]
 }
 const tools=["axe","hammer","shears","bucket"]
-const blooms=["lupine","daisy","poppy","mistbell orchid"]
+const blooms=["lupine","daisy","poppy","mistbell orchid","lunar lantern","silk plume","sun spear","coral agave"]
 const vessels=["planter","stone planter"]
 const sites=["chest","planter","stone planter","sapling","fig sapling","kapok sapling","laurel sapling"]
 const dyes={"violet dye":"a278ff","coral dye":"f55547","sun dye":"ffbe38"}

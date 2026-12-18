@@ -92,7 +92,7 @@ func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 			var kind=roles.get(p,"")
 			if category=="Stone" and kind=="":kind="boulder" if solid else ("flint" if id%2 else "pebble")
 			if category=="Trees":kind="tree"
-			if category=="Wildflowers" and id<8:kind=["daisy","poppy","lupine","fern","mushroom","myrtle","reeds","mistbell orchid"][id]
+			if category=="Wildflowers":kind=lib.flower_items.get(id,"")
 			if category=="Forage":kind=["branch","flint","pebble"][id]
 			var hidden=changes.get(identity,0.)>elapsed
 			if not solid:

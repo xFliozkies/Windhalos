@@ -93,13 +93,14 @@ func make(id,lib,water=0):
 		_:
 			var m=MeshInstance3D.new()
 			var n=id.trim_suffix(" cutting")
+			var flower=lib.flower_items.find_key(n)
 			if n in ["flint","branch","pebble"]:m.mesh=lib.mesh("Forage",["branch","flint","pebble"].find(n),0)
 			elif n.ends_with("sapling"):
 				m.mesh=lib.mesh("Trees",{"fig sapling":14,"kapok sapling":15,"laurel sapling":16}.get(n,0),1)
 				m.scale=Vector3.ONE*.11
 			elif n in ["stone"]:m.mesh=lib.mesh("Stone",1,0);m.scale=Vector3.ONE*.17
-			elif n in ["daisy","poppy","lupine","fern","mushroom","myrtle","reeds","mistbell orchid"]:
-				m.mesh=lib.mesh("Wildflowers",["daisy","poppy","lupine","fern","mushroom","myrtle","reeds","mistbell orchid"].find(n),0)
+			elif flower!=null:
+				m.mesh=lib.mesh("Wildflowers",flower,0)
 			elif n=="timber":box(Vector3.UP*.09,Vector3(.72,.18,.26),wood)
 			else:
 				for i in 5:loop(Vector3.UP*(.025+i*.026),.127,.022,"e5a245")

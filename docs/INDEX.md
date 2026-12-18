@@ -8,6 +8,7 @@ Run commands from the repository root. The integration, capture, benchmark and i
 
 | Task | Start here | Follow through | Quickest useful check |
 | --- | --- | --- | --- |
+| Lowland harvest and cuttings | [Catalog](../game/catalog.gd) · `flower_items` | [Batch](../game/world/batch.gd) registers resources. [Pack](../game/field/pack.gd) lists blooms for shears and planters. See [sample locations](BIOMES.md). | `./dev test gameplay` |
 | Fresh-world relief and flora | [Atlas](../game/world/atlas.gd) and [plants](../game/flora/plants.gd) | [Generation flag](SAVES.md), [sample locations](BIOMES.md) | `./dev test world`, `./dev test gameplay`, `./dev showroom catalog` |
 | Outer lowland profiles | [Atlas](../game/world/atlas.gd) · `terrain_profile`, `region` | [Batch](../game/world/batch.gd) packs warmth and dryness in UV2 and coverage in vertex alpha for the [land shader](../game/world/land.gdshader). See [biomes](BIOMES.md). | `./dev test world` |
 | Region, elevation or spring | [atlas.gd](../game/world/atlas.gd) · `region`, `height`, `emerald`, `spring` | [Grove profile](../game/world/bench.gd), [distribution fixture](../tests/emerald/scan.gd) | `./dev test biome emerald` |

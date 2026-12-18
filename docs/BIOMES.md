@@ -13,14 +13,16 @@ Beyond 650 m from the origin, the ground gradually changes with climate and mois
 
 All worlds share the climate shading and region names. Only new worlds use [generation 1](SAVES.md) relief and vegetation. Older slots retain their existing landforms, plants, relic positions and harvest keys. Run `./dev test world` to check distribution and relief.
 
-| Region | Decorative plant | Seed 74 sample (east, north) |
+| Region | Harvestable plant | Seed 74 sample (east, north) |
 | --- | --- | --- |
 | Moonbloom Reach | Lunar lantern | −576, −2448 |
 | Windgrass Plains | Silk plume | 1488, −3120 |
 | Amber Savanna | Sun spear | −2544, 3360 |
 | Redglass Desert | Coral agave | −336, −2640 |
 
-The four plants occupy Wildflowers indices 10–13 in that order. Inspect them with `./dev showroom`. Each has two mesh detail levels. They do not create harvest entries.
+Press E to pick a bloom, or equip shears and press E to take a cutting. Plant a cutting in a planter and water it once. After 65 seconds of active play, collect three blooms. Wild plants regrow after six minutes of active play.
+
+The four plants occupy Wildflowers indices 10–13 in that order. Keep their item names stable in `Catalog.flower_items` for inventory and planter saves. Bird’s nest and Fan palm (8–9) remain decorative.
 
 ## Emerald Rainforest
 
