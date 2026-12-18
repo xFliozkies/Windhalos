@@ -20,6 +20,10 @@ Both players can walk, swim, fly and take photos. The host handles gathering, cr
 
 If the connection fails, check that the host is still listening, the address is correct, and UDP **27474** can reach the host. If the host’s ISP uses carrier-grade NAT and there is no reachable public address, both players can use a private mesh VPN and join via the host’s VPN address.
 
+### Join with an invite code
+
+In an online-enabled build, choose **Host world → Host by code** from the pause menu. Share the code with one friend. They paste it into **Join world** from the title screen. The release operator configures the service and bundles the WebRTC extension before distributing the build.
+
 ## Moving and looking
 
 | What you want to do | Controls |

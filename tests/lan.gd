@@ -5,6 +5,7 @@ const GUEST_SLOT = "user://Living/valley-142.dat"
 var game
 var exchange: String
 var failures = 0
+var uses_invite = OS.get_environment("WINDHALOS_TEST_INVITE") == "1"
 
 func _initialize():
 	var profile = OS.get_environment("WINDHALOS_TEST_HOME")
@@ -58,12 +59,23 @@ func host():
 	game.ui.page("pause")
 	game.ui.index = 6
 	game.ui.activate()
-	if not check(game.lan.hosting and game.ui.state == "host", "Host world opens a session"):return
+	if not check(game.ui.state == "host", "Host world opens the host menu"):return
+	if uses_invite:
+		for index in 1000:
+			game.record.changes["4800:4800:Forage:0:%d:0" % index] = INF
+		game.ui.index = 2
+		game.ui.activate()
+		if not check(await wait_until(func():return game.lan.invite and not game.lan.invite.code.is_empty()),
+				"host receives a WebRTC invite"):return
+		mark("listening", game.lan.invite.code)
+	else:
+		if not game.lan.hosting:game.ui.activate()
+		if not check(game.lan.hosting, "direct host is listening"):return
+		mark("listening")
 	game.ui.page("play")
-	mark("listening")
 	if not check(await wait_until(func():return marked("guest-ready") and is_instance_valid(game.lan.avatar)), "host sees visitor"):return
 
-	check(game.lan.ping_ms() >= 0, "host measures guest ping")
+	check(await wait_until(func():return game.lan.ping_ms() >= 0), "host measures guest ping")
 	game.work.gather_near()
 	var key = ""
 	for resource in game.work.objects.values():
@@ -78,6 +90,11 @@ func host():
 		"host gathered and saved a shared resource")
 	mark("harvest", key)
 	game.pilot.flight()
+	if uses_invite:
+		if not check(await wait_until(func():return marked("guest-verified")), "guest verified WebRTC play"):return
+		game.leave()
+		check(await wait_until(func():return marked("guest-left")), "guest returned to title when WebRTC host left")
+		return
 	if not check(await wait_until(func():return marked("guest-verified") and game.lan.guest == 0),
 			"guest verifies world changes and disconnects"):return
 	mark("reconnect")
@@ -93,12 +110,14 @@ func visit():
 	file.store_var(fixture)
 	file.close()
 	if not check(await wait_until(func():return marked("listening")), "host listening"):return
-	join()
+	join(FileAccess.get_file_as_string(exchange.path_join("listening")) if uses_invite else "127.0.0.1")
 	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play" and is_instance_valid(game.lan.avatar)),
 			"join from title and see host"):return
 	check(game.code == 74 and game.record.generator == game.world.Highlands.GENERATOR, "visit matches seed and generator")
 	check(game.pilot.first, "guest starts in first person")
-	check(game.lan.ping_ms() >= 0, "guest measures host ping")
+	if uses_invite:
+		check(game.record.changes.size() == 1000, "received a snapshot larger than one WebRTC packet")
+	check(await wait_until(func():return game.lan.ping_ms() >= 0), "guest measures host ping")
 	game.automate(KEY_TAB, true)
 	await process_frame
 	check(game.ui.player_list_visible(), "holding Tab opens the player list")
@@ -119,6 +138,12 @@ func visit():
 	game.save()
 	check(not FileAccess.file_exists(HOST_SLOT) and FileAccess.open(GUEST_SLOT, FileAccess.READ).get_var() == fixture,
 		"guest's local slots are untouched")
+	if uses_invite:
+		mark("guest-verified")
+		check(await wait_until(func():return game.ui.state == "title"), "WebRTC host disconnect returns guest to title")
+		check(game.code == 142 and not game.lan.visiting, "guest's seed selection restored")
+		mark("guest-left")
+		return
 	game.ui.page("pause")
 	game.ui.index = 4
 	game.ui.activate()

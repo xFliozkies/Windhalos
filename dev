@@ -12,11 +12,12 @@ Windhalos · Linux x86-64 · Godot 4.8 stable
   ./dev editor [Godot flags]           Open the project
   ./dev test                           All headless checks
   ./dev test world | gameplay | physics | biome emerald
-  ./dev test integration [journey|safety|proof|outing|alt|orchid|landing|highlands|lan]
+  ./dev test integration [journey|safety|proof|outing|alt|orchid|landing|highlands|lan|rtc]
   ./dev benchmark [profile|presets|garden|flora]
   ./dev showroom [catalog|plates|emerald|studio|previews]
   ./dev capture [views|shoot|survey|rocks|menu|still|cross|flightpass|soar|tracking]
-  ./dev build | package                Export Linux or rebuild and archive
+  ./dev build | package                Export Linux or build release archives
+  ./dev package online                 Bundle invite play for Linux and Windows
 Engine order is GODOT, .local/godot-4.8, then godot on PATH.
 Integration and visuals need a Vulkan display.
 Automated logs and captures go to artifacts/. Exports go to builds/.
@@ -28,7 +29,8 @@ cmd=${1:-help}
 if (($#)); then shift; fi
 case "$cmd" in
     help|-h|--help) help_text; exit ;;
-    doctor|setup|build|package) (($# == 0)) || usage ;;
+    doctor|setup|build) (($# == 0)) || usage ;;
+    package) [[ $# == 0 || ( $# == 1 && $1 == online ) ]] || usage ;;
     run|editor|terrain|test|benchmark|showroom|capture) ;;
     *) usage ;;
 esac
@@ -70,10 +72,14 @@ checked() {
     local log="$out/$name.log"
     profile=$(mktemp -d "$scratch/data.XXXXXXXX")
     touch "$profile/.windhalos-test"
-    if [[ $name == export ]]; then
+    if [[ $name == export || $name == export-windows ]]; then
         local templates="$profile/godot/export_templates/4.8.stable"
         mkdir -p "$templates"
-        cp -- "$template" "$templates/"
+        if [[ $name == export ]]; then
+            cp -- "$template" "$templates/linux_release.x86_64"
+        else
+            cp -- "$template_dir/windows_release_x86_64.exe" "$templates/"
+        fi
         printf '4.8.stable\n' >"$templates/version.txt"
     elif [[ $name == restore ]]; then
         local living="$profile/godot/app_userdata/Windhalos/Living"
@@ -134,6 +140,14 @@ for line in open(sys.argv[1]):
         ;;
     terrain) source tools/terrain/run.sh ;;
     test) source tests/suite.sh; suite "$@" ;;
-    build|package) source tools/build.sh; build_linux; if [[ $cmd == package ]]; then package_linux; fi ;;
+    build|package)
+        source tools/build.sh
+        if [[ ${1:-} == online ]]; then
+            package_online
+        else
+            build_linux
+            if [[ $cmd == package ]]; then package_linux; fi
+        fi
+        ;;
     benchmark|showroom|capture) source tools/visual.sh; visual "$@" ;;
 esac

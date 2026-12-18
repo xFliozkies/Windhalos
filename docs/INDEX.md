@@ -22,12 +22,13 @@ Run commands from the repository root. The integration, capture, benchmark and i
 | Gathering, tools, water, planting | [work.gd](../game/field/work.gd) · `aim`, `start`, `tick`, `apply` | [gear](../game/field/gear.gd), [forage](../game/world/forage.gd) | `./dev test integration safety` |
 | Recipes, pack, chests | [pack.gd](../game/field/pack.gd) · `craft`, `click` | [folio](../game/ui/folio.gd) · `pack_input`, [unit checks](../game/field/verify.gd) | `./dev test gameplay` |
 | Save migration and reload | [main.gd](../game/main.gd) · `_ready`, `enter`, `save` | [restore check](../tests/restore.gd), [record format](SAVES.md) | `./dev test gameplay`, then `./dev test integration outing` |
+| Invite codes, WebRTC and signaling providers | [invite.gd](../game/network/invite.gd) | [Setup and API](ONLINE.md), [Worker](../services/signaling/worker.mjs) | `./dev test integration rtc` with local signaling and the native extension |
 | Hosting, joining, ping and shared world updates | [lan.gd](../game/network/lan.gd) · `host`, `join`, `admit` | [main.gd](../game/main.gd) · `enter_visit`, `apply_lan_world`, [player guide](PLAY.md#play-with-one-friend) | `./dev test integration lan` |
 | Menus, journal, photo | [folio.gd](../game/ui/folio.gd) · `page`, `activate`, `_draw` | [main.gd](../game/main.gd) · `begin_photo`, `free_camera`, `snap` | `./dev capture menu`, `./dev capture` |
 | Bells, guides and updrafts | [main.gd](../game/main.gd) · `ring`, `mark_trail`, `markers` | [halos](../game/shrines/halos.gd), [pilot](../game/traveler/pilot.gd) | `./dev test integration journey` |
 | Lighting, presets, ambience | [heavens.gd](../game/sky/heavens.gd) · `refresh` | [life](../game/sky/life.gd), [music](../game/sound/music.gd), [main](../game/main.gd) · `apply_prefs` | `./dev capture shoot` |
 | Showroom or bounded benchmark | [gallery.gd](../game/gallery.gd) · `pick`, `plates` | [garden](../game/world/garden.gd), [views](../tools/views.gd) | `./dev showroom`, `./dev benchmark garden` |
-| Tooling and packaging | [Requirements](../REQUIREMENTS.md), [dev](../dev) | [suite](../tests/suite.sh), [visual commands](../tools/visual.sh), [build](../tools/build.sh), [preset](../game/export_presets.cfg), [CI](../.github/workflows/linux.yml) | `./dev doctor`, `./dev package` |
+| Tooling and packaging | [Requirements](../REQUIREMENTS.md), [dev](../dev) | [suite](../tests/suite.sh), [visual commands](../tools/visual.sh), [build](../tools/build.sh), [preset](../game/export_presets.cfg), [CI](../.github/workflows/linux.yml) | `./dev doctor`, `./dev package`, [online packages](ONLINE.md#package-for-players) |
 
 ## Guides
 

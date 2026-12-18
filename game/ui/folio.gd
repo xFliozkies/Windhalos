@@ -39,7 +39,7 @@ func _ready():
 	footer.gradient.colors=PackedColorArray([Color("040c17a0"),Color("04101a00")])
 	footer.fill_from=Vector2(.5,1.)
 	footer.fill_to=Vector2(.5,0.)
-	lan_address.placeholder_text="Host IP address"
+	lan_address.placeholder_text="Invite code or host IP address"
 	lan_address.max_length=45
 	lan_address.add_theme_font_override("font",body)
 	lan_address.text_submitted.connect(game.lan.join)
@@ -79,7 +79,7 @@ func page(p):
 			rows=["Join world","Back"]
 			lan_address.grab_focus.call_deferred()
 		"host":
-			rows=["Stop hosting" if game.lan.hosting else "Start hosting","Back"]
+			rows=["Stop hosting" if game.lan.hosting else "Start direct hosting","Back","Host by code"]
 		"settings":
 			top=245.
 			gap=57.
@@ -113,7 +113,7 @@ func activate(dir=1):
 					else:game.home()
 				5:game.leave()
 				6:
-					if not game.lan.hosting:game.lan.host()
+					if not game.lan.hosting and game.lan.Invite.service_url().is_empty():game.lan.host()
 					page("host")
 		"join":
 			if index==0:game.lan.join(lan_address.text)
@@ -122,8 +122,12 @@ func activate(dir=1):
 			if index==0:
 				if game.lan.hosting:game.lan.close()
 				else:game.lan.host()
-				rows[0]="Stop hosting" if game.lan.hosting else "Start hosting"
-			else:page("pause")
+			elif index==1:page("pause")
+			elif game.lan.invite:
+				if not game.lan.invite.code.is_empty():
+					DisplayServer.clipboard_set(game.lan.invite.code)
+					say("Invite copied")
+			else:game.lan.host_invite()
 		"settings":
 			var p=game.prefs
 			match index:
@@ -200,6 +204,9 @@ func crest(x,y,r):
 	diamond(x,y,.21*r,gold,true)
 
 func _process(dt):
+	if state=="host":
+		rows[0]="Stop hosting" if game.lan.hosting else "Start direct hosting"
+		rows[2]="Copy invite code" if game.lan.invite and not game.lan.invite.code.is_empty() else "Host by code"
 	highlight=lerpf(highlight,float(index),1.-exp(-dt*19.))
 	if state in ["play","photo"]:life=maxf(0.,life-dt)
 	queue_redraw()
@@ -275,14 +282,18 @@ func _draw():
 		txt("W I N D H A L O S",172,103,17,gold)
 		txt({"seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
 	if state=="join":
-		txt("Enter the local or public IP address shared by the host.",99,245,20,quiet)
+		txt("Enter the invite code or IP address shared by the host.",99,245,20,quiet)
 		lan_address.position=Vector2(99,270)*zoom+margin*zoom
 		lan_address.size=Vector2(440,55)*zoom
 		lan_address.add_theme_font_size_override("font_size",maxi(14,roundi(25*zoom)))
 	if state=="host":
-		txt("Local network   ·   Share an address below",99,239,20,quiet)
-		txt(game.lan.host_addresses if game.lan.hosting else "Hosting is off",99,276,24,gold)
-		txt("Internet   ·   Share your public IP   ·   UDP %d"%game.lan.PORT,99,321,20,quiet)
+		if game.lan.invite:
+			var code=game.lan.invite.code
+			txt("Creating invite…" if code.is_empty() else "Invite code   ·   "+code,99,276,27,gold)
+		else:
+			txt("Direct connection   ·   Share an IP address",99,239,20,quiet)
+			txt(game.lan.host_addresses if game.lan.hosting else "Hosting is off",99,276,24,gold)
+			txt("Internet   ·   Public IP   ·   UDP %d"%game.lan.PORT,99,321,20,quiet)
 	if state in ["join","host"] and life>0:txt(message,99,568,20,gold)
 	if state=="title" and life>0:txt(message,99,800,20,gold)
 	if state=="seed":
