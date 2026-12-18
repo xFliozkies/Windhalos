@@ -6,6 +6,22 @@ Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 99
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
+## Global chat
+
+Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels. Open chat again to see recent messages. Chat clears when you leave the world.
+
+Global reaches active players discovered on the same LAN and seed at any distance. Your computer account name accompanies each message and cannot be edited in the game. Names are unverified and messages are unencrypted. Use a trusted network. There is no internet chat server.
+
+## Nearby voice
+
+Press **Y** to mute or restore other players’ voices. The speaker beside the mic turns blue when you hear speech and red when muted. Your own microphone, music and game sounds are independent. You can still send and receive Global messages with either control muted.
+
+Enter the same seed on a trusted local network. During play, Windhalos automatically finds up to eight other players over IPv4. Discovery needs local broadcasts and UDP port 49742. No address entry or host selection is needed.
+
+Press **T** to toggle the microphone. The mic is red when muted and white when quiet. Blue rises inside the mic as your voice gets louder, even while playing alone. You can listen while muted. Voices fade with distance and stop at 30 metres, including vertical distance. Opening menus or switching windows mutes you. Press T again after returning to play.
+
+**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat discovery active. Discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. This prototype has no encryption or peer authentication. It does not synchronize characters or saves or connect to an internet server.
+
 ## Moving and looking
 
 | What you want to do | Controls |

@@ -8,6 +8,8 @@ Run commands from the repository root. The integration, capture, benchmark and i
 
 | Task | Start here | Follow through | Quickest useful check |
 | --- | --- | --- | --- |
+| Global LAN chat | [Chat input and history](../game/ui/folio.gd) | [Enter handling](../game/main.gd), [LAN messages](../game/sound/voice.gd) | Run the Nearby voice check below and look for `PASS global chat`. |
+| Nearby voice | [voice.gd](../game/sound/voice.gd) | [Pause menu](../game/ui/folio.gd), [loopback test](../tests/voice.gd) | `XDG_DATA_HOME="$(mktemp -d)" "${GODOT:-godot}" --headless --path game --quit-after 300 --script "$PWD/tests/voice.gd"` and check for `PASS voice` |
 | Region, elevation or spring | [atlas.gd](../game/world/atlas.gd) · `region`, `height`, `emerald`, `spring` | [Grove profile](../game/world/bench.gd), [distribution fixture](../tests/emerald/scan.gd) | `./dev test biome emerald` |
 | Terrain seam | [verify.gd](../game/world/verify.gd) · `_init`, 83 edge heights and normals | [batch.gd](../game/world/batch.gd) · `ground` | `./dev test world` |
 | Placement, keys, changes and rebase | [batch.gd](../game/world/batch.gd) · `place`, `add_models` | [stream.gd](../game/world/stream.gd) · `plan`, `attach`, `rebase`, [proof](../game/field/proof.gd) · `durable` | `./dev test gameplay`, then `./dev test integration proof` |
