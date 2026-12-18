@@ -90,7 +90,29 @@ func response(result: int, status: int, _headers: PackedStringArray, body: Packe
 		if hosting:deadline = Time.get_ticks_msec() + int(data.get("expiresIn", 900)) * 1000
 		open_peer(data.iceServers)
 
+func native_ice_servers(servers: Array) -> Array:
+	var supported = []
+	for server in servers:
+		if not server is Dictionary:continue
+		var urls = server.get("urls", [])
+		if urls is String:urls = [urls]
+		if not urls is Array:continue
+		var usable = []
+		for url in urls:
+			if not url is String:continue
+			# The desktop extension's libjuice backend supports UDP TURN.
+			var scheme = url.get_slice(":", 0).to_lower()
+			var query = url.get_slice("?", 1).to_lower().split("&")
+			var udp = not query.has("transport=tcp") and not query.has("transport=tls")
+			if scheme == "stun" or (scheme == "turn" and udp):usable.append(url)
+		if not usable.is_empty():
+			var entry = server.duplicate()
+			entry.urls = usable
+			supported.append(entry)
+	return supported
+
 func open_peer(ice_servers: Array):
+	if not OS.has_feature("web"):ice_servers = native_ice_servers(ice_servers)
 	link = WebRTCPeerConnection.new()
 	if link.initialize({"iceServers": ice_servers}) != OK:
 		failed.emit("Could not initialize WebRTC")
