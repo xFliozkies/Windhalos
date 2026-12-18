@@ -3,6 +3,13 @@
 benchmark() {
     case "$1" in
         garden) setup; "${engine[@]}" -- garden ;;
+        canopy)
+            setup
+            local mode
+            for mode in baseline replace extend; do
+                checked "$mode" "^PASS ridge $mode$" "${engine[@]}" --resolution 1600x900 --audio-driver Dummy --disable-vsync --script "$root/tools/canopy_ridge.gd" -- "$mode"
+            done
+            ;;
         flora)
             setup
             checked flora '^CAPTURE flora_bed.png' "${engine[@]}" --resolution 1600x900 --audio-driver Dummy --disable-vsync --script res://flora/inspect.gd -- test-bed

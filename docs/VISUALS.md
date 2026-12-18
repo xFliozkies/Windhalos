@@ -43,3 +43,9 @@ The pilot can settle a little after placement. Compare the logged positions firs
 `./dev benchmark flora` isolates 2,002 plant instances across two detail levels in a fixed test bed. It times 240 frames after warmup and writes `flora_bed.png`. This excludes terrain, atmosphere and player movement.
 
 Use the same display, drivers, power mode, resolution, weather and engine for both runs. Close competing workloads. Record the actual window size and compare routes before interpreting flight numbers. Fixed simulation rate, desktop presentation and live gameplay FPS are different measurements. No one route establishes a minimum frame rate.
+
+### Canopy ridge experiment
+
+`./dev benchmark canopy` runs three fresh seed 74 Highlands sessions at High and 1600 × 900. It saves matched start and end PNGs and reports frame-time percentiles, median viewport GPU time, draw calls, primitives and chunk attachments. It samples a stationary view and a scripted 240 m eastward, 36 m northward route with normal terrain streaming. The camera follows the same positions per rendered frame at a fixed altitude, with clear weather, fixed lighting and the HUD, pilot and sky fauna hidden.
+
+The baseline uses normal tree batches. Replace mode combines coarse crowns from up to four existing terrain cells into a 96 m patch within the current outer tree band. Extend mode also draws patches beyond that band, up to 1.1 km from the camera, within the experimental ridge. Proxy geometry uses the existing deterministic tree positions and crown bounds. Patch generation runs once during setup, outside the measured interval. The prototype runs through this benchmark command using disposable profiles.
