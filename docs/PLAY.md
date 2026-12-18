@@ -8,15 +8,17 @@ Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 99
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
-## Play with one friend on LAN
+## Play with one friend
 
-1. Run the same Windhalos build on both computers and connect them to the same local network.
-2. On the host, open the world you want to share. Press Esc and choose **Host LAN world**. Give your friend the local IPv4 address shown there. If several addresses appear, use the one for the network you share.
-3. On the guest, choose **Join LAN world** on the title screen. Enter the address and press Enter. The guest arrives in Sunlake Grove, even if the host is elsewhere. The host can choose **Back** and **Resume** to return to the world.
+1. Run the same Windhalos build on both computers. On the host, open the world, press Esc, and choose **Host world**.
+2. **On the same network**, share the host’s local IP address shown on the host screen. **Over the internet with IPv4**, forward UDP port **27474** on the host’s router to the host computer and share the router’s public IPv4 address. With a reachable public IPv6 address, share that address and allow inbound UDP **27474** through the host’s firewall.
+3. On the guest, choose **Join world** from the title screen, enter the address, and press Enter. The guest starts in Sunlake Grove, even if the host is elsewhere. The host can choose **Back** and **Resume** to return to play.
 
-Both players can walk, swim, fly and take photos. The host handles gathering, crafting and building. The guest sees shared changes and their own saved worlds stay available when they return to the title. **Stop hosting** ends the visit and keeps the host in the world. **Save & leave** saves and closes the session.
+The ping in the top right is the connection’s round-trip latency in milliseconds. Hold **Tab** while playing to see the host and guest. The host opens the pack with **I** during multiplayer.
 
-If the connection fails, check that the host is still listening, the address belongs to the shared network, and the host firewall allows UDP port **27474** from that network. This prototype uses a direct LAN connection on a trusted network.
+Both players can walk, swim, fly and take photos. The host handles gathering, crafting and building. Guests see shared changes, and their local save slots stay intact. **Stop hosting** ends the visit. **Save & leave** saves and closes the world.
+
+If the connection fails, check that the host is still listening, the address is correct, and UDP **27474** can reach the host. If the host’s ISP uses carrier-grade NAT and there is no reachable public address, both players can use a private mesh VPN and join via the host’s VPN address.
 
 ## Moving and looking
 
@@ -32,7 +34,8 @@ If the connection fails, check that the host is still listening, the address bel
 | Place a planter, chest or sapling | Right click previews, R rotates, left click confirms, Esc cancels. X lifts an empty planter or chest. |
 | Drop a stack or place a guide | G or B on clear dry ground. |
 | Read journal or mark caches | J, then M cycles cache tracking and off. |
-| Pack, pause, hide HUD, fullscreen | I or Tab, Esc, H, F11. |
+| Pack, pause, hide HUD, fullscreen | I, Esc, H, F11. Tab also opens the pack in solo play. |
+| Multiplayer player list | Hold Tab during play. |
 | Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. F3 resets. Prompts show defaults. |
 
 Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Hold T to advance time or V to change weather. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.

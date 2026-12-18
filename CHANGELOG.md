@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Host a world for one friend on the same network. Join by local IPv4 address and explore together while the host manages and saves the world.
+- Host a world for one friend over a local network or a direct internet connection. Join by IPv4 or IPv6, see connection ping in the HUD, and hold Tab to see both players.
 
 - New seed slots open in Sunlake Grove and lead into long plains, branching ridges, volcanic cones, mesas and high mountain shelves. Older journeys keep their original geography.
 - On new terrain, distant ranges are visible in clear weather and the flight limit follows the ground. Mountain meadows, groves, rock and snow now extend above the old lowland cutoffs.

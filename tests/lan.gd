@@ -51,14 +51,19 @@ func run():
 func host():
 	game.ui.activate()
 	if not check(await wait_until(func():return game.ui.state == "play"), "host world loaded"):return
+	game.automate(KEY_TAB, true)
+	await process_frame
+	check(game.ui.state == "pack", "Tab still opens the solo pack")
+	game.automate(KEY_TAB, false)
 	game.ui.page("pause")
 	game.ui.index = 6
 	game.ui.activate()
-	if not check(game.lan.hosting and game.ui.state == "host", "Host LAN world opens a session"):return
+	if not check(game.lan.hosting and game.ui.state == "host", "Host world opens a session"):return
 	game.ui.page("play")
 	mark("listening")
 	if not check(await wait_until(func():return marked("guest-ready") and is_instance_valid(game.lan.avatar)), "host sees visitor"):return
 
+	check(game.lan.ping_ms() >= 0, "host measures guest ping")
 	game.work.gather_near()
 	var key = ""
 	for resource in game.work.objects.values():
@@ -93,6 +98,16 @@ func visit():
 			"join from title and see host"):return
 	check(game.code == 74 and game.record.generator == game.world.Highlands.GENERATOR, "visit matches seed and generator")
 	check(game.pilot.first, "guest starts in first person")
+	check(game.lan.ping_ms() >= 0, "guest measures host ping")
+	game.automate(KEY_TAB, true)
+	await process_frame
+	check(game.ui.player_list_visible(), "holding Tab opens the player list")
+	await RenderingServer.frame_post_draw
+	var screenshot = root.get_texture().get_image()
+	check(screenshot.save_png(OS.get_environment("WINDHALOS_OUTPUT").path_join("players.png")) == OK, "player list captured")
+	game.automate(KEY_TAB, false)
+	await process_frame
+	check(not game.ui.player_list_visible() and game.ui.state == "play", "releasing Tab closes the list")
 	mark("guest-ready")
 	if not check(await wait_until(func():return marked("harvest")), "host harvested"):return
 	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
@@ -110,19 +125,19 @@ func visit():
 	mark("guest-verified")
 	if not check(await wait_until(func():return game.ui.state == "title" and marked("reconnect")),
 			"guest can leave while host stays open"):return
-	join()
+	join("::1")
 	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"),
-			"guest rejoined from title"):return
+			"guest rejoined using IPv6"):return
 	check(game.record.changes.has(key) and hidden_resource(key), "rejoin snapshot contains prior harvest")
 	mark("guest-rejoined")
 	check(await wait_until(func():return game.ui.state == "title"), "host disconnect returns guest to title")
 	check(game.code == 142 and not game.lan.visiting and not is_instance_valid(game.lan.avatar), "guest's seed selection restored")
 	mark("guest-left")
 
-func join():
+func join(address = "127.0.0.1"):
 	game.ui.index = 6
 	game.ui.activate()
-	game.ui.lan_address.text = "127.0.0.1"
+	game.ui.lan_address.text = address
 	game.ui.lan_address.text_submitted.emit(game.ui.lan_address.text)
 
 func hidden_resource(key: String) -> bool:

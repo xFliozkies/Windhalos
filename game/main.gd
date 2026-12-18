@@ -356,6 +356,7 @@ func _input(e):
 			prefs.bindings.clear()
 			apply_prefs()
 			return
+	if ui.state=="play" and lan.active() and e is InputEventKey and e.keycode==KEY_TAB:return
 	if ui.state=="play" and e is InputEventKey and prefs.bindings.has(e.keycode):
 		e=e.duplicate()
 		e.keycode=prefs.bindings.find_key(e.keycode)
@@ -403,7 +404,8 @@ func _input(e):
 		return
 	match e.keycode:
 		KEY_I,KEY_TAB:
-			if lan.visiting:ui.say("The host handles gathering and crafting in LAN visits")
+			if e.keycode==KEY_TAB and lan.active():return
+			if lan.visiting:ui.say("The host handles gathering and crafting during visits")
 			elif work.timer<=0:
 				work.cancel()
 				ui.page("pack")
@@ -430,7 +432,7 @@ func _input(e):
 			if not lan.visiting:mark_trail()
 func field_action(verb):
 	if lan.visiting:
-		ui.say("The host handles world interactions in LAN visits")
+		ui.say("The host handles world interactions during visits")
 	else:
 		work.start(verb)
 
@@ -579,7 +581,7 @@ func _process(dt):
 			if hit and hit.position.y>v.y-.02 and hit.position.y<v.y+5.:
 				pilot.position.y=hit.position.y+.048
 		ui.page("title" if title_after_load else "play")
-		if lan.visiting:ui.say("LAN visit   ·   F Fly   ·   F5 View   ·   Esc Pause",5.)
+		if lan.visiting:ui.say("Visiting world   ·   F Fly   ·   Tab Players   ·   Esc Pause",5.)
 		elif not title_after_load:ui.say("F   Fly     ·     I   Craft     ·     F5   View     ·     J   Journal",5.)
 	var awake=ui.state=="play"
 	var photo=ui.state=="photo"

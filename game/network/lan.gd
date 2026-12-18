@@ -47,17 +47,30 @@ func host():
 func join(address: String):
 	if joining or visiting or not game.title_after_load:return
 	address = address.strip_edges()
-	if not address.is_valid_ip_address() or ":" in address:
-		game.ui.say("Enter the host's IPv4 address")
+	if not address.is_valid_ip_address():
+		game.ui.say("Enter the host's IPv4 or IPv6 address")
 		return
 	var peer = ENetMultiplayerPeer.new()
 	if peer.create_client(address, PORT, 2) != OK:
-		game.ui.say("Could not start the LAN connection")
+		game.ui.say("Could not start the connection")
 		return
 	joining = true
 	deadline = Time.get_ticks_msec() + 15000
 	multiplayer.multiplayer_peer = peer
 	game.ui.say("Connecting to %s…" % address, 15.)
+
+func active() -> bool:
+	return hosting or visiting
+
+func ping_ms() -> int:
+	if not visiting and guest == 0:return -1
+	var peer = multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if not peer:return -1
+	var remote_id = 1 if visiting else guest
+	if not multiplayer.get_peers().has(remote_id):return -1
+	var remote = peer.get_peer(remote_id)
+	if not remote or remote.get_state() != ENetPacketPeer.STATE_CONNECTED:return -1
+	return roundi(remote.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 
 func close():
 	hosting = false
@@ -88,14 +101,14 @@ func peer_left(id):
 func server_left():
 	if visiting:
 		game.leave()
-		game.ui.say("The host closed the LAN world", 8.)
+		game.ui.say("Disconnected from the host", 8.)
 	elif joining:
 		connection_failed()
 
 func connection_failed():
 	if not joining:return
 	close()
-	game.ui.say("Could not join. Check the address or whether the world is full.", 8.)
+	game.ui.say("Could not reach the host. Check the address, UDP port, or whether the world is full.", 8.)
 
 func request_world():
 	if joining:admit.rpc_id(1, PROTOCOL)
@@ -127,7 +140,7 @@ func admit(protocol: int):
 func refuse():
 	if not joining:return
 	close()
-	game.ui.say("The host is using a different LAN protocol", 8.)
+	game.ui.say("The host is using a different multiplayer protocol", 8.)
 
 @rpc("authority", "call_remote", "reliable")
 func open_world(seed: int, snapshot: Dictionary):
