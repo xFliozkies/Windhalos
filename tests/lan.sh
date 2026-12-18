@@ -17,14 +17,20 @@ run_peer() {
         "$@" --script "$test_script" >"$WINDHALOS_OUTPUT/lan-$role.log" 2>&1
 }
 
-run_peer host "$@" --headless &
-host=$!
-run_peer guest "$@" &
-guest=$!
-trap 'kill "$host" "$guest" 2>/dev/null || true' EXIT
+roles=(host guest)
+if [[ ${WINDHALOS_TEST_INVITE:-} == 1 ]]; then roles+=(guest2 guest3); fi
+pids=()
+for role in "${roles[@]}"; do
+    if [[ $role == guest ]]; then
+        run_peer "$role" "$@" &
+    else
+        run_peer "$role" "$@" --headless &
+    fi
+    pids+=("$!")
+done
+trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT
 status=0
-wait "$host" || status=$?
-wait "$guest" || status=$?
-cat "$WINDHALOS_OUTPUT"/lan-{host,guest}.log
+for pid in "${pids[@]}"; do wait "$pid" || status=$?; done
+for role in "${roles[@]}"; do cat "$WINDHALOS_OUTPUT/lan-$role.log"; done
 if ((status)); then exit "$status"; fi
 echo "LAN COMPLETE"

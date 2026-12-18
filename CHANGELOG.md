@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Host up to three guests with a reusable invite code or direct IP. The player list and remote travelers include everyone in the world.
 - Press Enter for Global chat. Hosted worlds use the game connection for chat and nearby voice, including WebRTC invites. Outside a session, discovery uses the same LAN and seed. Messages appear over the scenery, and typing leaves flight and world time running.
 - Nearby voice connects automatically within the same seed. T controls the microphone and Y controls incoming speech. The two controls work independently, and disabling voice keeps Global chat available.
 - The mic fills blue as you speak louder. The speaker turns blue when you hear another player.

@@ -12,7 +12,7 @@ Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_user
 
 Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels. Open chat again to see recent messages. Chat clears when you leave the world.
 
-In a hosted world, Global reaches your connected partner at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Your computer account name accompanies each message and cannot be edited in the game. Names are unverified. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.
+In a hosted world, Global reaches all connected players at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Your computer account name accompanies each message and cannot be edited in the game. Names are unverified. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.
 
 ## Nearby voice
 
@@ -22,23 +22,23 @@ In a hosted world, voice uses the same connection as the game. LAN discovery sto
 
 Press **T** to toggle the microphone. The mic is red when muted and white when quiet. Blue rises inside the mic as your voice gets louder, even while playing alone. You can listen while muted. Voices fade with distance and stop at 30 metres, including vertical distance. Opening menus or switching windows mutes you. Press T again after returning to play.
 
-**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat available. Outside a hosted world, discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. LAN discovery and direct IP play send unencrypted audio. WebRTC invite sessions carry speech over the game data channel.
+**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat available. Outside a hosted world, discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. LAN discovery and direct IP play send unencrypted audio. WebRTC carries speech over the game connection. The host relays guest audio to nearby listeners.
 
-## Play with one friend
+## Play with friends
 
-1. Run the same Windhalos build on both computers. On the host, open the world, press Esc, and choose **Host world**.
+1. Run the same Windhalos build on all computers. On the host, open the world, press Esc, and choose **Host world**.
 2. **On the same network**, share the host’s local IP address shown on the host screen. **Over the internet with IPv4**, forward UDP port **27474** on the host’s router to the host computer and share the router’s public IPv4 address. With a reachable public IPv6 address, share that address and allow inbound UDP **27474** through the host’s firewall.
 3. On the guest, choose **Join world** from the title screen, enter the address, and press Enter. The guest starts in Sunlake Grove, even if the host is elsewhere. The host can choose **Back** and **Resume** to return to play.
 
-The ping in the top right is the connection’s round-trip latency in milliseconds. Hold **Tab** while playing to see the host and guest. The host opens the pack with **I** during multiplayer.
+The ping in the top right is the connection’s round-trip latency in milliseconds. Hold **Tab** while playing to see the host and guests. The host opens the pack with **I** during multiplayer.
 
-Both players can walk, swim, fly and take photos. The host handles gathering, crafting and building. Guests see shared changes, and their local save slots stay intact. **Stop hosting** ends the visit. **Save & leave** saves and closes the world.
+All four players can walk, swim, fly and take photos. The host handles gathering, crafting and building. Guests see shared changes, and their local save slots stay intact. **Stop hosting** ends the visit. **Save & leave** saves and closes the world.
 
 If the connection fails, check that the host is still listening, the address is correct, and UDP **27474** can reach the host. If the host’s ISP uses carrier-grade NAT and there is no reachable public address, both players can use a private mesh VPN and join via the host’s VPN address.
 
 ### Join with an invite code
 
-In an online-enabled build, choose **Host world → Host by code** from the pause menu. Share the code with one friend. They paste it into **Join world** from the title screen. The release operator configures the service and bundles the WebRTC extension before distributing the build.
+In an online-enabled build, choose **Host world → Host by code** from the pause menu. Share the same code with up to three friends. They paste it into **Join world** from the title screen. When a guest leaves, another can use the same code. The release operator configures the service and bundles the WebRTC extension before distributing the build.
 
 ## Moving and looking
 

@@ -45,8 +45,8 @@ package_online() {
     [[ -s $template && -s $template_dir/windows_release_x86_64.exe ]] ||
         die "Install the Godot 4.8 Linux and Windows release templates in $template_dir."
     for dep in curl unzip zip; do command -v "$dep" >/dev/null || die "Missing $dep."; done
-    curl -fsS --max-time 15 "${endpoint%/}/v1/health" | grep -Eq '"version"[[:space:]]*:[[:space:]]*1([[:space:]]*[,}])' ||
-        die "The configured invite service did not report protocol version 1."
+    curl -fsS --max-time 15 "${endpoint%/}/v2/health" | grep -Eq '"version"[[:space:]]*:[[:space:]]*2([[:space:]]*[,}])' ||
+        die "The configured invite service did not report protocol version 2."
 
     source tools/webrtc.sh
     local stage="$scratch/online-project"

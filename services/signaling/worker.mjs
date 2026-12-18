@@ -1,5 +1,7 @@
 import { handleRoom, reply, token } from "./room.mjs";
 
+import { handleRoom as handleLegacyRoom } from "./room-v1.mjs";
+
 const maxBody = 48 * 1024;
 
 async function inputJson(request) {
@@ -82,10 +84,11 @@ async function allowCreate(env, request) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
-    if (request.method === "GET" && path === "/v1/health") return reply({ version: 1 });
+    const version = path.startsWith("/v2/") ? 2 : 1;
+    if (request.method === "GET" && path === `/v${version}/health`) return reply({ version });
     if (request.method !== "POST") return reply({ error: "Unknown endpoint" }, 404);
 
-    if (path === "/v1/rooms") {
+    if (path === `/v${version}/rooms`) {
       if (!await allowCreate(env, request)) {
         return reply({ error: "Invite creation limit reached. Try again later." }, 429);
       }
@@ -96,19 +99,19 @@ export default {
         return reply({ error: "ICE credentials unavailable" }, 502);
       }
       const code = token(6).toUpperCase();
-      const result = await roomRequest(env, code, { action: "create", iceServers: ice });
+      const result = await roomRequest(env, code, { action: "create", iceServers: ice, version });
       if (!result.ok) return result;
       return reply({ code, ...await result.json() }, 201);
     }
 
-    const match = path.match(/^\/v1\/rooms\/([0-9A-F]{12})\/(join|exchange|close)$/);
+    const match = path.match(/^\/v[12]\/rooms\/([0-9A-F]{12})\/(join|exchange|close|list|ready)$/);
     if (!match) return reply({ error: "Unknown endpoint" }, 404);
     const [, code, action] = match;
-    const input = action === "join" ? {} : await inputJson(request);
+    const input = action === "join" && version === 1 ? {} : await inputJson(request);
     if (!input || typeof input !== "object" || Array.isArray(input)) {
       return reply({ error: "Invalid or oversized request" }, 400);
     }
-    return roomRequest(env, code, { ...input, action });
+    return roomRequest(env, code, { ...input, action, version });
   },
 };
 
@@ -130,17 +133,31 @@ export class Room {
         if (count === 0) await storage.setAlarm((bucket + 1) * input.window);
         return reply({});
       }
-      const result = await handleRoom(this.ctx.storage, input);
+      const storage = this.ctx.storage;
+      const room = await storage.get("room");
+      if (room && input.action !== "create" && (Array.isArray(room.guests) ? 2 : 1) !== input.version) {
+        return reply({ error: "Use the same Windhalos build as the host" }, 409);
+      }
+      if (input.version === 1 && !["create", "join", "exchange", "close"].includes(input.action)) {
+        return reply({ error: "Unknown operation" }, 404);
+      }
+      const handle = input.version === 2 ? handleRoom : handleLegacyRoom;
+      const result = await handle(storage, input);
       if (result.ok && input.action === "create") {
         const room = await this.ctx.storage.get("room");
         await this.ctx.storage.setAlarm(room.expires);
       }
-      if (result.ok && input.action === "close") await this.ctx.storage.deleteAlarm();
+      if (result.ok && input.action === "close" && !await storage.get("room")) await storage.deleteAlarm();
       return result;
     });
   }
 
   async alarm() {
-    await this.ctx.storage.deleteAll();
+    const room = await this.ctx.storage.get("room");
+    if (room && room.expires > Date.now()) {
+      await this.ctx.storage.setAlarm(room.expires);
+    } else {
+      await this.ctx.storage.deleteAll();
+    }
   }
 }

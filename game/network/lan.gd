@@ -3,30 +3,32 @@ extends Node3D
 const Traveler = preload("../traveler/sola.gd")
 const Invite = preload("invite.gd")
 const PORT = 27474
-const PROTOCOL = 2
+const PROTOCOL = 3
+const MAX_GUESTS = 3
 const WORLD_PART_BYTES = 12000
 const MAX_WORLD_BYTES = 64 * 1024 * 1024
 const SHARED_FIELDS = ["changes", "sites", "bells", "pins"]
 
 var game
 var invite
-var rtt = -1
-var ping_sent = 0
+var rtt = {}
+var ping_sent = {}
 var next_ping = 0
 var incoming_world = PackedByteArray()
 var hosting = false
 var host_addresses = ""
 var joining = false
 var visiting = false
-var guest = 0
+var guests = {}
+var roster = {}
+var roster_pings = {}
 var deadline = 0
 var send_in = 0.0
 var check_in = 0.0
 var last_world = {}
-var avatar: Node3D
-var remote_pose = []
-var pose_at = -10000
-var snap_pose = true
+var avatars = {}
+var remote_poses = {}
+var pose_at = {}
 
 func _ready():
 	multiplayer.peer_disconnected.connect(peer_left)
@@ -44,7 +46,7 @@ func addresses() -> String:
 func host():
 	if hosting or not game.can_host_lan():return
 	var peer = ENetMultiplayerPeer.new()
-	var error = peer.create_server(PORT, 1, 2)
+	var error = peer.create_server(PORT, MAX_GUESTS, 2)
 	if error != OK:
 		game.ui.say("Could not listen on UDP port %d" % PORT)
 		return
@@ -52,10 +54,10 @@ func host():
 	host_addresses = addresses()
 	last_world = {}
 	multiplayer.multiplayer_peer = peer
-	game.ui.say("Waiting for one friend")
+	game.ui.say("Waiting for friends")
 
 func host_invite():
-	if not game.can_host_lan() or guest != 0 or invite:return
+	if not game.can_host_lan() or not guests.is_empty() or invite:return
 	var endpoint = Invite.service_url()
 	if not check_invite_setup(endpoint):return
 	close()
@@ -77,11 +79,12 @@ func start_invite(endpoint: String, code: String):
 	add_child(invite)
 	invite.peer_ready.connect(install_invite_peer)
 	invite.failed.connect(invite_failed)
+	invite.link_removed.connect(remove_guest)
 	invite.start(endpoint, code)
 
 func install_invite_peer(peer):
 	multiplayer.multiplayer_peer = peer
-	if hosting:game.ui.say("Share the invite code with your friend", 8.)
+	if hosting:game.ui.say("Share the invite code with your friends", 8.)
 
 func invite_failed(message: String):
 	close()
@@ -114,80 +117,157 @@ func join(address: String):
 func active() -> bool:
 	return hosting or visiting
 
-func partner() -> int:
-	return 1 if visiting else guest
+func player_ids() -> Array:
+	var ids = guests.keys() if hosting else roster.keys()
+	ids.sort()
+	ids.push_front(1)
+	return ids
 
-# Only the admitted player can deliver session messages. Keep chat reliable
-# and avoid retransmitting stale speech or mixing it into the travel channel.
+func partners() -> Array:
+	var ids = player_ids()
+	ids.erase(multiplayer.get_unique_id())
+	return ids
+
+func player_position(id: int) -> Vector3:
+	if id == multiplayer.get_unique_id():return Vector3(game.mx(), game.pilot.position.y, game.mz())
+	if not remote_poses.has(id) or Time.get_ticks_msec() - pose_at.get(id, -10000) > 1200:return Vector3.INF
+	var pose = remote_poses[id]
+	return Vector3(pose[0], pose[1], pose[2])
+
+func partner_distance(id: int) -> float:
+	return player_position(multiplayer.get_unique_id()).distance_to(player_position(id))
+
+func send_chat(packet: PackedByteArray):
+	if visiting:session_chat.rpc_id(1, packet)
+	elif hosting:
+		for id in guests:deliver_chat.rpc_id(id, 1, packet)
+
 @rpc("any_peer", "call_remote", "reliable")
 func session_chat(packet: PackedByteArray):
 	var sender = multiplayer.get_remote_sender_id()
-	if sender != 0 and sender == partner() and game.ui.state != "loading":
+	if not hosting or not guests.has(sender):return
+	if game.voice.receive_chat(sender, packet, game.code):
+		for id in guests:
+			if id != sender:deliver_chat.rpc_id(id, sender, packet)
+
+@rpc("authority", "call_remote", "reliable")
+func deliver_chat(sender: int, packet: PackedByteArray):
+	if visiting and game.ui.state != "loading" and (sender == 1 or roster.has(sender)):
 		game.voice.receive_chat(sender, packet, game.code)
 
+func send_voice(target: int, packet: PackedByteArray):
+	if visiting:session_voice.rpc_id(1, target, packet)
+	elif hosting and guests.has(target):deliver_voice.rpc_id(target, 1, packet)
+
+# Guests only connect to the host. Relay discovery at any distance, but
+# forward audio only when both travelers have recent, nearby positions.
 @rpc("any_peer", "call_remote", "unreliable")
-func session_voice(packet: PackedByteArray):
+func session_voice(target: int, packet: PackedByteArray):
 	var sender = multiplayer.get_remote_sender_id()
-	if sender != 0 and sender == partner() and game.ui.state == "play":
+	if not hosting or not guests.has(sender) or target == sender:return
+	if target == 1:
+		game.voice.receive_audio(sender, packet, game.code)
+	elif guests.has(target):
+		if packet.size() != 8:
+			if packet.size() != game.voice.HEADER + 2 * game.voice.FRAMES:return
+			var distance = player_position(sender).distance_to(player_position(target))
+			if not is_finite(distance) or distance >= game.voice.RANGE_M:return
+		deliver_voice.rpc_id(target, sender, packet)
+
+@rpc("authority", "call_remote", "unreliable")
+func deliver_voice(sender: int, packet: PackedByteArray):
+	if visiting and (sender == 1 or roster.has(sender)):
 		game.voice.receive_audio(sender, packet, game.code)
 
-func partner_distance() -> float:
-	if remote_pose.is_empty() or Time.get_ticks_msec() - pose_at > 1200:return INF
-	var local = Vector3(game.mx(), game.pilot.position.y, game.mz())
-	return local.distance_to(Vector3(remote_pose[0], remote_pose[1], remote_pose[2]))
-
 func ping_ms() -> int:
-	if not visiting and guest == 0:return -1
-	if invite:return rtt
+	if visiting:return peer_ping(1)
+	var highest = -1
+	for id in guests:highest = maxi(highest, peer_ping(id))
+	return highest
+
+func roster_ping(id: int) -> int:
+	if id == 1:return 0
+	if hosting:return peer_ping(id)
+	if id == multiplayer.get_unique_id():return peer_ping(1)
+	return roster_pings.get(id, -1)
+
+@rpc("authority", "call_remote", "reliable")
+func receive_pings(values: Dictionary):
+	if visiting:roster_pings = values
+
+func peer_ping(id: int) -> int:
+	if not has_link(id):return -1
+	if invite:return rtt.get(id, -1)
 	var peer = multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if not peer:return -1
-	var remote_id = 1 if visiting else guest
-	if not multiplayer.get_peers().has(remote_id):return -1
-	var remote = peer.get_peer(remote_id)
+	if not peer or not multiplayer.get_peers().has(id):return -1
+	var remote = peer.get_peer(id)
 	if not remote or remote.get_state() != ENetPacketPeer.STATE_CONNECTED:return -1
 	return roundi(remote.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 
 func close():
+	game.voice.end_session()
+	pose_at.clear()
+	hosting = false
+	joining = false
+	visiting = false
 	if invite:
 		invite.stop()
 		invite.queue_free()
 		invite = null
-	rtt = -1
-	ping_sent = 0
+	rtt.clear()
+	ping_sent.clear()
 	next_ping = 0
 	incoming_world.clear()
-	hosting = false
-	joining = false
-	visiting = false
-	guest = 0
+	guests.clear()
+	roster.clear()
+	roster_pings.clear()
 	last_world = {}
-	clear_avatar()
+	for id in avatars.keys():clear_avatar(id)
+	remote_poses.clear()
 	var peer = multiplayer.multiplayer_peer
 	if peer is ENetMultiplayerPeer or peer is WebRTCMultiplayerPeer:
 		peer.close()
 		multiplayer.multiplayer_peer = null
 
-func clear_avatar():
-	game.voice.end_session()
-	if is_instance_valid(avatar):
-		avatar.hide()
-		avatar.queue_free()
-	avatar = null
-	remote_pose.clear()
-	snap_pose = true
+func clear_avatar(id: int):
+	if avatars.has(id):
+		avatars[id].hide()
+		avatars[id].queue_free()
+		avatars.erase(id)
+	remote_poses.erase(id)
+	pose_at.erase(id)
+	game.voice.remove_player(id)
 
 func peer_arrived(id):
-	if invite and hosting and id == Invite.GUEST_ID:invite.connected()
+	if invite and hosting:invite.connected(id)
 
 func peer_left(id):
-	if invite and hosting and id == Invite.GUEST_ID:
-		close()
-		game.ui.say("Friend disconnected. Start a new invite to host again.", 8.)
-		return
-	if hosting and id == guest:
-		guest = 0
-		clear_avatar()
-		game.ui.say("Friend left the world")
+	if not hosting:return
+	if invite:invite.remove_link.call_deferred(id)
+	remove_guest(id)
+
+func remove_guest(id: int):
+	if not guests.erase(id):return
+	clear_avatar(id)
+	rtt.erase(id)
+	ping_sent.erase(id)
+	publish_roster()
+	game.ui.say("Friend left the world")
+
+func publish_roster():
+	for id in guests:receive_roster.rpc_id(id, guests.keys())
+
+@rpc("authority", "call_remote", "reliable")
+func receive_roster(ids: Array):
+	if not visiting:return
+	roster.clear()
+	for id in ids:roster[id] = true
+	for id in roster_pings.keys():
+		if not roster.has(id):roster_pings.erase(id)
+	for id in game.voice.session_rate.keys():
+		if id != 1 and not roster.has(id):game.voice.remove_player(id)
+	for id in remote_poses.keys():
+		if id != 1 and not roster.has(id):clear_avatar(id)
 
 func server_left():
 	if visiting:
@@ -198,12 +278,13 @@ func server_left():
 
 func connection_failed():
 	if not joining:return
+	var message = "Could not connect using this invite. Check that the host is still online." if invite else "Could not reach the host. Check the address, UDP port, or whether the world is full."
 	close()
-	game.ui.say("Could not reach the host. Check the address, UDP port, or whether the world is full.", 8.)
+	game.ui.say(message, 8.)
 
 func request_world():
 	if joining:
-		if invite:invite.connected()
+		if invite:invite.connected(1)
 		admit.rpc_id(1, PROTOCOL)
 
 func shared_world() -> Dictionary:
@@ -216,19 +297,20 @@ func shared_world() -> Dictionary:
 func admit(protocol: int):
 	if not hosting:return
 	var sender = multiplayer.get_remote_sender_id()
-	if sender == guest:return
-	if protocol != PROTOCOL:
+	if guests.has(sender):return
+	if protocol != PROTOCOL or guests.size() >= MAX_GUESTS:
 		refuse.rpc_id(sender)
 		return
-	guest = sender
-	last_world = shared_world().duplicate(true)
-	var snapshot = last_world.duplicate(true)
+	var snapshot = shared_world().duplicate(true)
+	if guests.is_empty():last_world = snapshot.duplicate(true)
+	guests[sender] = true
 	snapshot.merge({"version": 2, "generator": game.record.get("generator", "atlas"),
 		"time": game.sky.phase, "elapsed": game.record.elapsed,
 		"areas": ["Sunlake Grove"], "location": [2., 9., -.113, 0.]})
-	if invite:send_rtc_world({"seed": game.code, "snapshot": snapshot})
-	else:open_world.rpc_id(guest, game.code, snapshot)
+	if invite:send_rtc_world([sender], {"seed": game.code, "snapshot": snapshot})
+	else:open_world.rpc_id(sender, game.code, snapshot)
 	if not hosting:return
+	publish_roster()
 	game.ui.say("Friend joined the world")
 
 @rpc("authority", "call_remote", "reliable")
@@ -247,14 +329,15 @@ func open_world(seed: int, snapshot: Dictionary):
 	joining = false
 	visiting = true
 
-func send_rtc_world(payload: Dictionary):
+func send_rtc_world(ids: Array, payload: Dictionary):
 	var bytes = var_to_bytes(payload)
 	if bytes.size() > MAX_WORLD_BYTES:
 		invite_failed("This world is too large for an invite session")
 		return
 	for offset in range(0, bytes.size(), WORLD_PART_BYTES):
 		var end = mini(offset + WORLD_PART_BYTES, bytes.size())
-		rtc_world_part.rpc_id(guest, bytes.slice(offset, end), end == bytes.size())
+		var part = bytes.slice(offset, end)
+		for id in ids:rtc_world_part.rpc_id(id, part, end == bytes.size())
 
 @rpc("authority", "call_remote", "reliable")
 func rtc_world_part(part: PackedByteArray, last: bool):
@@ -277,78 +360,96 @@ func update_world(state: Dictionary, elapsed: float):
 	if visiting:game.apply_lan_world(state, elapsed)
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func travel(x: float, y: float, z: float, yaw: float, spread: float, air: float,
-		bank: float, swim: float, speed: float, power: float, lean: float):
+func travel(pose: Array):
 	var sender = multiplayer.get_remote_sender_id()
-	if not ((hosting and guest != 0 and sender == guest) or (visiting and sender == 1)):return
-	for value in [x, y, z, yaw, spread, air, bank, swim, speed, power, lean]:
-		if not is_finite(value):return
-	pose_at = Time.get_ticks_msec()
-	remote_pose = [x, y, z, wrapf(yaw, -PI, PI), clampf(spread, 0., 1.),
-		clampf(air, 0., 1.), clampf(bank, -2., 2.), clampf(swim, 0., 1.), clampf(speed, 0., 100.),
-		clampf(power, 0., 1.), clampf(lean, 0., 1.)]
+	if not hosting or not guests.has(sender) or pose.size() != 11:return
+	for value in pose:
+		if typeof(value) != TYPE_FLOAT or not is_finite(value):return
+	pose_at[sender] = Time.get_ticks_msec()
+	remote_poses[sender] = pose
+	for id in guests:
+		if id != sender:show_pose.rpc_id(id, sender, pose)
+
+@rpc("authority", "call_remote", "unreliable_ordered", 1)
+func show_pose(id: int, pose: Array):
+	if visiting and (id == 1 or roster.has(id)):
+		pose_at[id] = Time.get_ticks_msec()
+		remote_poses[id] = pose
+
+func has_link(id: int) -> bool:
+	return id == 1 if visiting else hosting and guests.has(id)
 
 @rpc("any_peer", "call_remote", "unreliable")
 func ping_probe(stamp: int):
 	var sender = multiplayer.get_remote_sender_id()
-	if invite and ((visiting and sender == 1) or (hosting and guest != 0 and sender == guest)):
-		ping_reply.rpc_id(sender, stamp)
+	if invite and has_link(sender):ping_reply.rpc_id(sender, stamp)
 
 @rpc("any_peer", "call_remote", "unreliable")
 func ping_reply(stamp: int):
 	var sender = multiplayer.get_remote_sender_id()
-	if not invite or stamp != ping_sent:return
-	if (visiting and sender == 1) or (hosting and guest != 0 and sender == guest):
-		rtt = Time.get_ticks_msec() - ping_sent
-		ping_sent = 0
+	if invite and has_link(sender) and stamp == ping_sent.get(sender, -1):
+		rtt[sender] = Time.get_ticks_msec() - stamp
+		ping_sent.erase(sender)
 
 func tick(dt: float):
 	if joining and Time.get_ticks_msec() >= deadline:connection_failed()
-	if not (visiting or hosting and guest != 0):return
-	if invite and Time.get_ticks_msec() >= next_ping:
-		ping_sent = Time.get_ticks_msec()
-		next_ping = ping_sent + 1000
-		ping_probe.rpc_id(1 if visiting else guest, ping_sent)
+	if not (visiting or hosting and not guests.is_empty()):return
+	var ids = [1] if visiting else guests.keys()
+	if Time.get_ticks_msec() >= next_ping:
+		var stamp = Time.get_ticks_msec()
+		next_ping = stamp + 1000
+		if invite:
+			for id in ids:
+				ping_sent[id] = stamp
+				ping_probe.rpc_id(id, stamp)
+		if hosting:
+			var values = {}
+			for id in ids:values[id] = peer_ping(id)
+			for id in ids:receive_pings.rpc_id(id, values)
 	if game.ui.state == "loading":return
 	if hosting:
 		check_in -= dt
 		if check_in <= 0.:
 			check_in = 1.
 			var state = shared_world()
-			# The clock also drives regrowth and watered plants on the guest.
-			if state == last_world:
-				update_world.rpc_id(guest, {}, game.record.elapsed)
+			var changed = state != last_world
+			if changed and invite:
+				send_rtc_world(ids, {"state": state, "elapsed": game.record.elapsed})
 			else:
-				if invite:send_rtc_world({"state": state, "elapsed": game.record.elapsed})
-				else:update_world.rpc_id(guest, state, game.record.elapsed)
-				if not hosting:return
-				last_world = state.duplicate(true)
+				var update = state if changed else {}
+				for id in ids:update_world.rpc_id(id, update, game.record.elapsed)
+			if not hosting:return
+			if changed:last_world = state.duplicate(true)
 	send_in -= dt
 	if send_in <= 0.:
 		send_in = .05
 		var model = game.pilot.model
 		var speed = game.pilot.velocity.length() if game.ui.state == "play" else 0.
-		travel.rpc_id(guest if hosting else 1, game.mx(), game.pilot.position.y, game.mz(),
-			model.rotation.y, model.spread, model.air, model.bank, model.swim, speed, model.power, model.lean)
-	if not remote_pose.is_empty():draw_traveler(dt)
+		var pose = [game.mx(), game.pilot.position.y, game.mz(), model.rotation.y,
+			model.spread, model.air, model.bank, model.swim, speed, model.power, model.lean]
+		if visiting:travel.rpc_id(1, pose)
+		else:
+			for id in ids:show_pose.rpc_id(id, 1, pose)
+	for id in remote_poses:draw_traveler(id, remote_poses[id], dt)
 
-func draw_traveler(dt: float):
+func draw_traveler(id: int, remote_pose: Array, dt: float):
+	var avatar = avatars.get(id)
 	var origin = game.world.anchor
 	var x = remote_pose[0] - float(origin.x) * game.world.WIDTH
 	var z = remote_pose[2] - float(origin.y) * game.world.WIDTH
 	if maxf(absf(x), absf(z)) > 1200. or absf(remote_pose[1]) > 10000.:
 		if is_instance_valid(avatar):avatar.hide()
-		snap_pose = true
 		return
 	var target = Vector3(x, remote_pose[1], z)
 	if not is_instance_valid(avatar):
 		avatar = Traveler.new()
 		add_child(avatar)
+		avatars[id] = avatar
+	var snap_pose = not avatar.visible
 	avatar.show()
 	var blend = 1. - exp(-dt * 17.)
 	if snap_pose or avatar.position.distance_squared_to(target) > 900.:
 		avatar.position = target
-		snap_pose = false
 	else:
 		avatar.position = avatar.position.lerp(target, blend)
 	avatar.rotation.y = lerp_angle(avatar.rotation.y, remote_pose[3], blend)

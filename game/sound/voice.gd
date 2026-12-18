@@ -65,18 +65,18 @@ func send_chat(seed_id,text:String):
 	packet.append_array(author)
 	packet.append_array(body.to_utf8_buffer())
 	if session and session.active():
-		var partner=session.partner()
-		if partner:session.session_chat.rpc_id(partner,packet)
+		session.send_chat(packet)
 	elif link:
 		for ip in peers:send_to(ip,packet)
 	message_received.emit(username,body)
 
 func receive_chat(sender,packet,seed_id):
 	if packet.size()<CHAT_HEADER or packet.decode_u32(0)!=CHAT or packet.decode_u32(4)!=seed_id:return
-	read_chat(sender,packet,Time.get_ticks_msec())
+	return read_chat(sender,packet,Time.get_ticks_msec())
 
 func read_chat(ip,packet,now):
-	var peer=session_rate if ip is int else peers.get(ip)
+	if ip is int and not session_rate.has(ip):session_rate[ip]={}
+	var peer=session_rate.get(ip) if ip is int else peers.get(ip)
 	if peer==null or packet.size()<CHAT_HEADER+2:return
 	var split=CHAT_HEADER+packet[8]
 	if packet[8]==0 or packet[8]>4*MAX_NAME or split>=packet.size():return
@@ -91,6 +91,7 @@ func read_chat(ip,packet,now):
 	if sender.is_empty() or body.is_empty():return
 	peer.messages+=1
 	message_received.emit(sender,body)
+	return true
 
 func listen():
 	local_ips=IP.get_local_addresses()
@@ -105,7 +106,7 @@ func listen():
 
 func send_to(ip,packet):
 	if ip is int:
-		if in_session and ip==session.partner():session.session_voice.rpc_id(ip,packet)
+		if in_session:session.send_voice(ip,packet)
 	elif link and link.set_dest_address(ip,PORT)==OK:
 		link.put_packet(packet)
 
@@ -137,6 +138,10 @@ func mute_mic():
 	level=0.
 	if mic.playing:mic.stop()
 	capture.clear_buffer()
+
+func remove_player(id):
+	session_rate.erase(id)
+	if peers.has(id):forget(id)
 
 func end_session():
 	session_rate.clear()
@@ -229,7 +234,7 @@ func receive(ip,packet:PackedByteArray,seed_id,pos,now):
 	peer.seen=now
 	peer.position=remote
 	peer.position_at=now
-	var distance=session.partner_distance() if in_session else pos.distance_to(remote)
+	var distance=session.partner_distance(ip) if in_session else pos.distance_to(remote)
 	if not listening or packet.size()==HEADER or distance>=RANGE_M:return
 	if not peer.speaker:
 		var stream=AudioStreamGenerator.new()
@@ -294,9 +299,8 @@ func tick(seed_id,pos):
 		if link:suspend()
 		in_session=true
 		notice=""
-		var partner=session.partner()
-		if partner and now>=announce_at:
-			announce(seed_id,partner)
+		if now>=announce_at:
+			for id in session.partners():announce(seed_id,id)
 			announce_at=now+400
 	else:
 		if in_session:end_session()
@@ -313,7 +317,7 @@ func tick(seed_id,pos):
 		if not in_session and now>=update_at:send_to(ip,header(seed_id,pos))
 		if now-peer.get("position_at",-2000)>TIMEOUT_MS:
 			peer.position=Vector3.INF
-		var distance=session.partner_distance() if in_session else pos.distance_to(peer.position)
+		var distance=session.partner_distance(ip) if in_session else pos.distance_to(peer.position)
 		if distance<RANGE_M:
 			if peer.mode==MAGIC:listeners.append(ip)
 			if peer.speaker:
