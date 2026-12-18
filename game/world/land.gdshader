@@ -2,6 +2,15 @@ shader_type spatial;
 global uniform float forest_wet;
 render_mode specular_schlick_ggx;
 uniform sampler2D gesso: repeat_enable, filter_linear_mipmap_anisotropic;
+#ifdef HIGHLANDS
+uniform float summit=3600.;
+uniform vec2 snow_band=vec2(.74,.84);
+uniform float snow_slope=.83;
+uniform vec2 world_offset;
+#endif
+#ifdef SHELL
+uniform sampler2D coverage: filter_nearest;
+#endif
 varying vec3 p;
 varying vec3 n;
 void vertex(){
@@ -9,6 +18,10 @@ void vertex(){
 	n=NORMAL;
 }
 void fragment(){
+#ifdef SHELL
+	vec2 cell=floor(p.xz/48.+.5)+48.5;
+	if(all(greaterThan(cell,vec2(0.))) && all(lessThan(cell,vec2(96.))) && texture(coverage,cell/96.).r>.5)discard;
+#endif
 	vec2 q=p.xz;
 	vec4 a=texture(gesso,q*.27);
 	vec4 b=texture(gesso,q*.038+a.ra*.015);
@@ -27,12 +40,34 @@ void fragment(){
 	vec2 walls=vec2(p.x*.085+p.z*.069,p.y*.086+p.z*.032+p.x*.02+b.a*.09);
 	vec4 cliff=texture(gesso,walls);
 	vec3 stone=mix(vec3(.067,.086,.147),vec3(.48,.436,.40),smoothstep(.16,.87,cliff.g*.32+strata*.68));
+#ifdef HIGHLANDS
+	vec2 global_q=q+world_offset;
+	vec2 warp=texture(gesso,global_q/3710.).rg-.5;
+	vec2 stone_uv=vec2(global_q.x*.84+global_q.y*.56,p.y*.88+global_q.x*.14-global_q.y*.17);
+	float wall=smoothstep(.06,.43,1.-n.y);
+	vec4 large=mix(texture(gesso,global_q/3100.+warp*.31),texture(gesso,stone_uv/2700.+warp*.32),wall);
+	vec4 brush=mix(texture(gesso,global_q/830.+large.ar*.14),texture(gesso,stone_uv/610.+large.ar*.13),wall);
+	float h=p.y/summit+.29*(large.r-.5)+.16*(brush.a-.5);
+	float ridged=smoothstep(.07,.49,1.-n.y);
+	vec3 rock=mix(vec3(.052,.067,.148),vec3(.49,.32,.22),smoothstep(.19,.89,large.g*.65+brush.r*.35));
+	float band=texture(gesso,vec2((global_q.x+global_q.y)*.00048,p.y*.0035+large.g*.2)).r;
+	rock*=.55+.18*brush.a+.22*large.b+.59*band;
+	float far_mix=smoothstep(28.,180.,length(q-CAMERA_POSITION_WORLD.xz));
+	vec3 sage=mix(vec3(.057,.137,.073),vec3(.43,.47,.104),smoothstep(.14,.94,large.a*.55+brush.r*.45));
+	sage=mix(sage,vec3(.58,.355,.056),COLOR.g);
+	ground=mix(ground,sage,far_mix);
+	ground=mix(ground,ground*(.6+large.a*.5+brush.r*.34),far_mix);
+	ground=mix(ground,mix(stone,rock,far_mix),max(steep,max(ridged,smoothstep(.33,.58,h))));
+	float snow=smoothstep(snow_band.x,snow_band.y,h+snow_slope*(n.y-1.));
+#else
+	const float far_mix=0.;
 	ground=mix(ground,stone,max(steep,smoothstep(27.,50.,p.y+15.*(b.r-.5))));
 	float snow=smoothstep(55.,66.,p.y+15.*b.a+12.*n.y+6.*cliff.r-15.);
+#endif
 	ground=mix(ground,vec3(.87,.92,1.)*(.8+.4*b.r),snow*smoothstep(.24,.65,n.y+.26*b.r));
 	float wet=1.-smoothstep(.02,.25,height);
 	wet=max(wet,forest_wet*.57);
-	ALBEDO=ground*(1.-.42*wet)*(.68+.44*a.b+.19*c.g);
+	ALBEDO=ground*(1.-.42*wet)*mix(.68+.44*a.b+.19*c.g,.92,far_mix);
 	ROUGHNESS=.96-.62*wet;
-	NORMAL=normalize(NORMAL+vec3(a.ba-.5,0.)*.23+vec3(c.ag-.5,0.)*.13);
+	NORMAL=normalize(NORMAL+(1.-far_mix)*(vec3(a.ba-.5,0.)*.23+vec3(c.ag-.5,0.)*.13));
 }

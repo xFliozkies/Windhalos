@@ -37,6 +37,7 @@ func run():
 	while game.ui.state == "loading":
 		await process_frame
 	var r = game.record
+	check(game.world.field.get_script() == preload("res://world/atlas.gd"), "unversioned slot retains Atlas")
 	check(game.code == 74 and game.world.field.code == 74 and r.version == 2, "seed and save version")
 	check(absf(game.mx() - expected.location[0]) < 0.001 and absf(game.mz() - expected.location[1]) < 0.001,
 		"position " + str([game.mx(), game.mz()]))

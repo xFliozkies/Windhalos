@@ -4,6 +4,8 @@ On Linux x86-64 with a Vulkan display, run `./Play.sh` from the extracted packag
 
 Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 999999999. Entering the same number resumes that slot. All seeds begin in Sunlake Grove. The title looks out over seed 74.
 
+**To explore the new highlands**, enter an unused seed. Your first 768 metres around the grove follow the familiar terrain. Beyond the grove, the relief changes gradually over several kilometres. From 6 km out you are in the full mountain landscape. Fly above the tree line in clear weather to see the next range. The climb limit follows the ground, so approach steep faces along their slopes. Existing slots continue on their original terrain, even after returning to the grove.
+
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
 ## Global chat
@@ -20,7 +22,23 @@ Enter the same seed on a trusted local network. During play, Windhalos automatic
 
 Press **T** to toggle the microphone. The mic is red when muted and white when quiet. Blue rises inside the mic as your voice gets louder, even while playing alone. You can listen while muted. Voices fade with distance and stop at 30 metres, including vertical distance. Opening menus or switching windows mutes you. Press T again after returning to play.
 
-**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat discovery active. Discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. This prototype has no encryption or peer authentication. It does not synchronize characters or saves or connect to an internet server.
+**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat discovery active. Discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. This prototype has no encryption or peer authentication. Chat and voice use local discovery independently of world visits. Internet invite codes do not relay chat or voice.
+
+## Play with one friend
+
+1. Run the same Windhalos build on both computers. On the host, open the world, press Esc, and choose **Host world**.
+2. **On the same network**, share the host’s local IP address shown on the host screen. **Over the internet with IPv4**, forward UDP port **27474** on the host’s router to the host computer and share the router’s public IPv4 address. With a reachable public IPv6 address, share that address and allow inbound UDP **27474** through the host’s firewall.
+3. On the guest, choose **Join world** from the title screen, enter the address, and press Enter. The guest starts in Sunlake Grove, even if the host is elsewhere. The host can choose **Back** and **Resume** to return to play.
+
+The ping in the top right is the connection’s round-trip latency in milliseconds. Hold **Tab** while playing to see the host and guest. The host opens the pack with **I** during multiplayer.
+
+Both players can walk, swim, fly and take photos. The host handles gathering, crafting and building. Guests see shared changes, and their local save slots stay intact. **Stop hosting** ends the visit. **Save & leave** saves and closes the world.
+
+If the connection fails, check that the host is still listening, the address is correct, and UDP **27474** can reach the host. If the host’s ISP uses carrier-grade NAT and there is no reachable public address, both players can use a private mesh VPN and join via the host’s VPN address.
+
+### Join with an invite code
+
+In an online-enabled build, choose **Host world → Host by code** from the pause menu. Share the code with one friend. They paste it into **Join world** from the title screen. The release operator configures the service and bundles the WebRTC extension before distributing the build.
 
 ## Moving and looking
 
@@ -36,7 +54,8 @@ Press **T** to toggle the microphone. The mic is red when muted and white when q
 | Place a planter, chest or sapling | Right click previews, R rotates, left click confirms, Esc cancels. X lifts an empty planter or chest. |
 | Drop a stack or place a guide | G or B on clear dry ground. |
 | Read journal or mark caches | J, then M cycles cache tracking and off. |
-| Pack, pause, hide HUD, fullscreen | I or Tab, Esc, H, F11. |
+| Pack, pause, hide HUD, fullscreen | I, Esc, H, F11. Tab also opens the pack in solo play. |
+| Multiplayer player list | Hold Tab during play. |
 | Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. F3 resets. Prompts show defaults. |
 
 Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Hold T to advance time or V to change weather. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.

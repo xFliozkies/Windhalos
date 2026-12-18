@@ -7,6 +7,13 @@
 - The mic fills blue as you speak louder. The speaker turns blue when you hear another player.
 - Mist thins as you climb above the lake, keeping hills and trees visible in flight.
 
+- Host a world by invite code in an online-enabled release, with the service URL and WebRTC extension bundled for players. WebRTC can connect directly or use a configured TURN relay. Direct IP play remains available.
+
+- Host a world for one friend over a local network or a direct internet connection. Join by IPv4 or IPv6, see connection ping in the HUD, and hold Tab to see both players.
+
+- New seed slots open in Sunlake Grove and lead into long plains, branching ridges, volcanic cones, mesas and high mountain shelves. Older journeys keep their original geography.
+- On new terrain, distant ranges are visible in clear weather and the flight limit follows the ground. Mountain meadows, groves, rock and snow now extend above the old lowland cutoffs.
+
 - Updated the game engine and Linux build to Godot 4.8 stable.
 - The current game starts in first person. F5 switches perspective on foot and during flight.
 - Emerald Rainforest includes new trees, ground plants, downhill streams and a cultivable Mistbell Orchid.

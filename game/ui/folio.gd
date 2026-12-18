@@ -9,6 +9,8 @@ var draft=""
 var chat=LineEdit.new()
 var messages=[]
 var chat_time=0.
+var lan_seed=74
+var lan_address=LineEdit.new()
 var title=preload("cinzel.ttf")
 var body=preload("manrope.ttf")
 var cream=Color("fff5de")
@@ -54,6 +56,12 @@ func _ready():
 	footer.gradient.colors=PackedColorArray([Color("040c17a0"),Color("04101a00")])
 	footer.fill_from=Vector2(.5,1.)
 	footer.fill_to=Vector2(.5,0.)
+	lan_address.placeholder_text="Invite code or host IP address"
+	lan_address.max_length=45
+	lan_address.add_theme_font_override("font",body)
+	lan_address.text_submitted.connect(game.lan.join)
+	add_child(lan_address)
+	lan_address.hide()
 func say(t,d=3.6):
 	message=t
 	life=d
@@ -62,7 +70,9 @@ func page(p):
 	if p!="play":close_chat()
 	if p in ["loading","title"]:messages.clear()
 	if (game.voice.link or game.voice.open_mic) and p!="play":game.voice.suspend()
-	if p=="settings" or p=="journal" or p=="seed":previous=state
+	if p in ["settings","journal","seed","join","host"]:previous=state
+	if state=="join" and p!="join" and game.lan.joining and p!="loading":game.lan.close()
+	lan_address.visible=p=="join"
 	state=p
 	index=0
 	gap=61.
@@ -70,7 +80,7 @@ func page(p):
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if p in ["play","photo"] and not game.testing else Input.MOUSE_MODE_VISIBLE
 	match state:
 		"title":
-			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit"]
+			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit","Join world"]
 		"seed":
 			draft=str(game.code)
 			top=384.
@@ -81,12 +91,21 @@ func page(p):
 		"pause":
 			rows=["Resume","Field journal","Photo mode","Settings","Return to grove","Save & leave"]
 			if game.benchmark:rows[5]="Leave benchmark"
-			else:
-				gap=54.
+			elif game.lan.visiting:
+				rows=["Resume","Field journal","Photo mode","Settings","Leave world"]
+			else:rows.append("Multiplayer" if game.lan.hosting else "Host world")
+			if not game.benchmark:
+				gap=50.
 				rows.append("Nearby voice")
 		"voice":
 			top=420.
 			rows=["Disable nearby voice" if game.voice.enabled else "Enable nearby voice","Back"]
+		"join":
+			lan_seed=game.code
+			rows=["Join world","Back"]
+			lan_address.grab_focus.call_deferred()
+		"host":
+			rows=["Stop hosting" if game.lan.hosting else "Start direct hosting","Back","Host by code"]
 		"settings":
 			top=245.
 			gap=57.
@@ -108,21 +127,42 @@ func activate(dir=1):
 				3:game.showroom()
 				4:game.enter(74,true)
 				5:game.shutdown()
+				6:page("join")
 		"pause":
 			match index:
 				0:page("play")
 				1:page("journal")
 				2:page("photo")
 				3:page("settings")
-				4:game.home()
-				5:game.leave()
-				6:page("voice")
+				4:
+					if game.lan.visiting:game.leave()
+					else:game.home()
+				5:
+					if game.lan.visiting:page("voice")
+					else:game.leave()
+				6:
+					if not game.lan.hosting and game.lan.Invite.service_url().is_empty():game.lan.host()
+					page("host")
+				7:page("voice")
 		"voice":
 			if index==1:page("pause")
 			else:
 				game.voice.enabled=not game.voice.enabled
 				game.voice.leave()
 				page("voice")
+		"join":
+			if index==0:game.lan.join(lan_address.text)
+			else:page("title")
+		"host":
+			if index==0:
+				if game.lan.hosting:game.lan.close()
+				else:game.lan.host()
+			elif index==1:page("pause")
+			elif game.lan.invite:
+				if not game.lan.invite.code.is_empty():
+					DisplayServer.clipboard_set(game.lan.invite.code)
+					say("Invite copied")
+			else:game.lan.host_invite()
 		"settings":
 			var p=game.prefs
 			match index:
@@ -201,6 +241,9 @@ func crest(x,y,r):
 
 func _process(dt):
 	if not chat.visible:chat_time=maxf(0.,chat_time-dt)
+	if state=="host":
+		rows[0]="Stop hosting" if game.lan.hosting else "Start direct hosting"
+		rows[2]="Copy invite code" if game.lan.invite and not game.lan.invite.code.is_empty() else "Host by code"
 	highlight=lerpf(highlight,float(index),1.-exp(-dt*19.))
 	if state in ["play","photo"]:life=maxf(0.,life-dt)
 	queue_redraw()
@@ -343,7 +386,11 @@ func _draw():
 		if not game.benchmark:draw_chat()
 		txt(game.area,50,827,28,cream,true)
 		txt("SEED   %d      /      %02d   BELLS"%[game.code,game.record.bells.size()],52,857,15,gold)
-		txt("I   Pack     J   Journal     P   Photo     Esc   Pause",wide-398,850,17,cream)
+		var controls="I   Pack     J   Journal     P   Photo     Esc   Pause"
+		if game.lan.visiting:controls="Tab   Players     J   Journal     P   Photo     Esc   Pause"
+		elif game.lan.hosting:controls="Tab   Players     "+controls
+		txt(controls,wide-(515 if game.lan.active() else 398),850,17,cream)
+		if game.lan.active():draw_multiplayer(mid)
 		if target!=Vector3.INF:
 			var turn=wrapf(atan2(loc.x-target.x,loc.z-target.z)-game.cam.rotation.y,-PI,PI)
 			var u=mid-clampf(turn*175,-255.,255.)
@@ -364,7 +411,7 @@ func _draw():
 		var key_help="F2   Rebind a play key     F3   Reset bindings"
 		if game.remap==0:key_help="Press original key    ·    Esc cancels"
 		elif game.remap>0:key_help="New key for "+OS.get_keycode_string(game.remap)+"    ·    Esc cancels"
-		txt(key_help,96,776,18,gold)
+		txt(key_help,96,800,18,gold)
 	if state=="title" or state=="pause":
 		crest(143,157,33)
 		line(209,157,346,157,Color(gold,.72))
@@ -374,7 +421,7 @@ func _draw():
 	else:
 		crest(119,97,19)
 		txt("W I N D H A L O S",172,103,17,gold)
-		txt({"voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings"}[state],90,185,54,cream,true)
+		txt({"voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
 	if state=="voice":
 		txt("Automatic discovery" if game.voice.enabled else "Voice disabled",99,252,26,gold)
 		txt("Same world seed   /   Players before pause   %d"%game.voice.last_count,99,303,20,cream)
@@ -384,6 +431,21 @@ func _draw():
 		txt("T   Open or mute mic in play   /   Range 30 m",99,647,19,cream)
 		txt("Menus and switching windows mute your mic.",99,682,19,cream)
 		txt("Trusted LAN only. Position and voice are unencrypted.",99,736,17,quiet)
+	if state=="join":
+		txt("Enter the invite code or IP address shared by the host.",99,245,20,quiet)
+		lan_address.position=Vector2(99,270)*zoom+margin*zoom
+		lan_address.size=Vector2(440,55)*zoom
+		lan_address.add_theme_font_size_override("font_size",maxi(14,roundi(25*zoom)))
+	if state=="host":
+		if game.lan.invite:
+			var code=game.lan.invite.code
+			txt("Creating invite…" if code.is_empty() else "Invite code   ·   "+code,99,276,27,gold)
+		else:
+			txt("Direct connection   ·   Share an IP address",99,239,20,quiet)
+			txt(game.lan.host_addresses if game.lan.hosting else "Hosting is off",99,276,24,gold)
+			txt("Internet   ·   Public IP   ·   UDP %d"%game.lan.PORT,99,321,20,quiet)
+	if state in ["join","host"] and life>0:txt(message,99,568,20,gold)
+	if state=="title" and life>0:txt(message,99,800,20,gold)
 	if state=="seed":
 		txt("Type a seed number  ·  Existing worlds resume",99,245,20,quiet)
 		txt(draft+"_" if draft else "_",99,311,34,gold)
@@ -424,7 +486,34 @@ func _draw():
 		txt(rows[i],138 if sel else 132,row+8,24 if settings else 26,c)
 		if settings and i<8:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
 	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
-	txt("↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else ""),97,850,17,quiet)
+	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else "")
+	if state=="join":help="Enter    Join         Esc    Back"
+	txt(help,97,850,17,quiet)
+
+func player_list_visible() -> bool:
+	return state=="play" and show_hud and not chat.visible and game.lan.active() and Input.is_key_pressed(KEY_TAB)
+
+func draw_multiplayer(mid):
+	var top_edge=-margin.y
+	var latency=game.lan.ping_ms()
+	var value="%d ms"%latency if latency>=0 else "Waiting"
+	# Leave the upper-right corner clear for the mic and speaker controls.
+	var ping_right=wide-(112 if game.voice.enabled else 28)
+	draw_rect(Rect2(ping_right-151,top_edge+24,151,38),Color("081d2be6"))
+	txt("Ping   "+value,ping_right-137,top_edge+49,17,cream)
+	if not player_list_visible():return
+	var has_guest=game.lan.visiting or game.lan.guest!=0
+	var left=mid-214
+	var top_row=top_edge+112
+	draw_rect(Rect2(left,top_row,428,154 if has_guest else 112),Color("081d2bf2"))
+	txt("Players",left+22,top_row+35,24,cream,true)
+	txt("PING",left+337,top_row+35,14,quiet)
+	line(left+22,top_row+49,left+406,top_row+49,Color(gold,.42))
+	txt("Host" if game.lan.visiting else "Host  ·  You",left+22,top_row+80,20,cream)
+	txt(value if game.lan.visiting else "—",left+337,top_row+80,18,quiet)
+	if has_guest:
+		txt("Guest  ·  You" if game.lan.visiting else "Guest",left+22,top_row+122,20,cream)
+		txt("—" if game.lan.visiting else value,left+337,top_row+122,18,quiet)
 
 var searching=false
 var recipe_focus=false

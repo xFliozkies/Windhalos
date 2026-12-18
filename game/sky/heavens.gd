@@ -9,6 +9,7 @@ var phase=.37
 var rain=0.
 var mist=0.
 var quality=3
+var mountains=false
 
 func _ready():
 	var we=WorldEnvironment.new()
@@ -76,8 +77,9 @@ func refresh():
 	var altitude=camera.global_position.y if camera else 0.
 	var above_valley=smoothstep(12.,80.,altitude)
 	var valley_mist=mist*lerpf(1.,.10,above_valley)
-	env.fog_density=lerpf(.0037,.0022,above_valley)+valley_mist*.018+rain*.004
+	env.fog_density=(.000034 if mountains else lerpf(.0037,.0022,above_valley))+valley_mist*.018+rain*.004
 	env.fog_light_color=Color("475e9b").lerp(Color("99cdf9").lerp(Color("ffb690"),gold),day)
+	if mountains:env.fog_light_color=env.fog_light_color.lerp(Color("939fd9"),day*.74)
 	env.fog_light_energy=lerpf(.32,1.-.34*cloudiness,day)
 	env.volumetric_fog_enabled=quality>=3
 	env.volumetric_fog_density=.0017+valley_mist*.008

@@ -143,7 +143,9 @@ func approach(dt):
 					pilot_y+=5.7*(1.-smoothstep(1.6,6.,flat))
 		if landing:pilot_y=-lerpf(7.6,1.09,close)
 		if not safe and gap<2.:pilot_y=3.4
-		if position.y>252.:pilot_y=-3.
+		var ceiling=252.
+		if game.sky.mountains:ceiling+=maxf(0.,game.world.field.height(game.mx(),game.mz()))
+		if position.y>ceiling:pilot_y=-3.
 		if abort>0.:
 			abort-=dt
 			pilot_y=maxf(5.,pilot_y)

@@ -16,7 +16,7 @@ See [requirements and platform status](REQUIREMENTS.md) for native Godot setup o
 ./dev run
 ```
 
-Open **Begin journey** or **Worlds**. Start with seed **74**. For the editor, use `./dev editor` or import [game/project.godot](game/project.godot). For a quick look near the orchid, `./dev run -- emerald` starts a separate QA journey in daylight.
+Open **Begin journey** or **Worlds**. Start with seed **74**. An unused seed gives you the new [Highlands terrain](docs/TERRAIN.md). Existing slots keep their original landscapes. For the editor, use `./dev editor` or import [game/project.godot](game/project.godot). For a quick look near the orchid, `./dev run -- emerald` starts a separate QA journey in daylight. For a disposable flight near a volcanic cone, run `./dev terrain play cone`.
 
 **Protect existing journeys.** Normal play shares `user://Living/` with earlier builds and saves automatically. Back up your Windhalos data before trying a development build. To try a disposable profile use `XDG_DATA_HOME="$(mktemp -d)" ./dev run`. Read [save compatibility](docs/SAVES.md) before testing changes.
 
