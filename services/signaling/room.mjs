@@ -22,30 +22,37 @@ function validSignal(signal, host) {
     && typeof signal.candidate === "string" && signal.candidate.length <= 2000;
 }
 
+function wireVersion(value) {
+  return Number.isInteger(value) && value > 0 && value <= 65535 ? value : 0;
+}
+
 // The adapter serializes all operations for a room.
 export async function handleRoom(storage, input, now = Date.now()) {
   const room = await storage.get("room");
   if (input.action === "create") {
     if (room && room.expires > now) return reply({ error: "Room code collision" }, 409);
     const created = { host: token(), guests: [], nextId: 2, expires: now + roomMs,
-      iceServers: input.iceServers };
+      iceServers: input.iceServers, protocol: wireVersion(input.protocol) };
     await storage.put("room", created);
-    return reply({ token: created.host, iceServers: created.iceServers });
+    return reply({ token: created.host, iceServers: created.iceServers, protocol: created.protocol });
   }
   if (!room || room.expires <= now || !Array.isArray(room.guests)) {
     return reply({ error: "Invite expired or unknown" }, 404);
   }
   const active = room.guests.filter(guest => guest.ready || guest.expires > now);
   if (input.action === "join") {
+    if (wireVersion(input.protocol) !== (room.protocol ?? 0)) {
+      return reply({ error: "Multiplayer builds differ. Update both games and create a new invite." }, 409);
+    }
     const nonce = typeof input.nonce === "string" && /^[0-9a-f]{32}$/.test(input.nonce) ? input.nonce : "";
     const existing = nonce && active.find(guest => guest.nonce === nonce);
-    if (existing) return reply({ id: existing.id, token: existing.token, iceServers: room.iceServers });
+    if (existing) return reply({ id: existing.id, token: existing.token, iceServers: room.iceServers, protocol: room.protocol ?? 0 });
     if (active.length >= maxGuests) return reply({ error: "This world is full" }, 409);
     const guest = { id: room.nextId++, token: token(), nonce, expires: now + reservationMs,
       ready: false, hostSignals: [], guestSignals: [] };
     room.guests = [...active, guest];
     await storage.put("room", room);
-    return reply({ id: guest.id, token: guest.token, iceServers: room.iceServers });
+    return reply({ id: guest.id, token: guest.token, iceServers: room.iceServers, protocol: room.protocol ?? 0 });
   }
 
   const host = input.token === room.host;

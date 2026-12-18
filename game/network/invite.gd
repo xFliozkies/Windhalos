@@ -22,6 +22,7 @@ var ice_servers = []
 var links = {}
 var pending = []
 var join_nonce = ""
+var protocol = 0
 
 static func service_url() -> String:
 	var configured = OS.get_environment("WINDHALOS_SIGNAL_URL").strip_edges()
@@ -62,7 +63,8 @@ func native_ice_servers(servers: Array) -> Array:
 			supported.append(entry)
 	return supported
 
-func start(server: String, invite_code: String):
+func start(server: String, invite_code: String, wire_protocol: int):
+	protocol = wire_protocol
 	endpoint = server
 	code = invite_code
 	hosting = code.is_empty()
@@ -73,10 +75,10 @@ func start(server: String, invite_code: String):
 	web.body_size_limit = 192 * 1024
 	add_child(web)
 	web.request_completed.connect(response)
-	if hosting:send("create")
+	if hosting:send("create", 0, {"protocol": protocol})
 	else:
 		join_nonce = Crypto.new().generate_random_bytes(16).hex_encode()
-		send("join", 0, {"nonce": join_nonce})
+		send("join", 0, {"nonce": join_nonce, "protocol": protocol})
 
 var request_action = ""
 var request_id = 0
@@ -113,6 +115,9 @@ func response(result: int, status: int, _headers: PackedStringArray, body: Packe
 			token = str(data.get("token", ""))
 			if not is_code(code) or token.is_empty() or not data.get("iceServers") is Array:
 				failed.emit("The invite service returned an invalid room")
+				return
+			if int(data.get("protocol", 0)) != protocol:
+				failed.emit("The invite service does not support this multiplayer build")
 				return
 			ice_servers = data.iceServers if OS.has_feature("web") else native_ice_servers(data.iceServers)
 			peer = WebRTCMultiplayerPeer.new()
@@ -204,7 +209,7 @@ func _process(_dt):
 			failed.emit("The invite request expired")
 		elif not hosting and now >= next_poll and web.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 			next_poll = now + 1000
-			send("join", 0, {"nonce": join_nonce})
+			send("join", 0, {"nonce": join_nonce, "protocol": protocol})
 		return
 	for id in links.keys():
 		var state = links[id]

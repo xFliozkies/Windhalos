@@ -3,7 +3,7 @@ extends Node3D
 const Traveler = preload("../traveler/sola.gd")
 const Invite = preload("invite.gd")
 const PORT = 27474
-const PROTOCOL = 3
+const PROTOCOL = 4 # Increment whenever the multiplayer RPC table or wire data changes.
 const MAX_GUESTS = 3
 const WORLD_PART_BYTES = 12000
 const MAX_WORLD_BYTES = 64 * 1024 * 1024
@@ -79,7 +79,7 @@ func start_invite(endpoint: String, code: String):
 	invite.peer_ready.connect(install_invite_peer)
 	invite.failed.connect(invite_failed)
 	invite.link_removed.connect(remove_guest)
-	invite.start(endpoint, code)
+	invite.start(endpoint, code, PROTOCOL)
 
 func install_invite_peer(peer):
 	multiplayer.multiplayer_peer = peer

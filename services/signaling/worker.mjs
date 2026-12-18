@@ -89,6 +89,10 @@ export default {
     if (request.method !== "POST") return reply({ error: "Unknown endpoint" }, 404);
 
     if (path === `/v${version}/rooms`) {
+      const input = version === 2 ? await inputJson(request) : {};
+      if (!input || typeof input !== "object" || Array.isArray(input)) {
+        return reply({ error: "Invalid or oversized request" }, 400);
+      }
       if (!await allowCreate(env, request)) {
         return reply({ error: "Invite creation limit reached. Try again later." }, 429);
       }
@@ -99,7 +103,7 @@ export default {
         return reply({ error: "ICE credentials unavailable" }, 502);
       }
       const code = token(6).toUpperCase();
-      const result = await roomRequest(env, code, { action: "create", iceServers: ice, version });
+      const result = await roomRequest(env, code, { action: "create", iceServers: ice, version, protocol: input.protocol });
       if (!result.ok) return result;
       return reply({ code, ...await result.json() }, 201);
     }

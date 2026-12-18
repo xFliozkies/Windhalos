@@ -75,3 +75,17 @@ test("retries of a join request reuse its reservation", async () => {
   assert.deepEqual(await request(input), first);
   assert.equal((await request({ action: "join" }))[1].id, first[1].id + 1);
 });
+
+test("mismatched builds are rejected before reserving a slot", async () => {
+  const request = fixture();
+  const [, host] = await request({ action: "create", iceServers: [], protocol: 4 });
+  assert.equal(host.protocol, 4);
+  for (const protocol of [undefined, 3, 5]) {
+    assert.equal((await request({ action: "join", protocol }))[0], 409);
+  }
+  assert.deepEqual(await request({ action: "list", token: host.token }), [200, { guests: [] }]);
+  const [status, guest] = await request({ action: "join", protocol: 4 });
+  assert.equal(status, 200);
+  assert.equal(guest.id, 2);
+  assert.equal(guest.protocol, 4);
+});

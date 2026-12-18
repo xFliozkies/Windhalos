@@ -52,8 +52,8 @@ To move **signaling** away from Cloudflare, implement the following API or reuse
 | Request | Input | Response |
 | --- | --- | --- |
 | `GET /v2/health` | — | `{version: 2}` |
-| `POST /v2/rooms` | Empty JSON object | `{code, token, iceServers}` |
-| `POST /v2/rooms/{code}/join` | A twelve-character uppercase hex code in the path and optional `{nonce}` for safe retries | `{id, token, iceServers}` |
+| `POST /v2/rooms` | `{protocol}` | `{code, token, iceServers, protocol}` |
+| `POST /v2/rooms/{code}/join` | A twelve-character uppercase hex code in the path and `{protocol, nonce}` for safe retries | `{id, token, iceServers, protocol}` |
 | `POST /v2/rooms/{code}/list` | Host `{token}` | `{guests}`, an array of reserved and connected guest IDs |
 | `POST /v2/rooms/{code}/exchange` | `{token, id, from, after, signals}`. Only hosts need to supply `id`. | `{received, signals}` |
 | `POST /v2/rooms/{code}/ready` | Host `{token, id}` to confirm the connection | `{}` |
@@ -61,7 +61,7 @@ To move **signaling** away from Cloudflare, implement the following API or reuse
 
 `from` is the zero-based position of the first outgoing signal in the local stream. `after` is the count of remote signals consumed. `received` is the count accepted by the service from the local stream. Replaying a batch at the same offset must preserve a single copy. A description is `{kind, sdp}` with kind `offer` from the host or `answer` from the guest. A candidate is `{kind: "ice", media, index, candidate}`. The server assigns each guest a fresh integer ID starting at 2, and signaling streams are independent per guest. Host listing renews the room lease. Return errors as `{error: "message"}` with an appropriate HTTP status. Session tokens authorize only their own room and role.
 
-Older releases continue to use the one-guest v1 API. Players in a room must use matching builds.
+Older releases continue to use the one-guest v1 API. Players in a room must use matching builds. The server checks the multiplayer protocol before reserving a guest slot.
 
 ## Test locally
 
