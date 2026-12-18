@@ -134,7 +134,16 @@ for line in open(sys.argv[1]):
         ;;
     setup) setup ;;
     run|editor)
-        if [[ ! -f game/.godot/uid_cache.bin ]]; then setup; fi
+        local_import=false
+        if [[ ! -f "$project/addons/webrtc_native/webrtc_native.gdextension" ]]; then
+            source tools/webrtc.sh
+            if install_webrtc "$project"; then
+                local_import=true
+            else
+                echo "WebRTC Native unavailable. Solo play and direct IP still work." >&2
+            fi
+        fi
+        if [[ $local_import == true || ! -f game/.godot/uid_cache.bin ]]; then setup; fi
         if [[ $cmd == editor ]]; then set -- --editor "$@"; fi
         "${engine[@]}" "$@"
         ;;

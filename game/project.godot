@@ -39,3 +39,7 @@ forest_wet={
 "type": "float",
 "value": 0.0
 }
+
+[windhalos]
+
+network/signaling_url="https://windhalos-signaling.windhalos.workers.dev"

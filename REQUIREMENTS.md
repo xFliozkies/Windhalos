@@ -7,7 +7,7 @@ Install the standard [Godot 4.8 stable editor](https://github.com/godotengine/go
 | Platform | How to open the project | Current status |
 | --- | --- | --- |
 | Linux x86-64 | Run `./dev setup` and `./dev run` with Vulkan, or open the project directly in Godot. | Supported development setup with headless tests and exports in CI. |
-| Windows x86-64 | Install native Godot and follow the Project Manager steps below. | Support target. Native gameplay and exports still need verification. |
+| Windows x86-64 | Follow the [Windows editor setup](docs/SETUP-WINDOWS.md). | Support target. Native gameplay and exports still need verification. |
 | macOS | Install native Godot and follow the Project Manager steps below. | Candidate platform. Evaluate Apple Silicon first. |
 
 In the Godot Project Manager, choose **Import**, select [`game/project.godot`](game/project.godot), and open it. Wait for the initial import to finish, then press **F5** in the editor to run the project.
