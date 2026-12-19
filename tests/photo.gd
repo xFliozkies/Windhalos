@@ -48,11 +48,13 @@ func run():
 	game.save()
 	var save_path: String = game.shelf + "valley-%d.dat" % game.code
 	var saved_before = FileAccess.open(save_path, FileAccess.READ).get_var() if FileAccess.file_exists(save_path) else null
+	check(saved_before != null, "world saved before preview")
 
 	press(KEY_P)
 	await frames(3)
+	var studio = game.studio
 	check(game.ui.state == "photo", "P enters photo mode")
-	check(game.photo_orbit, "first person enters photo mode in orbit")
+	check(studio.camera.orbit, "first person enters photo mode in orbit")
 	check(game.pilot.position == play_pos, "photo mode freezes traveler position")
 
 	var fov_before: float = game.cam.fov
@@ -60,23 +62,27 @@ func run():
 	await frames(2)
 	check(game.cam.fov != fov_before, "wheel zooms photo lens")
 
-	var orbit_before: bool = game.photo_orbit
+	var orbit_before: bool = studio.camera.orbit
 	press(KEY_O)
-	check(game.photo_orbit != orbit_before, "O toggles orbit and free view")
+	check(studio.camera.orbit != orbit_before, "O toggles orbit and free view")
 	press(KEY_C)
 	check(not game.pilot.visible, "C hides traveler")
 	press(KEY_C)
 	check(game.pilot.visible, "C restores traveler")
 	press(KEY_H)
-	check(not game.ui.show_hud, "H hides photo HUD")
+	check(not studio.hud, "H hides photo HUD")
 	press(KEY_H)
-	check(game.ui.show_hud, "H restores photo HUD")
+	check(studio.hud, "H restores photo HUD")
 
-	# Local T preview cycles without mutating shared world phase or save.
+	# The first press opens the dial. Further presses ease the sky to each preset.
+	press(KEY_T)
+	check(studio.panel == "time" and studio.preview != game.climate, "T opens a private time dial")
 	var expected_times := [.259, .42, .715, .02]
 	for t in expected_times:
 		press(KEY_T)
-		await frames(1)
+		for i in 20:
+			await process_frame
+			if is_equal_approx(game.sky.phase, t): break
 		check(is_equal_approx(game.sky.phase, t), "T local preview time %.3f" % t)
 		check(absf(game.dev_sky_state().phase - world_phase) < .01, "T preview does not mutate shared world phase")
 
@@ -84,15 +90,19 @@ func run():
 	for w in [0, 1, 2, 3]:
 		press(KEY_V)
 		await frames(2)
-		check(game.photo_preview_weather == w, "V local preview weather %d" % w)
+		check(studio.panel == "weather" and studio.preview.weather.id == game.WEATHER_PRESETS[w]
+			and game.photo_preview_weather == w, "V local preview weather %d" % w)
 		check(game.weather == world_weather and game.dev_sky_state().weather == world_weather, "V preview does not mutate shared world weather")
-	check(game.storm != null and game.storm.active, "Thunderstorm preview activates storm")
+	check(game.storm.active and game.sky.storm > 0., "Thunderstorm preview activates storm")
+	press(KEY_ENTER)
+	check(studio.panel == "" and game.ui.state == "photo", "Enter confirms the weather wheel")
 
 	# Backtick pointer toggle isolates mouse wheel while unlocked.
 	var locked_fov: float = game.cam.fov
 	press(KEY_QUOTELEFT)
 	check(game.pointer_free, "backtick unlocks pointer in photo mode")
 	wheel(MOUSE_BUTTON_WHEEL_UP)
+	await frames(2)
 	check(game.cam.fov == locked_fov, "unlocked pointer suppresses wheel zoom")
 	press(KEY_QUOTELEFT)
 	check(not game.pointer_free, "backtick relocks pointer in photo mode")
@@ -117,11 +127,15 @@ func run():
 	game.dev_set_time(world_phase)
 	game.dev_set_weather(world_weather)
 	press(KEY_T)
+	press(KEY_T)
+	press(KEY_V)
 	press(KEY_V)
 	game.save()
 	if saved_before != null:
 		check(FileAccess.open(save_path, FileAccess.READ).get_var() == saved_before, "photo preview does not overwrite save slot")
 
+	press(KEY_ESCAPE)
+	check(studio.panel == "" and game.ui.state == "photo", "Esc cancels the weather draft")
 	press(KEY_ESCAPE)
 	await frames(4)
 	check(game.ui.state == "play", "Esc exits photo mode to play")
@@ -130,6 +144,5 @@ func run():
 	check(game.pilot.first, "exiting photo mode restores first person")
 
 	print("PHOTO failures=%d" % failed)
-	game.shutdown()
-	await frames(3)
+	await game.shutdown()
 	quit(0 if failed == 0 else 1)

@@ -54,7 +54,8 @@ func check_protocol():
 	# Godot assigns RPC IDs by method name. Two identical test peers can both
 	# drift from the published table and still be able to talk to each other.
 	var script: Script = game.lan.get_script()
-	var methods = script.get_rpc_config().keys()
+	# StringName order is internal to Godot. Compare the published names alphabetically.
+	var methods = script.get_rpc_config().keys().map(func(method):return str(method))
 	methods.sort()
 	check(game.lan.PROTOCOL == 7 and methods == [
 		"admit", "confirm_departure", "deliver_chat", "deliver_voice", "open_world",

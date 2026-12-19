@@ -646,9 +646,7 @@ func safety():
 
 func orchid():
 	g.weather=0
-	g.sky.phase=.49
-	g.sky_world_phase=.49
-	g.sky.refresh()
+	g.climate.clock.set_time(.49*24.)
 	for id in ["shears","bucket","planter"]:b.add(b.stack(id))
 	await ready_at(141,-23)
 	await delay(80)
@@ -675,10 +673,10 @@ func orchid():
 	g.ui.hide()
 	var daytime_width=0.
 	for phase in [.49,.75]:
-		g.sky.phase=phase
-		g.sky_world_phase=phase
-		g.sky.refresh()
+		# The sky is refreshed from the live clock while the plant updates.
+		g.climate.clock.set_time(phase*24.)
 		await delay(40)
+		check("orchid sky follows clock at phase "+str(phase),absf(g.sky.phase-phase)<.01)
 		# Verify the live plant as well as the serialized record.
 		var visible=false
 		for key in g.record.sites:
