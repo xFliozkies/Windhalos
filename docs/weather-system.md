@@ -12,7 +12,9 @@ Select **Thunderstorm** in the photo weather wheel, then press **Tab** to adjust
 
 Half the draws strike the ground. They favor the highest of four random points and end at terrain or lake level. Another 35% arc between clouds and 10% light a cloud from within. The final 5% try to strike near the previous discharge. If that zone has moved away, a fresh ground strike takes its place. Trees and ridges can obscure bolts. Strikes never damage the traveler, plants or structures.
 
-The main thread builds one [lightning mesh](../game/sky/lightning.gd) per discharge. A separate random stream keeps the weather forecast and world placement unchanged. [The shader](../game/sky/lightning.gdshader) reveals the leader, brightens the channel and fades it with the existing flash. Between 350 and 930 m from the camera, the bright core gradually widens and brightens. Fine forks stay softer, and the sky flash and cloud glow keep their original intensity. Low quality omits fine branches and the local ground light.
+The main thread builds one [lightning mesh](../game/sky/lightning.gd) per discharge. A separate random stream keeps the weather forecast and world placement unchanged. [The shader](../game/sky/lightning.gdshader) reveals the leader, brightens the channel and fades it with the existing flash. Between 350 and 930 m from the camera, the bright core gradually widens and brightens. Fine forks stay softer. Low quality omits fine branches and the local ground light.
+
+[The sky](../game/sky/heavens.gd) darkens as storm clouds gather. Each strike briefly brightens the sky and casts blue-white light across the landscape. The pulse follows the existing bolt's timing, so freezing a photo holds the light too. Internal cloud flashes give a softer pulse. **Reduce flashes** disables both effects. [Raindrops](../game/sky/rain.gdshader) also catch sunlight, moonlight and nearby lights between strikes.
 
 ## Add or tune weather
 

@@ -1,6 +1,6 @@
 shader_type spatial;
 #include "res://sky/shelter.gdshaderinc"
-render_mode unshaded, cull_disabled, depth_draw_never;
+render_mode cull_disabled, depth_draw_never;
 #include "res://sky/wind.gdshaderinc"
 
 varying float fade;
@@ -14,7 +14,15 @@ void vertex(){
 	fade=rain_exposure(MODEL_MATRIX[3].xyz)*smoothstep(1.1,3.8,dist)*(1.-smoothstep(9.,16.,dist));
 }
 void fragment(){
+	if(fade<=0.)discard;
 	float edge=1.-smoothstep(.2,.5,abs(UV.x-.5));
-	ALBEDO=vec3(.57,.74,.91);
+	ALBEDO=vec3(.42,.49,.56);
+	EMISSION=vec3(.13,.16,.19);
+	ROUGHNESS=.32;
 	ALPHA=.43*fade*edge*(1.-smoothstep(.16,.5,abs(UV.y-.5)));
+}
+
+void light(){
+	float scatter=.32+.68*pow(abs(dot(LIGHT,VIEW)),4.);
+	DIFFUSE_LIGHT+=ALBEDO*LIGHT_COLOR*ATTENUATION*scatter/PI;
 }

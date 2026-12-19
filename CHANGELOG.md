@@ -4,6 +4,7 @@
 
 - A 30-minute day brings moving sunlight, moonlight, eight weather patterns, gusts, wet surfaces, fireflies and Celestial Mist. Slots remember conditions and visitors follow their host. Multiplayer peers need matching protocol 7 builds.
 - Lightning now follows wind-driven storm zones, even behind you. Distant bolts have brighter cores so you can spot ground strikes and cloud arcs across the valley. Clouds light up from within, and ground strikes sometimes return to the same hillside. Turning the camera leaves each strike in place. Reduce flashes hides the bolts and their light while keeping thunder audible.
+- Raindrops catch nearby lights. Lightning briefly lights the landscape and storm clouds in blue-white, even when the bolt is out of view.
 - Photo mode now previews time and weather locally. Adjust the lens and color, freeze the wind and save a clean PNG in `user://screenshots/`. Open Settings for reduced flashes and individual nature sounds.
 - Fixed time and weather shortcuts, accidental microphone toggles with Ctrl+T, and errors when resetting weather or switching photo panels mid-drag. The shortcut bar shows your assigned time and weather keys.
 

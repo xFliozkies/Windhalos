@@ -6,6 +6,7 @@ var conditions := {}
 var drift := Vector2.ZERO
 var flash := 0.0
 var lightning := preload("lightning.gd").new()
+var storm_light := DirectionalLight3D.new()
 var wind := Vector2(1,.28)
 var wet := 0.0
 var sun=DirectionalLight3D.new()
@@ -26,6 +27,11 @@ func _ready():
 	add_child(sun)
 	add_child(moon)
 	add_child(lightning)
+	storm_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	storm_light.rotation_degrees = Vector3(-65.,30.,0.)
+	storm_light.light_color = Color("ccddff")
+	storm_light.hide()
+	add_child(storm_light)
 	sun.shadow_enabled=true
 	sun.light_angular_distance=1.25
 	sun.directional_shadow_max_distance=139
@@ -154,6 +160,11 @@ func present(state, reduced_flash: bool, visual_hour := -1., origin := Vector3.Z
 	lightning.present(state.bolt, flash, state.clock.profile.flash_energy, origin, quality)
 	if state.bolt.get("internal",false): flash *= .5
 	var charged := clampf(conditions.lightning,0.,1.)
+	# Follow the same flash as the bolt, including frozen previews and reduced flashes.
+	var pulse := clampf(flash / maxf(.001,state.clock.profile.flash_energy),0.,1.)
+	storm_light.visible = pulse > 0.
+	storm_light.light_energy = 2.4*pulse*pulse
+	env.background_energy_multiplier = 1. - .46*charged + 1.55*pulse*pulse
 	sky.set_shader_parameter("charge",charged)
 	if charged > 0.:
 		# Project the world cells onto the cloud layer. This only affects the

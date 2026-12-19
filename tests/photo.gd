@@ -160,12 +160,48 @@ func shot(label: String, count := 10):
 	await frames(count)
 	game.get_viewport().get_texture().get_image().save_png(preload("res://output.gd").path("climate/"+label+".png"))
 
+func rain_lighting():
+	# A single stationary drop isolates the material from particle motion and terrain.
+	var view := SubViewport.new()
+	view.size = Vector2i(96,96)
+	view.own_world_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var eye := Camera3D.new()
+	eye.environment = Environment.new()
+	eye.environment.background_mode = Environment.BG_COLOR
+	eye.environment.background_color = Color.BLACK
+	eye.environment.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED
+	view.add_child(eye)
+	var drop := MeshInstance3D.new()
+	drop.mesh = QuadMesh.new()
+	drop.mesh.size = Vector2(.8,2.)
+	drop.material_override = game.life.rain.draw_pass_1.material.duplicate()
+	drop.material_override.set_shader_parameter("canopy_region",Vector3.ZERO)
+	drop.position.z = -4.
+	view.add_child(drop)
+	var lamp := OmniLight3D.new()
+	lamp.position.z = -2.
+	lamp.omni_range = 5.
+	lamp.light_energy = 4.
+	lamp.hide()
+	view.add_child(lamp)
+	await frames(4)
+	var dark := view.get_texture().get_image().get_pixel(48,48).get_luminance()
+	lamp.show()
+	await frames(4)
+	var lit := view.get_texture().get_image().get_pixel(48,48).get_luminance()
+	check(dark > 0. and lit > dark+.02, "raindrops catch nearby light")
+	view.queue_free()
+
 func lightning():
 	press(KEY_P)
 	var original = game.climate.snapshot()
+	var live_sky = game.sky.env.background_energy_multiplier
 	studio.choose(4)
 	await frames(35)
 	var saved_storm = studio.preview.snapshot()
+	var storm_sky = game.sky.env.background_energy_multiplier
 	var view = game.cam.transform
 	studio.preview.strike(.24)
 	var original_bolt = studio.preview.bolt.duplicate()
@@ -184,18 +220,27 @@ func lightning():
 		press(KEY_SPACE)
 		var mesh = bolt.mesh
 		var event = studio.preview.bolt
+		var lit_sky = game.sky.env.background_energy_multiplier
+		var light = game.sky.storm_light
+		check(light.is_visible_in_tree() and light.light_energy > 0., "strike illuminates the landscape")
+		check(lit_sky > storm_sky, "strike brightens the storm sky")
 		await frames(9)
 		check(bolt.visible and bolt.mesh == mesh, "freeze holds the discharge")
+		check(is_equal_approx(game.sky.env.background_energy_multiplier,lit_sky), "freeze holds the sky pulse")
 		var offset = Vector3(384.,0.,-432.)
 		bolt.present(event,.3,.38,offset,2)
 		check(bolt.mesh==mesh and (bolt.position+offset).is_equal_approx(event.end), "bolt stays anchored across world shifts")
 		game.prefs.flashes = true
 		await frames(2)
 		check(not bolt.visible and game.sky.flash == 0., "reduce flashes hides the bolt")
+		check(not light.is_visible_in_tree(), "reduce flashes suppresses landscape lighting")
+		check(is_equal_approx(game.sky.env.background_energy_multiplier,storm_sky), "reduce flashes keeps the unlit storm sky")
 		game.prefs.flashes = false
 		press(KEY_SPACE)
 		await frames(10)
 		check(not bolt.visible and studio.preview.thunder > 0., "bolt fades before thunder")
+		check(not light.is_visible_in_tree(), "landscape lighting fades before thunder")
+		check(is_equal_approx(game.sky.env.background_energy_multiplier,storm_sky), "sky pulse fades before thunder")
 		# Exercise each kind of discharge without drawing a new forecast.
 		var rng_state = studio.preview.weather.rng.state
 		for draw in [.24,.62,.91]:
@@ -221,6 +266,7 @@ func lightning():
 		check(studio.preview.snapshot()==frozen_storm,"cancel restores frozen storm and repeat area")
 	press(KEY_ESCAPE)
 	check(game.climate.snapshot() == original and not game.sky.lightning.visible, "lightning preview stays private")
+	check(is_equal_approx(game.sky.env.background_energy_multiplier,live_sky) and not game.sky.storm_light.visible, "leaving photo mode restores live lighting")
 
 func run():
 	game = load("res://main.tscn").instantiate()
@@ -385,6 +431,7 @@ func run():
 			check(studio.panel==expected and studio.preview!=game.climate,"F8 switches to private "+expected)
 			await keyboard(KEY_ESCAPE)
 			if game.ui.state=="photo": await keyboard(KEY_ESCAPE)
+	await rain_lighting()
 	await lightning()
 	print("PHOTO failures=",failed)
 	game.shutdown()
