@@ -3,12 +3,19 @@ extends Node
 # Discovery advertises the seed and whether incoming speech is wanted.
 # Voice packets add XYZ and optionally 20 ms of mono PCM16.
 signal message_received(sender:String,text:String)
+signal peer_joined(ip:String)
+signal sky_state_received(state:Dictionary)
+signal sky_event_received(event_name:String,payload:Dictionary)
 
 const PORT=49742
 const MAGIC=0x57485631
 const CHAT_ONLY=0x57485431
 const SPEAKER_OFF=0x57485331
 const CHAT=0x57484331
+const SKY_STATE=0x57485354
+const SKY_EVENT=0x57485345
+const SKY_STATE_SIZE=30
+const SKY_EVENT_SIZE=13
 const MAX_TEXT=160
 const MAX_NAME=32
 const CHAT_HEADER=9
@@ -91,6 +98,109 @@ func read_chat(ip,packet,now):
 	if sender.is_empty() or body.is_empty():return
 	peer.messages+=1
 	message_received.emit(sender,body)
+	return true
+
+func _encode_sky_state(seed_id,state:Dictionary) -> PackedByteArray:
+	var packet=PackedByteArray()
+	packet.resize(SKY_STATE_SIZE)
+	packet.encode_u32(0,SKY_STATE)
+	packet.encode_u32(4,seed_id)
+	var phase=float(state.get("phase",.37))
+	var speed=float(state.get("time_speed",1.))
+	var rain=float(state.get("rain",0.))
+	var mist=float(state.get("mist",0.))
+	var storm=float(state.get("storm",0.))
+	packet.encode_float(8,fposmod(phase,1.) if is_finite(phase) else .37)
+	packet.encode_float(12,clampf(speed,0.,20.) if is_finite(speed) else 1.)
+	packet.encode_float(16,clampf(rain,0.,1.) if is_finite(rain) else 0.)
+	packet.encode_float(20,clampf(mist,0.,1.) if is_finite(mist) else 0.)
+	packet.encode_float(24,clampf(storm,0.,1.) if is_finite(storm) else 0.)
+	var w=int(state.get("weather",-1))
+	if w not in [-1,0,1,2,3]:w=-1
+	packet.encode_s8(28,w)
+	var flags=0
+	if bool(state.get("aurora",false)):flags|=1
+	if bool(state.get("meteor_shower",false)):flags|=2
+	if bool(state.get("firefly_surge",false)):flags|=4
+	if bool(state.get("clock_running",true)):flags|=8
+	if bool(state.get("rainbow",false)):flags|=16
+	packet[29]=flags
+	return packet
+
+func send_sky_state(seed_id,state:Dictionary,target_ip=""):
+	if in_session or (session and session.active()) or not link:return
+	var packet=_encode_sky_state(seed_id,state)
+	if target_ip is String and not target_ip.is_empty():
+		if peers.has(target_ip):send_to(target_ip,packet)
+		return
+	for ip in peers:
+		if ip is String:send_to(ip,packet)
+
+func send_sky_event(seed_id,event_name:String,payload:Dictionary={},target_ip=""):
+	if in_session or (session and session.active()) or not link:return
+	var kind=1 if event_name=="shooting_star" else (2 if event_name=="lightning_strike" else 0)
+	if kind==0:return
+	var packet=PackedByteArray()
+	packet.resize(SKY_EVENT_SIZE)
+	packet.encode_u32(0,SKY_EVENT)
+	packet.encode_u32(4,seed_id)
+	packet[8]=kind
+	packet.encode_u32(9,int(payload.get("seed",0))&0xFFFFFFFF)
+	if target_ip is String and not target_ip.is_empty():
+		if peers.has(target_ip):send_to(target_ip,packet)
+		return
+	for ip in peers:
+		if ip is String:send_to(ip,packet)
+
+func read_sky_state(ip,packet:PackedByteArray,now) -> bool:
+	if in_session or (session and session.active()):return false
+	if not (ip is String) or not peers.has(ip) or packet.size()!=SKY_STATE_SIZE:return false
+	var peer=peers[ip]
+	if now>=peer.get("sky_reset_at",0):
+		peer.sky_reset_at=now+1000
+		peer.sky_packets=0
+	if peer.sky_packets>=20:return false
+	var phase=packet.decode_float(8)
+	var speed=packet.decode_float(12)
+	var rain=packet.decode_float(16)
+	var mist=packet.decode_float(20)
+	var storm=packet.decode_float(24)
+	if not (is_finite(phase) and is_finite(speed) and is_finite(rain) and is_finite(mist) and is_finite(storm)):return false
+	var w=packet.decode_s8(28)
+	if w not in [-1,0,1,2,3]:return false
+	var flags=packet[29]
+	if (flags&~0x1F)!=0:return false
+	peer.sky_packets+=1
+	peer.seen=now
+	sky_state_received.emit({
+		"phase":fposmod(phase,1.),
+		"time_speed":clampf(speed,0.,20.),
+		"rain":clampf(rain,0.,1.),
+		"mist":clampf(mist,0.,1.),
+		"storm":clampf(storm,0.,1.),
+		"weather":w,
+		"aurora":(flags&1)!=0,
+		"meteor_shower":(flags&2)!=0,
+		"firefly_surge":(flags&4)!=0,
+		"clock_running":(flags&8)!=0,
+		"rainbow":(flags&16)!=0
+	})
+	return true
+
+func read_sky_event(ip,packet:PackedByteArray,now) -> bool:
+	if in_session or (session and session.active()):return false
+	if not (ip is String) or not peers.has(ip) or packet.size()!=SKY_EVENT_SIZE:return false
+	var peer=peers[ip]
+	if now>=peer.get("sky_reset_at",0):
+		peer.sky_reset_at=now+1000
+		peer.sky_packets=0
+	if peer.sky_packets>=20:return false
+	var ev="shooting_star" if packet[8]==1 else ("lightning_strike" if packet[8]==2 else "")
+	if ev.is_empty():return false
+	var seed_val=packet.decode_u32(9)
+	peer.sky_packets+=1
+	peer.seen=now
+	sky_event_received.emit(ev,{"seed":int(seed_val)})
 	return true
 
 func listen():
@@ -216,8 +326,15 @@ func receive(ip,packet:PackedByteArray,seed_id,pos,now):
 	if kind==CHAT:
 		if ip is String:read_chat(ip,packet,now)
 		return
+	if kind==SKY_STATE:
+		if ip is String:read_sky_state(ip,packet,now)
+		return
+	if kind==SKY_EVENT:
+		if ip is String:read_sky_event(ip,packet,now)
+		return
 	if packet.size()==8 and kind in [MAGIC,CHAT_ONLY,SPEAKER_OFF]:
-		if kind==CHAT_ONLY and peers.has(ip) and peers[ip].mode!=CHAT_ONLY:forget(ip)
+		var had_peer=peers.has(ip)
+		if kind==CHAT_ONLY and had_peer and peers[ip].mode!=CHAT_ONLY:forget(ip)
 		if not peers.has(ip):
 			if peers.size()>=MAX_PEERS:return
 			peers[ip]={"seen":now,"position":Vector3.INF,"speaker":null,"mode":kind}
@@ -225,6 +342,8 @@ func receive(ip,packet:PackedByteArray,seed_id,pos,now):
 			announce(seed_id,ip)
 		peers[ip].mode=kind
 		peers[ip].seen=now
+		if not had_peer and ip is String and not in_session and not (session and session.active()):
+			peer_joined.emit(ip)
 		return
 	if kind!=MAGIC or packet.size() not in [HEADER,HEADER+FRAMES*2]:return
 	if not enabled or not peers.has(ip) or peers[ip].mode==CHAT_ONLY:return

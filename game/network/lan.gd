@@ -22,6 +22,8 @@ var visiting = false
 var leaving = false
 var departure_confirmed = false
 var guests = {}
+var dev_grants = {}
+var dev_granted = false
 var roster = {}
 var roster_pings = {}
 var deadline = 0
@@ -242,6 +244,8 @@ func close():
 	next_ping = 0
 	incoming_world.clear()
 	guests.clear()
+	dev_grants.clear()
+	dev_granted = false
 	roster.clear()
 	roster_pings.clear()
 	last_world = {}
@@ -271,13 +275,18 @@ func peer_left(id):
 
 func remove_guest(id: int):
 	if not guests.erase(id):return
+	dev_grants.erase(id)
 	clear_avatar(id)
 	rtt.erase(id)
 	ping_sent.erase(id)
 	publish_roster()
 	game.ui.say("Friend left the world")
 
+func can_rpc() -> bool:
+	return multiplayer != null and multiplayer.multiplayer_peer != null and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer)
+
 func publish_roster():
+	if not can_rpc():return
 	for id in guests:receive_roster.rpc_id(id, guests.keys())
 
 @rpc("authority", "call_remote", "reliable")
@@ -293,6 +302,7 @@ func receive_roster(ids: Array):
 		if id != 1 and not roster.has(id):clear_avatar(id)
 
 func server_left():
+	dev_granted = false
 	if leaving:
 		departure_confirmed = true
 		return
@@ -331,7 +341,8 @@ func admit(protocol: int):
 	if guests.is_empty():last_world = snapshot.duplicate(true)
 	guests[sender] = true
 	snapshot.merge({"version": 2, "generator": game.record.get("generator", "atlas"),
-		"time": game.climate.clock.hours()/24., "environment": game.climate.snapshot(), "elapsed": game.record.elapsed,
+		"time": game.sky.phase, "elapsed": game.record.elapsed,
+		"sky_state": game.dev_sky_state(),
 		"areas": ["Sunlake Grove"], "location": [2., 9., -.113, 0.]})
 	if invite:send_rtc_world([sender], {"seed": game.code, "snapshot": snapshot})
 	else:open_world.rpc_id(sender, game.code, snapshot)
@@ -348,6 +359,7 @@ func refuse():
 @rpc("authority", "call_remote", "reliable")
 func open_world(seed: int, snapshot: Dictionary):
 	if not joining:return
+	dev_granted = false
 	if not game.enter_visit(seed, snapshot):
 		close()
 		game.ui.say("The host's world version is unsupported", 8.)
@@ -385,6 +397,95 @@ func rtc_world_part(part: PackedByteArray, last: bool):
 func update_world(state: Dictionary, elapsed: float):
 	if visiting:game.apply_lan_world(state, elapsed)
 
+func grant_dev_access(id: int, granted: bool):
+	if not hosting or not guests.has(id):return
+	if granted:dev_grants[id] = true
+	else:dev_grants.erase(id)
+	if can_rpc():set_dev_access.rpc_id(id, granted)
+
+func revoke_all_dev_access():
+	if hosting and can_rpc():
+		for id in dev_grants.keys():
+			if guests.has(id):set_dev_access.rpc_id(id, false)
+	dev_grants.clear()
+
+func guest_has_dev_access(id: int) -> bool:
+	return hosting and guests.has(id) and bool(dev_grants.get(id, false))
+
+@rpc("authority", "call_remote", "reliable")
+func set_dev_access(granted: bool):
+	if not visiting:return
+	dev_granted = bool(granted)
+	if game and game.ui:
+		if not dev_granted and game.ui.state in ["devtool", "devtool_guests"]:
+			game.ui.page("photo" if game.ui.previous == "photo" else "play")
+		elif game.ui.state == "pause" and game.ui.has_method("refresh_pause_rows"):
+			game.ui.refresh_pause_rows()
+		game.ui.say("Host granted sky controls for this session" if dev_granted else "Host revoked sky controls")
+
+func broadcast_sky_state():
+	if not hosting or not game or not can_rpc():return
+	var state = game.dev_sky_state()
+	for id in guests:sync_sky_state.rpc_id(id, state)
+
+func broadcast_sky_event(event_name: String, payload: Dictionary = {}):
+	if not hosting or not can_rpc():return
+	for id in guests:sync_sky_event.rpc_id(id, event_name, payload)
+
+func send_dev_action(action: String, payload: Dictionary = {}):
+	if visiting and dev_granted and can_rpc():
+		request_dev_action.rpc_id(1, action, payload)
+
+@rpc("authority", "call_remote", "reliable")
+func sync_sky_state(state: Dictionary):
+	if visiting and game and state is Dictionary:
+		game.apply_lan_sky_state(state)
+
+@rpc("authority", "call_remote", "reliable")
+func sync_sky_event(event_name: String, payload: Dictionary = {}):
+	if visiting and game and payload is Dictionary:
+		game.apply_lan_sky_event(event_name, payload)
+
+@rpc("any_peer", "call_remote", "reliable")
+func request_dev_action(action: String, payload: Dictionary = {}):
+	var sender = multiplayer.get_remote_sender_id()
+	_handle_dev_action(sender, action, payload)
+
+func _handle_dev_action(sender: int, action: String, payload: Dictionary) -> bool:
+	if not hosting or not guests.has(sender) or not bool(dev_grants.get(sender, false)):return false
+	if not game or not (payload is Dictionary):return false
+	match action:
+		"set_time":
+			var val = payload.get("phase")
+			if not (val is float or val is int) or not is_finite(float(val)):return false
+			return game.dev_set_time(float(val))
+		"step_time":
+			var val = payload.get("delta")
+			if not (val is float or val is int) or not is_finite(float(val)):return false
+			return game.dev_step_time(clampf(float(val), -1., 1.))
+		"set_time_speed":
+			var val = payload.get("speed")
+			if not (val is float or val is int) or not is_finite(float(val)):return false
+			return game.dev_set_time_speed(clampf(float(val), 0., 20.))
+		"set_weather":
+			var val = payload.get("weather")
+			if not (val is int or (val is float and is_finite(val) and float(int(val)) == val)):return false
+			var w = int(val)
+			if w not in [-1, 0, 1, 2, 3]:return false
+			return game.dev_set_weather(w)
+		"shooting_star":
+			return game.dev_trigger_shooting_star()
+		"lightning_strike":
+			return game.dev_trigger_lightning()
+		"toggle_event":
+			var ev = payload.get("event")
+			if not (ev is String) or ev not in ["aurora", "meteor_shower", "firefly_surge", "rainbow"]:return false
+			if payload.has("enabled") and not (payload.enabled is bool):return false
+			return game.dev_toggle_event(ev, payload.get("enabled", null))
+		"reset_sky":
+			return game.dev_reset_sky()
+	return false
+
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
 func travel(pose: Array):
 	var sender = multiplayer.get_remote_sender_id()
@@ -417,12 +518,6 @@ func ping_reply(stamp: int):
 		rtt[sender] = Time.get_ticks_msec() - stamp
 		ping_sent.erase(sender)
 
-@rpc("authority", "call_remote", "unreliable_ordered", 0)
-func sync_sky(snapshot: Dictionary, running: bool):
-	if visiting:
-		game.climate.receive(snapshot)
-		game.remote_running = running
-
 func tick(dt: float):
 	if leaving:return
 	if joining and Time.get_ticks_msec() >= deadline:connection_failed()
@@ -440,17 +535,8 @@ func tick(dt: float):
 			for id in ids:values[id] = peer_ping(id)
 			for id in ids:receive_pings.rpc_id(id, values)
 	if game.ui.state == "loading":return
-	send_in -= dt
 	if hosting:
 		check_in -= dt
-		# A bolt lasts less than one weather interval. Send its onset and
-		# repeat the fading state at pose cadence in case a datagram is lost.
-		var flash = game.climate.flash
-		var running = game.ui.state in ["play","photo"]
-		var discharge = running and flash>0. and (send_in<=0. or flash==game.climate.clock.profile.flash_energy)
-		if check_in <= 0. or discharge:
-			var climate = game.climate.packet()
-			for id in ids:sync_sky.rpc_id(id,climate,running)
 		if check_in <= 0.:
 			check_in = 1.
 			var state = shared_world()
@@ -462,6 +548,8 @@ func tick(dt: float):
 				for id in ids:update_world.rpc_id(id, update, game.record.elapsed)
 			if not hosting:return
 			if changed:last_world = state.duplicate(true)
+			broadcast_sky_state()
+	send_in -= dt
 	if send_in <= 0.:
 		send_in = .05
 		var model = game.pilot.model

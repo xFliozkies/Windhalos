@@ -1,25 +1,27 @@
 shader_type spatial;
-#include "res://sky/shelter.gdshaderinc"
 render_mode cull_disabled, depth_draw_never;
-#include "res://sky/wind.gdshaderinc"
+#include "res://sky/shelter.gdshaderinc"
+varying vec3 world_position;
+varying float drop_seed;
 
-varying float fade;
 void vertex(){
-	vec3 center=(VIEW_MATRIX*MODEL_MATRIX[3]).xyz;
-	vec3 velocity=mat3(VIEW_MATRIX)*(BREEZE*.18-vec3(0.,1.,0.));
-	vec2 axis=normalize(velocity.xy+vec2(.0001));
-	vec2 side=vec2(-axis.y,axis.x);
-	MODELVIEW_MATRIX=mat4(vec4(side,0.,0.),vec4(axis,0.,0.),vec4(0.,0.,1.,0.),vec4(center,1.));
-	float dist=length(center);
-	fade=rain_exposure(MODEL_MATRIX[3].xyz)*smoothstep(1.1,3.8,dist)*(1.-smoothstep(9.,16.,dist));
+	world_position=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	drop_seed=fract(sin(float(INSTANCE_ID)*12.9898+78.233)*43758.5453);
 }
+
 void fragment(){
-	if(fade<=0.)discard;
-	float edge=1.-smoothstep(.2,.5,abs(UV.x-.5));
-	ALBEDO=vec3(.42,.49,.56);
-	EMISSION=vec3(.13,.16,.19);
+	float exposure=rain_exposure(world_position);
+	if(exposure<=0.)discard;
+	float edge=abs(UV.x*2.-1.);
+	float body=1.-smoothstep(.0,1.,edge);
+	float ends=smoothstep(0.,.28,UV.y)*(1.-smoothstep(.66,1.,UV.y));
+	float dist=length(VERTEX);
+	float distance_fade=smoothstep(.9,3.0,dist)*(1.-smoothstep(18.,32.,dist));
+	float tone=mix(.62,1.15,drop_seed);
+	ALBEDO=vec3(.50,.58,.66)*tone;
+	EMISSION=vec3(.075,.095,.115)*tone;
 	ROUGHNESS=.32;
-	ALPHA=.43*fade*edge*(1.-smoothstep(.16,.5,abs(UV.y-.5)));
+	ALPHA=.30*tone*body*ends*distance_fade*exposure;
 }
 
 void light(){

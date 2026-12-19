@@ -2,11 +2,15 @@
 
 ## Unreleased
 
-- A 30-minute day brings moving sunlight, moonlight, eight weather patterns, gusts, wet surfaces, fireflies and Celestial Mist. Slots remember conditions and visitors follow their host. Multiplayer peers need matching protocol 7 builds.
-- Lightning now follows wind-driven storm zones, even behind you. Distant bolts have brighter cores so you can spot ground strikes and cloud arcs across the valley. Clouds light up from within, and ground strikes sometimes return to the same hillside. Turning the camera leaves each strike in place. Reduce flashes hides the bolts and their light while keeping thunder audible.
-- Raindrops catch nearby lights. Lightning briefly lights the landscape and storm clouds in blue-white, even when the bolt is out of view.
-- Photo mode now previews time and weather locally. Adjust the lens and color, freeze the wind and save a clean PNG in `user://screenshots/`. Open Settings for reduced flashes and individual nature sounds.
-- Fixed time and weather shortcuts, accidental microphone toggles with Ctrl+T, and errors when resetting weather or switching photo panels mid-drag. The shortcut bar shows your assigned time and weather keys.
+- Host-only Sky & Weather dev-tool (F8) with temporary session-only guest grants, live At Rest UI, local Photo Mode time/weather preview, Shooting Star, Lightning Strike, Meteor Shower, Aurora Veil, Firefly Drift, and physically-grounded post-rain Rainbow events.
+
+- Tree canopies shelter the ground and water beneath them during rain and thunderstorms. Falling drops catch nearby lights.
+
+- Rain and thunderstorm drops move more smoothly, and lake ripples spread and fade gradually.
+
+- Dense clouds hide stars, while thin clouds catch a soft glow around the sun and moon.
+
+- Thunderstorms bring heavier rain, branching lightning and delayed thunder.
 
 - Felled trees creak and accelerate as they tip away from the traveler. Branches rustle and bend before the trunk lands. Five logs settle along the ground and can be collected together. Wind, tree size, slopes and obstacles affect the fall. Reduced motion turns off the shudder, bounce and camera shake.
 - Newly cut stumps match the original trunk's width and orientation, including after reloading a world.

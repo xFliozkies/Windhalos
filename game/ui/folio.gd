@@ -30,6 +30,10 @@ var wide=1600.
 var highlight=0.
 var heights=900.
 const PRESETS=["Low","Medium","High","Ultra","Cinematic"]
+const DEV_PRESETS=[["Dawn",.255],["Morning",.37],["Noon",.50],["Golden",.68],["Dusk",.735],["Night",.02]]
+const DEV_SPEEDS=[["Paused",0.],["Normal",1.],["Fast",6.],["Rapid",20.]]
+const DEV_WEATHERS=[-1,0,1,2,3]
+var dev_guest_ids=[]
 
 func _ready():
 	add_child(chat)
@@ -66,12 +70,86 @@ func say(t,d=3.6):
 	message=t
 	life=d
 
+func dev_preset_index() -> int:
+	var p=fposmod(float(game.dev_sky_state().phase),1.)
+	var best=0
+	var dist=2.
+	for i in DEV_PRESETS.size():
+		var d=absf(p-DEV_PRESETS[i][1])
+		d=minf(d,1.-d)
+		if d<dist:
+			dist=d
+			best=i
+	return best
+
+func dev_speed_index() -> int:
+	var sp=float(game.dev_sky_state().time_speed)
+	var best=0
+	var dist=1e9
+	for i in DEV_SPEEDS.size():
+		var d=absf(sp-DEV_SPEEDS[i][1])
+		if d<dist:
+			dist=d
+			best=i
+	return best
+
+func dev_guest_summary() -> String:
+	var ids=game.lan.guests.keys()
+	if ids.is_empty():return "None"
+	var n=0
+	for id in ids:
+		if game.lan.guest_has_dev_access(id):n+=1
+	return "%d / %d"%[n,ids.size()]
+
+func refresh_pause_rows():
+	top=382.
+	gap=61.
+	rows=["Resume","Field journal","Photo mode","Settings","Return to grove","Save & leave"]
+	if game.benchmark:rows[5]="Leave benchmark"
+	elif game.lan.visiting:
+		rows=["Resume","Field journal","Photo mode","Settings","Leave world"]
+	else:rows.append("Multiplayer" if game.lan.hosting else "Host world")
+	if not game.benchmark:
+		gap=50.
+		rows.append("Nearby voice")
+	if game.can_use_devtool():
+		rows.append("Sky & weather")
+		if rows.size()>8:
+			top=372.
+			gap=45.
+	index=clampi(index,0,rows.size()-1)
+	highlight=minf(highlight,float(rows.size()-1))
+	queue_redraw()
+
+func refresh_devtool_rows():
+	rows=["Time of day","Time preset","Time flow","Weather","Shooting star","Lightning strike","Meteor shower","Aurora veil","Firefly drift","Rainbow","Reset to natural"]
+	if game.is_devtool_host() and game.lan.hosting:rows.append("Guest access")
+	rows.append("Back")
+	top=270. if rows.size()>=13 else 280.
+	gap=39. if rows.size()>=13 else 40.
+	index=clampi(index,0,rows.size()-1)
+
+func refresh_devtool_guests():
+	dev_guest_ids=game.lan.guests.keys()
+	dev_guest_ids.sort()
+	rows=[]
+	for i in dev_guest_ids.size():rows.append("Guest %d"%(i+1))
+	if not dev_guest_ids.is_empty():rows.append("Revoke all")
+	rows.append("Back")
+	top=352. if dev_guest_ids.is_empty() else 304.
+	gap=45.
+	index=clampi(index,0,rows.size()-1)
+
 func page(p):
 	if state=="pause" and p!="pause":game.remap=-1
 	if p!="play":close_chat()
 	if p in ["loading","title"]:messages.clear()
-	if (game.voice.link or game.voice.open_mic or game.voice.in_session) and p!="play":game.voice.suspend()
+	if p in ["play","photo","devtool","devtool_guests"]:
+		if p!="play" and game.voice.open_mic:game.voice.mute_mic()
+	elif game.voice.link or game.voice.open_mic or game.voice.in_session:
+		game.voice.suspend()
 	if state!="nature" and p in ["settings","journal","seed","join","host"]:previous=state
+	elif p=="devtool" and state in ["play","pause","photo"]:previous=state
 	if state=="join" and p!="join" and game.lan.joining and p!="loading":game.lan.close()
 	lan_address.visible=p=="join"
 	state=p
@@ -91,14 +169,7 @@ func page(p):
 			for s in seed_names:rows.append("Seed   "+s)
 			gap=51.
 		"pause":
-			rows=["Resume","Field journal","Photo mode","Settings","Return to grove","Save & leave"]
-			if game.benchmark:rows[5]="Leave benchmark"
-			elif game.lan.visiting:
-				rows=["Resume","Field journal","Photo mode","Settings","Leave world"]
-			else:rows.append("Multiplayer" if game.lan.hosting else "Host world")
-			if not game.benchmark:
-				gap=50.
-				rows.append("Nearby voice")
+			refresh_pause_rows()
 		"voice":
 			top=420.
 			rows=["Disable nearby voice" if game.voice.enabled else "Enable nearby voice","Back"]
@@ -119,11 +190,17 @@ func page(p):
 		"journal":
 			top=764.
 			rows=["Back"]
+		"devtool":
+			top=282.
+			gap=42.
+			refresh_devtool_rows()
+		"devtool_guests":
+			refresh_devtool_guests()
 		_:rows=[]
 	highlight=index
 	queue_redraw()
 
-func activate(dir=1):
+func activate(dir=1,adjust_only=false):
 	match state:
 		"title":
 			match index:
@@ -147,9 +224,14 @@ func activate(dir=1):
 					if game.lan.visiting:page("voice")
 					else:game.leave()
 				6:
-					if not game.lan.hosting and game.lan.Invite.service_url().is_empty():game.lan.host()
-					page("host")
+					if game.lan.visiting:
+						if game.can_use_devtool():page("devtool")
+					else:
+						if not game.lan.hosting and game.lan.Invite.service_url().is_empty():game.lan.host()
+						page("host")
 				7:page("voice")
+				8:
+					if game.can_use_devtool():page("devtool")
 		"voice":
 			if index==1:page("pause")
 			else:
@@ -198,6 +280,41 @@ func activate(dir=1):
 				2:page(previous)
 				_:game.enter(seed_names[index-3].to_int())
 		"journal":page(previous)
+		"devtool":
+			var label=rows[index] if index>=0 and index<rows.size() else ""
+			match label:
+				"Time of day":game.dev_step_time(dir*(1./48.))
+				"Time preset":game.dev_set_time(DEV_PRESETS[posmod(dev_preset_index()+dir,DEV_PRESETS.size())][1])
+				"Time flow":game.dev_set_time_speed(DEV_SPEEDS[posmod(dev_speed_index()+dir,DEV_SPEEDS.size())][1])
+				"Weather":
+					var cur=DEV_WEATHERS.find(game.weather)
+					if cur<0:cur=0
+					game.dev_set_weather(DEV_WEATHERS[posmod(cur+dir,DEV_WEATHERS.size())])
+				"Shooting star":
+					if not adjust_only and game.dev_trigger_shooting_star():say("Shooting star launched",2.4)
+				"Lightning strike":
+					if not adjust_only and game.dev_trigger_lightning():say("Lightning strike",2.4)
+				"Meteor shower":game.dev_toggle_event("meteor_shower")
+				"Aurora veil":game.dev_toggle_event("aurora")
+				"Firefly drift":game.dev_toggle_event("firefly_surge")
+				"Rainbow":game.dev_toggle_event("rainbow")
+				"Reset to natural":
+					if not adjust_only and game.dev_reset_sky():say("Sky restored to natural",2.4)
+				"Guest access":
+					if not adjust_only:page("devtool_guests")
+				"Back":
+					if not adjust_only:page(previous)
+		"devtool_guests":
+			if index<dev_guest_ids.size():
+				var id=dev_guest_ids[index]
+				game.lan.grant_dev_access(id,not game.lan.guest_has_dev_access(id))
+			elif not adjust_only:
+				var label=rows[index] if index>=0 and index<rows.size() else ""
+				if label=="Revoke all":
+					game.lan.revoke_all_dev_access()
+					say("All guest access revoked",2.4)
+				elif label=="Back":
+					page("devtool")
 
 func handle(e):
 	if state=="journal" and e is InputEventKey and e.pressed and e.keycode==KEY_M:
@@ -209,10 +326,14 @@ func handle(e):
 	if e is InputEventMouseMotion or e is InputEventMouseButton:
 		var pos=e.position/zoom-margin
 		var i=roundi((pos.y-top)/gap)
-		if pos.x>=74 and pos.x<=611 and i>=0 and i<rows.size():
+		var max_x=640. if state in ["devtool","devtool_guests"] else 611.
+		if pos.x>=74 and pos.x<=max_x and i>=0 and i<rows.size():
 			index=i
 			if e is InputEventMouseButton and e.pressed:
-				if e.button_index in [1,4,5]:activate(-1 if e.button_index==5 or (state in ["settings","nature"] and pos.x<449) else 1)
+				if e.button_index in [1,4,5]:
+					var wheel=e.button_index in [4,5]
+					var dir=-1 if e.button_index==5 or (state in ["settings","nature"] and pos.x<449) or (state=="devtool" and e.button_index==1 and pos.x>=370 and pos.x<505) else 1
+					activate(dir,wheel and state in ["devtool","devtool_guests"])
 	if e is InputEventKey and e.pressed:
 		match e.keycode:
 			KEY_UP,KEY_W:index=posmod(index-1,rows.size())
@@ -220,10 +341,14 @@ func handle(e):
 			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:activate()
 			KEY_LEFT,KEY_RIGHT:
 				if state in ["settings","nature"]:activate(1 if e.keycode==KEY_RIGHT else -1)
+				elif state in ["devtool","devtool_guests"]:activate(1 if e.keycode==KEY_RIGHT else -1,true)
+			KEY_A,KEY_D:
+				if state in ["devtool","devtool_guests"]:activate(1 if e.keycode==KEY_D else -1,true)
 			KEY_ESCAPE:
 				if state=="pause":page("play")
 				elif state=="nature":page("settings")
 				elif state=="voice":page("pause")
+				elif state=="devtool_guests":page("devtool")
 				elif state!="title":page(previous)
 			_:
 				if state=="seed":
@@ -260,8 +385,23 @@ func _process(dt):
 	if state=="host":
 		rows[0]="Stop hosting" if game.lan.hosting else "Start direct hosting"
 		rows[2]="Copy invite code" if game.lan.invite and not game.lan.invite.code.is_empty() else "Host by code"
+	elif state=="pause":
+		var want_dev=game.can_use_devtool()
+		if want_dev!=("Sky & weather" in rows):refresh_pause_rows()
+	elif state=="devtool":
+		if not game.can_use_devtool():page("photo" if previous=="photo" else "play")
+		else:
+			var want_guests=game.is_devtool_host() and game.lan.hosting
+			if want_guests!=("Guest access" in rows):refresh_devtool_rows()
+	elif state=="devtool_guests":
+		if not (game.is_devtool_host() and game.lan.hosting):
+			page("devtool" if game.can_use_devtool() else ("photo" if previous=="photo" else "play"))
+		else:
+			var ids=game.lan.guests.keys()
+			ids.sort()
+			if ids!=dev_guest_ids:refresh_devtool_guests()
 	highlight=lerpf(highlight,float(index),1.-exp(-dt*19.))
-	if state in ["play","photo"]:life=maxf(0.,life-dt)
+	if state in ["play","photo","devtool","devtool_guests"]:life=maxf(0.,life-dt)
 	queue_redraw()
 func close_chat():
 	chat.release_focus()
@@ -362,6 +502,11 @@ func mic_badge():
 		line(0,19,0,31,color,width)
 	draw_set_transform(margin*zoom,0,Vector2.ONE*zoom)
 
+func photo_hud_text() -> String:
+	var text="PHOTO    /    O   Orbit    WASD   Move    QE   Rise    Wheel   Lens    T   Time    V   Weather"
+	if game and game.can_use_devtool():text+="    F8   Sky"
+	return text+"    C   Traveler    H   HUD    Enter   Capture    Esc   Back"
+
 func _draw():
 	if not game or state=="photo":return
 	zoom=minf(size.x/1600.,size.y/900.)
@@ -389,6 +534,10 @@ func _draw():
 			mic_badge()
 		if not show_hud:
 			if chat.visible:draw_chat()
+			return
+		if state=="photo":
+			if life>0:txt(message,mid,785,20,gold,false,true)
+			txt(photo_hud_text(),mid,842,18,cream,false,true)
 			return
 		var loc=game.pilot.position
 		var target=game.work.tracked
@@ -432,6 +581,18 @@ func _draw():
 		diamond(352,157,3,gold,true)
 		txt("Windhalos" if state=="title" else "At Rest",87,283,88,cream,true)
 		txt("T H E    S U N K E N    H I G H L A N D S" if state=="title" else game.area.to_upper(),98,322,16,gold)
+	elif state in ["devtool","devtool_guests"]:
+		crest(128,92,24)
+		line(174,92,312,92,Color(gold,.72))
+		diamond(318,92,3,gold,true)
+		txt("Sky & Weather" if state=="devtool" else "Guest Access",87,192,62,cream,true)
+		txt("H O S T    C O N T R O L S" if game.is_devtool_host() else "T E M P O R A R Y    A C C E S S",92,224,15,gold)
+		if state=="devtool":
+			txt(game.dev_time_text()+"  ·  "+game.dev_weather_name(),92,256,17,quiet)
+		else:
+			txt("Guest access is temporary and clears automatically when they leave.",92,256,17,quiet)
+			if dev_guest_ids.is_empty():
+				txt("No friends connected right now",92,304,20,cream)
 	else:
 		crest(119,97,19)
 		txt("W I N D H A L O S",172,103,17,gold)
@@ -489,6 +650,8 @@ func _draw():
 				txt("Cache %s    E %d     N %d"%[k.substr(4),a.x,-a.z],922,607+32*n,19,gold if k==r.track else cream)
 				n+=1
 	var settings=state=="settings"
+	var dev_page=state in ["devtool","devtool_guests"]
+	var sky_st=game.dev_sky_state() if state=="devtool" else {}
 	var p=game.prefs
 	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off","On" if p.flashes else "Off"]
 	var y=top+gap*highlight
@@ -498,12 +661,42 @@ func _draw():
 		var sel=i==index
 		var c=gold if sel else cream
 		var row=top+i*gap
-		txt(rows[i],138 if sel else 132,row+8,24 if settings else 26,c)
+		txt(rows[i],138 if sel else 132,row+8,22 if dev_page else (24 if settings else 26),c)
 		if state=="nature" and i<6:txt(str(p.mix.values()[i])+"%",482,row+8,21,c,false,true)
-		if settings and i<9:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
+		elif settings and i<9:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
+		elif state=="devtool":
+			var val=""
+			var arrows=true
+			match rows[i]:
+				"Time of day":val=game.dev_time_text()
+				"Time preset":val=DEV_PRESETS[dev_preset_index()][0]
+				"Time flow":val=DEV_SPEEDS[dev_speed_index()][0]
+				"Weather":val=game.dev_weather_name()
+				"Shooting star":
+					val="Launch"
+					arrows=false
+				"Lightning strike":
+					val="Strike"
+					arrows=false
+				"Meteor shower":val="On" if sky_st.get("meteor_shower",false) else "Off"
+				"Aurora veil":val="On" if sky_st.get("aurora",false) else "Off"
+				"Firefly drift":val="On" if sky_st.get("firefly_surge",false) else "Off"
+				"Rainbow":val="Active" if sky_st.get("rainbow",false) else "Off"
+				"Guest access":
+					val=dev_guest_summary()
+					arrows=false
+			if val!="":
+				var vc=c if arrows or sel else quiet
+				txt(("‹    "+val+"    ›") if arrows else val,505,row+8,19,vc,false,true)
+		elif state=="devtool_guests" and i<dev_guest_ids.size():
+			var granted=game.lan.guest_has_dev_access(dev_guest_ids[i])
+			txt("‹    "+("Temporary" if granted else "Off")+"    ›",505,row+8,19,c,false,true)
 	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
+	if dev_page and life>0:txt(message,92,812,17,Color(gold,minf(life*1.7,1.)))
 	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else "")
 	if state=="join":help="Enter    Join         Esc    Back"
+	elif state=="devtool":help="↑ ↓    Select         ← →    Adjust         Enter    Trigger         F8 / Esc    Close"
+	elif state=="devtool_guests":help="↑ ↓    Select         ← → / Enter    Toggle         Esc    Back"
 	txt(help,97,850,17,quiet)
 
 func player_list_visible() -> bool:

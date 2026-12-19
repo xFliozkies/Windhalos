@@ -30,8 +30,7 @@ func update(game,dt):
 				nearby[transform]=tree.mm.mesh
 	for key in game.work.placed:
 		if game.record.sites.has(key) and game.record.sites[key].kind.ends_with("sapling"):
-			var plant=game.work.placed[key].get_node_or_null("Crown")
-			if not plant:continue
+			var plant=game.work.placed[key].get_child(0)
 			nearby[plant.global_transform]=plant.mesh
 	if nearby==trees and center==next_center:return
 	trees=nearby
@@ -40,7 +39,6 @@ func update(game,dt):
 	var crowns=[]
 	for transform:Transform3D in trees:
 		var scale:=transform.basis.x.length()
-		if not trees[transform].has_meta("canopy"):continue
 		for cluster:Vector4 in trees[transform].get_meta("canopy"):
 			var p:=transform*Vector3(cluster.x,cluster.y,cluster.z)
 			var radius:=cluster.w*scale
