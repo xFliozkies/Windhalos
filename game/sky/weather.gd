@@ -4,7 +4,6 @@ signal changed(id: String)
 signal transition_started(id: String)
 signal transition_finished(id: String)
 signal intensity_changed(level: float)
-signal lightning_triggered(distance: float)
 
 const PRESETS := {
 	"clear": preload("weather/clear.tres"),
@@ -108,7 +107,9 @@ func interpolate(dt: float):
 func dry(dt: float):
 	wet = move_toward(wet,values.wetness,dt*(.14 if values.wetness > wet else .012))
 
-func tick(delta: float, phase: String):
+# Return the frame's discharge draw so climate can place it after cloud motion.
+func tick(delta: float, phase: String) -> float:
+	var draw := -1.
 	while delta > 0:
 		var dt := minf(delta,remaining) if automatic else delta
 		interpolate(dt)
@@ -116,7 +117,7 @@ func tick(delta: float, phase: String):
 		lightning_in -= dt*values.lightning/60.
 		if lightning_in <= 0:
 			lightning_in = rng.randf_range(.6,1.45)
-			lightning_triggered.emit(rng.randf_range(320,1450))
+			draw = rng.randf()
 		delta -= dt
 		if automatic:
 			remaining -= dt
@@ -125,6 +126,7 @@ func tick(delta: float, phase: String):
 				rng.randf()
 				if not choose(key,PRESETS[key].transition):
 					automatic = false
+	return draw
 
 const FIELDS := ["id","remaining","intensity","progress","duration","wet","source","target","automatic","lightning_in"]
 

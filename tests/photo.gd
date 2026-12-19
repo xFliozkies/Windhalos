@@ -160,6 +160,68 @@ func shot(label: String, count := 10):
 	await frames(count)
 	game.get_viewport().get_texture().get_image().save_png(preload("res://output.gd").path("climate/"+label+".png"))
 
+func lightning():
+	press(KEY_P)
+	var original = game.climate.snapshot()
+	studio.choose(4)
+	await frames(35)
+	var saved_storm = studio.preview.snapshot()
+	var view = game.cam.transform
+	studio.preview.strike(.24)
+	var original_bolt = studio.preview.bolt.duplicate()
+	studio.preview.restore(saved_storm)
+	game.cam.rotate_y(PI)
+	game.cam.position += Vector3(20.,9.,-10.)
+	studio.preview.strike(.24)
+	check(studio.preview.bolt==original_bolt, "turning and moving the photo camera cannot steer a strike")
+	game.cam.transform = view
+	studio.preview.restore(saved_storm)
+	studio.preview.weather.lightning_in = .0001
+	await frames(2)
+	var bolt = game.sky.get_node_or_null("Lightning")
+	check(bolt != null and bolt.visible and bolt.mesh != null, "storm flash draws a bolt")
+	if bolt:
+		press(KEY_SPACE)
+		var mesh = bolt.mesh
+		var event = studio.preview.bolt
+		await frames(9)
+		check(bolt.visible and bolt.mesh == mesh, "freeze holds the discharge")
+		var offset = Vector3(384.,0.,-432.)
+		bolt.present(event,.3,.38,offset,2)
+		check(bolt.mesh==mesh and (bolt.position+offset).is_equal_approx(event.end), "bolt stays anchored across world shifts")
+		game.prefs.flashes = true
+		await frames(2)
+		check(not bolt.visible and game.sky.flash == 0., "reduce flashes hides the bolt")
+		game.prefs.flashes = false
+		press(KEY_SPACE)
+		await frames(10)
+		check(not bolt.visible and studio.preview.thunder > 0., "bolt fades before thunder")
+		# Exercise each kind of discharge without drawing a new forecast.
+		var rng_state = studio.preview.weather.rng.state
+		for draw in [.24,.62,.91]:
+			studio.preview.strike(draw)
+			await frames(2)
+			var path = studio.preview.bolt
+			var ground = maxf(0.,game.world.field.height(path.end.x,path.end.z))
+			if draw==.24:
+				check(path.ground and is_equal_approx(path.end.y,ground) and bolt.contact.is_visible_in_tree(), "ground strike reaches terrain and lights contact")
+			elif draw==.91:
+				check(path.internal and not bolt.contact.is_visible_in_tree() and bolt.mesh.surface_get_array_len(0)==12, "internal flash lights cloud without an exposed channel")
+			else:
+				check(not path.ground and path.end.y>ground and path.start.y>ground and not bolt.contact.is_visible_in_tree(), "cloud discharge stays aloft")
+			check(bolt.visible and bolt.mesh.get_surface_count()==1, "one mesh per discharge")
+		check(studio.preview.weather.rng.state==rng_state, "bolts preserve weather random draws")
+		press(KEY_SPACE)
+		var frozen_storm = studio.preview.snapshot()
+		press(KEY_V)
+		press(KEY_R)
+		await frames(2)
+		check(studio.preview.frozen and studio.preview.bolt.is_empty() and not bolt.visible and studio.preview.drift==game.climate.drift and studio.preview.zones.previous==game.climate.zones.previous, "weather reset clears a frozen private flash and restores live cloud drift")
+		press(KEY_ESCAPE)
+		check(studio.preview.snapshot()==frozen_storm,"cancel restores frozen storm and repeat area")
+	press(KEY_ESCAPE)
+	check(game.climate.snapshot() == original and not game.sky.lightning.visible, "lightning preview stays private")
+
 func run():
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -323,5 +385,6 @@ func run():
 			check(studio.panel==expected and studio.preview!=game.climate,"F8 switches to private "+expected)
 			await keyboard(KEY_ESCAPE)
 			if game.ui.state=="photo": await keyboard(KEY_ESCAPE)
+	await lightning()
 	print("PHOTO failures=",failed)
 	game.shutdown()

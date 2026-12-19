@@ -4,6 +4,16 @@
 
 `choose(id, seconds)` enforces the graph. `force(id, seconds)` is for previews and debugging. A change snapshots the visible sample and blends toward a new target with smoothstep. An interrupted transition starts from the current sample. Wetness follows a separate rate limiter to keep surfaces damp after a shower. Storm frequency is flashes per minute with a randomized interval. Thunder follows the simulated distance at 343 m/s. **Settings → Reduce flashes** suppresses the light pulse. **Settings → Nature sounds** adjusts wind, water, rain, birds, thunder and mist relative to Ambience.
 
+## Lightning
+
+Select **Thunderstorm** in the photo weather wheel, then press **Tab** to adjust **Flashes / min**. The preset averages about three strikes a minute. Set the rate to zero to stop new strikes. **Space** freezes a bolt during a private preview. **Reduce flashes** hides the bolt, its glow and its ground light along with the sky flash. Thunder still follows the strike.
+
+[Storm zones](../game/sky/storm_zones.gd) are 300 m in radius. The world seed sets their initial positions and the wind carries them with the clouds. Each discharge samples a zone whose center is within 1,130 m of the traveler or multiplayer host. Strikes can happen behind you. Turning, zooming or flying the photo camera never redirects one. Thunder is delayed by the distance from the traveler to the ground contact or the middle of a cloud discharge.
+
+Half the draws strike the ground. They favor the highest of four random points and end at terrain or lake level. Another 35% arc between clouds and 10% light a cloud from within. The final 5% try to strike near the previous discharge. If that zone has moved away, a fresh ground strike takes its place. Trees and ridges can obscure bolts. Strikes never damage the traveler, plants or structures.
+
+The main thread builds one [lightning mesh](../game/sky/lightning.gd) per discharge. A separate random stream keeps the weather forecast and world placement unchanged. [The shader](../game/sky/lightning.gdshader) reveals the leader, brightens the channel and fades it with the existing flash. Between 350 and 930 m from the camera, the bright core gradually widens and brightens. Fine forks stay softer, and the sky flash and cloud glow keep their original intensity. Low quality omits fine branches and the local ground light.
+
 ## Add or tune weather
 
 1. Duplicate a resource under [weather](../game/sky/weather/). Give it a unique ID, icon and short title. Choose positive minimum and maximum durations. The default blend lasts 22 seconds. Keep normalized coverage, density, wetness, rain and particle amounts between 0 and 1.

@@ -203,9 +203,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	sheltered=false
 	climate.clock.seconds=record.time*86400.
 	climate.restore(record.get("environment",{}))
-	climate.rumble.connect(music.thunder)
 	weather=-1
-	sky.present(climate,prefs.flashes)
 	apply_prefs()
 	world=Garden.new() if bench else Stream.new()
 	bird_center=Vector3.ZERO
@@ -218,6 +216,8 @@ func enter(s,bench=false,menu=false,visit={}):
 		world.pins=record.pins
 		world.elapsed=record.elapsed
 	world.lib=catalog
+	bind_climate(climate)
+	present_sky(climate)
 	catalog.sources.Stone.meadow.set_shader_parameter("origin_offset",Vector2.ZERO if bench else Vector2(world.anchor)*48.)
 	add_child(world)
 	if work:work.free()
@@ -472,6 +472,18 @@ func field_action(verb):
 func begin_photo():
 	if ui.state!="photo":studio.enter(self)
 
+func sky_origin() -> Vector3:
+	if benchmark: return Vector3.ZERO
+	return Vector3(world.anchor.x,0,world.anchor.y)*Stream.WIDTH
+
+func bind_climate(state):
+	state.field = world.field
+	state.listener = func(): return pilot.position+sky_origin()
+	state.rumble.connect(music.thunder)
+
+func present_sky(state, hour := -1.):
+	sky.present(state,prefs.flashes,hour,sky_origin())
+
 func address(p):
 	return [roundi(p.x if benchmark else world.map_x(p)),roundi(p.z if benchmark else world.map_z(p))]
 func ring():
@@ -614,9 +626,9 @@ func _process(dt):
 			if not lan.visiting or remote_running:
 				climate.tick(real_dt)
 		light_timer-=real_dt
-		if light_timer<=0 or climate.flash>0 or photo:
+		if light_timer<=0 or climate.flash>0 or sky.flash>0 or photo:
 			light_timer=.066
-			sky.present(studio.preview if photo else climate,prefs.flashes,studio.displayed_hour if photo else -1.)
+			present_sky(studio.preview if photo else climate,studio.displayed_hour if photo else -1.)
 			if photo:studio.camera.grade(dt)
 		else:sky.publish_wind(climate.elapsed)
 		climate_clock+=dt

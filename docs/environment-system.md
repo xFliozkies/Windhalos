@@ -20,6 +20,10 @@ The outer slot version remains 2. The optional `environment` dictionary has its 
 
 Use matching protocol 7 builds. Hosts send the full state on admission. The one-second update packs the two weather samples in `Climate.CHANNELS` order. Keep the order identical on all peers. Guests extrapolate the clock and interpolate the current blend between updates. Only the host chooses the next state. Host photo previews stay private while the shared climate continues. A host menu suspends the climate, with up to one update interval of delay. Corrections under latency can still be visible.
 
+[Storm zones](weather-system.md#lightning) follow the saved cloud drift. The optional `environment.strike_area` stores the last target and zone coordinates for nearby repeats. During a flash, `environment.bolt` holds world-space endpoints, a branch seed, the ground-contact flag and an optional internal flash flag. Earlier saves without either record retain their flash and thunder.
+
+The host chooses each strike and sends its position and thunder delay at onset and again with movement updates while the bolt fades. Guests reconstruct the shape at their own world origin. The regular world update interval stays at one second.
+
 ## Check a change
 
 In a debug build outside multiplayer, press **F8** in play. Changes here affect the live slot. Pick an hour, edit the day, weather or scale, or use **Fast** for a 48-second day. **Normal** restores the configured scale. **R** restores the opening snapshot. F8, Enter or Esc returns to play. The panel shows quality, blend, active event, approximate rain budget, FPS and milliseconds per frame.

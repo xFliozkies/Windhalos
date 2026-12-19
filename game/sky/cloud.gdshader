@@ -12,6 +12,8 @@ uniform float coverage;
 uniform float density;
 uniform float cloud_light;
 uniform float flash;
+uniform float charge;
+uniform vec4 storm_grid;
 uniform vec2 drift;
 uniform vec3 sky_events;
 uniform float event_time;
@@ -53,6 +55,15 @@ void sky(){
 		billow+=vec3(1.,.83,.55)*smoothstep(.065,.17,cover-rim)*.45;
 		billow=mix(billow,low*.6,storm);
 		billow=mix(vec3(.034,.052,.111)+diffuse*.04,billow,day);
+		if(charge>0. && up>.06){
+			vec2 cell_uv=storm_grid.xy+d.xz*(storm_grid.z/up);
+			cell_uv.x-=.5*mod(floor(cell_uv.y+.5),2.);
+			float radius=length(fract(cell_uv+.5)-.5)/storm_grid.w;
+			float bank=1.-smoothstep(.13,1.37,radius*(.94+cover*.23));
+			float strength=charge*bank*smoothstep(.06,.19,up);
+			billow*=mix(vec3(1.),vec3(.52,.57,.71),strength);
+			v+=strength*.13;
+		}
 		c=mix(c,billow*cloud_light,density*smoothstep(.475,.535,v)*smoothstep(.005,.13,d.y));
 	}
 	if(!simple && sky_events.z>0. && up>.05){

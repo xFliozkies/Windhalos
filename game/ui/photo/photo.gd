@@ -115,7 +115,7 @@ func leave(force := false):
 	busy = false
 	hide()
 	camera.leave()
-	game.sky.present(game.climate,game.prefs.flashes)
+	game.present_sky(game.climate)
 	preview = null
 	debug = false
 	backup.clear()
@@ -127,7 +127,7 @@ func start_preview():
 	debug = false
 	preview = Climate.new(game.code)
 	preview.restore(game.climate.snapshot())
-	preview.rumble.connect(game.music.thunder)
+	game.bind_climate(preview)
 	overrides = {}
 
 func open(next: String):
@@ -175,7 +175,7 @@ func reset():
 		preview.clock.seconds = game.climate.clock.seconds
 		preview.clock.paused = game.climate.clock.paused
 	elif panel in ["weather","advanced"]:
-		preview.weather.restore(game.climate.weather.snapshot())
+		preview.restore_weather(game.climate.snapshot())
 		overrides = {}
 	elif panel == "camera":
 		for key in Camera.OPTIONS: camera.values[key] = float(Camera.OPTIONS[key][4])

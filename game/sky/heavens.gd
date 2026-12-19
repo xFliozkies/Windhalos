@@ -5,6 +5,7 @@ var clock = preload("clock.gd").new()
 var conditions := {}
 var drift := Vector2.ZERO
 var flash := 0.0
+var lightning := preload("lightning.gd").new()
 var wind := Vector2(1,.28)
 var wet := 0.0
 var sun=DirectionalLight3D.new()
@@ -24,6 +25,7 @@ func _ready():
 	add_child(we)
 	add_child(sun)
 	add_child(moon)
+	add_child(lightning)
 	sun.shadow_enabled=true
 	sun.light_angular_distance=1.25
 	sun.directional_shadow_max_distance=139
@@ -143,12 +145,24 @@ var mote_size := .026
 var live_event := ""
 signal event_changed(title: String)
 
-func present(state, reduced_flash: bool, visual_hour := -1.):
+func present(state, reduced_flash: bool, visual_hour := -1., origin := Vector3.ZERO):
 	phase = (visual_hour if visual_hour>=0 else state.clock.hours())/24.
 	conditions = state.weather.values
 	wind = state.wind()
 	drift = state.drift
 	flash = 0. if reduced_flash else state.flash
+	lightning.present(state.bolt, flash, state.clock.profile.flash_energy, origin, quality)
+	if state.bolt.get("internal",false): flash *= .5
+	var charged := clampf(conditions.lightning,0.,1.)
+	sky.set_shader_parameter("charge",charged)
+	if charged > 0.:
+		# Project the world cells onto the cloud layer. This only affects the
+		# view of the clouds. The climate has already chosen the discharge.
+		var camera := get_viewport().get_camera_3d()
+		var eye := origin + (camera.global_position if camera else Vector3.ZERO)
+		var zones = state.zones
+		var grid: Vector2 = (Vector2(eye.x,eye.z)-zones.offset(drift))/zones.SPACING
+		sky.set_shader_parameter("storm_grid",Vector4(grid.x,grid.y,zones.BASE/zones.SPACING,zones.RADIUS/zones.SPACING))
 	rain = conditions.rain
 	mist = conditions.fog
 	wet = state.weather.wet

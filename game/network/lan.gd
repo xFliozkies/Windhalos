@@ -440,12 +440,19 @@ func tick(dt: float):
 			for id in ids:values[id] = peer_ping(id)
 			for id in ids:receive_pings.rpc_id(id, values)
 	if game.ui.state == "loading":return
+	send_in -= dt
 	if hosting:
 		check_in -= dt
+		# A bolt lasts less than one weather interval. Send its onset and
+		# repeat the fading state at pose cadence in case a datagram is lost.
+		var flash = game.climate.flash
+		var running = game.ui.state in ["play","photo"]
+		var discharge = running and flash>0. and (send_in<=0. or flash==game.climate.clock.profile.flash_energy)
+		if check_in <= 0. or discharge:
+			var climate = game.climate.packet()
+			for id in ids:sync_sky.rpc_id(id,climate,running)
 		if check_in <= 0.:
 			check_in = 1.
-			var climate = game.climate.packet()
-			for id in ids:sync_sky.rpc_id(id,climate,game.ui.state in ["play","photo"])
 			var state = shared_world()
 			var changed = state != last_world
 			if changed and invite:
@@ -455,7 +462,6 @@ func tick(dt: float):
 				for id in ids:update_world.rpc_id(id, update, game.record.elapsed)
 			if not hosting:return
 			if changed:last_world = state.duplicate(true)
-	send_in -= dt
 	if send_in <= 0.:
 		send_in = .05
 		var model = game.pilot.model

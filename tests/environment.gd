@@ -8,7 +8,81 @@ func check(value: bool, label: String):
 		failed = true
 		push_error(label)
 
+func storm_zones():
+	var c = Climate.new(74)
+	c.weather.force("storm",0.)
+	c.weather.automatic = false
+	var zones = c.zones
+	var start = zones.center(Vector2i.ZERO,c.drift)
+	c.tick(1.)
+	var motion = zones.center(Vector2i.ZERO,c.drift)-start
+	check(motion.length()>0. and motion.normalized().dot(c.wind().normalized())>.999,"zones move downwind")
+	c.frozen = true
+	var stopped = c.snapshot()
+	c.tick(30.)
+	check(c.snapshot()==stopped,"frozen storm does not drift")
+	c.frozen = false
+	c.weather.lightning_in = .001
+	var legacy := RandomNumberGenerator.new()
+	legacy.state = c.weather.rng.state
+	legacy.randf_range(.6,1.45)
+	var before_distance := legacy.state
+	legacy.randf_range(320.,1450.)
+	c.tick(20.)
+	check(c.weather.rng.state==legacy.state,"lightning preserves the forecast random stream")
+	legacy.state = before_distance
+	var replay = Climate.new(74)
+	replay.drift = c.drift
+	replay.strike(legacy.randf())
+	check(replay.bolt==c.bolt,"automatic strikes use the visible cloud drift after a long frame")
+	var listener := Vector3(379.,8.,-420.)
+	c.listener = func():return listener
+	var quadrants := {}
+	var cells := {}
+	var counts := [0,0,0]
+	for i in 100:
+		var draw := (i+.5)/100.
+		c.strike(draw)
+		var hit = c.bolt
+		var area = zones.previous
+		var cell := Vector2i(int(area.z),int(area.w))
+		var core = zones.center(cell,c.drift)
+		cells[cell] = true
+		for point in [hit.start,hit.end]:
+			check(Vector2(point.x,point.z).distance_to(core)<=zones.RADIUS+.001,"endpoints inside storm zone")
+		var source: Vector3 = hit.end if hit.ground else hit.start.lerp(hit.end,.5)
+		var d := source-listener
+		check(is_equal_approx(c.thunder,d.length()/343.),"thunder uses actual strike range")
+		quadrants[Vector2(signf(d.x),signf(d.z))] = true
+		if i<95: counts[0 if hit.ground else (2 if hit.get("internal",false) else 1)]+=1
+		check(var_to_bytes(c.packet()).size()<1250,"storm packet fits MTU")
+	check(counts==[50,35,10],"ground, cloud and internal draw ranges")
+	check(quadrants.size()==4 and cells.size()>1,"strikes cover multiple zones all around traveler")
+	c.strike(.24)
+	var first: Vector3 = c.bolt.end
+	c.tick(1.)
+	var saved = c.snapshot()
+	var restored = Climate.new(74)
+	restored.listener = c.listener
+	restored.restore(saved)
+	c.strike(.977)
+	restored.strike(.977)
+	check(first.distance_to(c.bolt.end)<=32.01 and first!=c.bolt.end,"repeat near the last strike")
+	check(restored.bolt==c.bolt and restored.thunder==c.thunder,"reload preserves moving repeat area")
+	c.drift += Vector2(2.,-3.)
+	c.strike(.977)
+	var next_target := Vector2(c.bolt.end.x,c.bolt.end.z)
+	var next_cell := Vector2i(int(zones.previous.z),int(zones.previous.w))
+	check(c.bolt.ground and next_target.distance_to(zones.center(next_cell,c.drift))<=zones.RADIUS+.001,
+		"repeat switches to an active zone after the old one moves out of range")
+	check(next_target.distance_to(Vector2(listener.x,listener.z))<=zones.REACH+zones.RADIUS,
+		"distant storm cells cannot pull repeats outside the active area")
+	c.weather.force("clear",0.)
+	c.tick(1.)
+	check(not c.snapshot().has("strike_area"),"clear sky forgets old strike area")
+
 func _initialize():
+	storm_zones()
 	var dial = preload("res://ui/photo/time_wheel.gd")
 	var cardinal = [Vector2.DOWN,Vector2.LEFT,Vector2.UP,Vector2.RIGHT]
 	for i in 4:
@@ -69,6 +143,24 @@ func _initialize():
 	storm.rumble.connect(func(): lightning.append(true))
 	storm.tick(20.)
 	check(storm.flash>0 and lightning.is_empty(),"light precedes thunder")
+	var old_flash = storm.snapshot()
+	old_flash.erase("bolt")
+	old_flash.erase("strike_area")
+	var active = storm.packet()
+	check(var_to_bytes(active).size()<1250, "strike fits environment packet")
+	clone.remote = true
+	clone.receive(bytes_to_var(var_to_bytes(active)))
+	check(clone.bolt==storm.bolt and clone.flash==storm.flash, "network restores the active discharge")
+	check(clone.zones.previous==storm.zones.previous, "network restores last strike area")
+	clone.tick(.25)
+	check(clone.flash>0. and not clone.bolt.is_empty(),"a slow frame cannot consume a newly received bolt before drawing")
+	clone.remote = false
+	var paused = storm.snapshot()
+	clone.restore(old_flash)
+	check(clone.bolt.is_empty() and clone.flash>0 and not clone.zones.previous.is_finite(), "legacy flash without a bolt")
+	clone.restore(paused)
+	clone.tick(.25)
+	check(clone.bolt.is_empty() and clone.thunder>0 and paused.bolt==storm.bolt, "saved strike expires before thunder")
 	storm.tick(5.)
 	check(lightning.size()==1,"delayed thunder")
 	var packet = world.packet()

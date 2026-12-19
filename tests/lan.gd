@@ -104,6 +104,12 @@ func host():
 	if uses_invite:
 		if not check(await wait_until(func():return game.lan.avatars.size() == 3 and marked("guest2-ready") and marked("guest3-ready")),
 				"host sees all three guests"):return
+	else:
+		game.climate.weather.force("storm",0.)
+		game.lan.check_in = .85
+		game.climate.strike(.24)
+		mark("strike",var_to_str(game.climate.bolt))
+		if not check(await wait_until(func():return marked("strike-seen")), "guest sees host lightning"):return
 	game.climate.weather.force("overcast",1.)
 	game.voice.send_chat(game.code, "hello")
 	if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat reaches host"):return
@@ -173,7 +179,12 @@ func visit():
 	game.automate(KEY_TAB, false)
 	await process_frame
 	check(not game.ui.player_list_visible() and game.ui.state == "play", "releasing Tab closes the list")
-	if not uses_invite:mark("guest-ready")
+	if not uses_invite:
+		mark("guest-ready")
+		if not check(await wait_until(func():return game.sky.lightning.visible), "guest draws short discharge"):return
+		check(var_to_str(game.sky.lightning.current)==FileAccess.get_file_as_string(exchange.path_join("strike")),
+			"guest matches host strike endpoints and seed")
+		mark("strike-seen")
 	if not check(await wait_until(func():return ["host","hello"] in messages), "host chat reaches guest"):return
 	check(await wait_until(func():return game.climate.weather.id=="overcast"), "host forecast reaches visitor")
 	check(game.voice.in_session and not game.voice.link, "session replaces LAN discovery")
