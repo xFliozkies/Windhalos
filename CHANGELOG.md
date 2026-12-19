@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Waves fade as you leave the shore. Wind softens under the rainforest canopy, builds with altitude and changes pitch as you fly. Rain impacts fade as you climb away from land or water.
+
+- All six Nature Sounds sliders now adjust their own sounds during playback. Water includes streams and surf, and Celestial Mist has its chime back.
+
 - Restored the photo wheels and camera controls alongside F8 Sky & Weather. Photo previews stay private, tree shelter follows the photo camera, and LAN visitors see the host's weather and lightning. Mistbell orchids respond to the restored clock.
 
 - Host-only Sky & Weather dev-tool (F8) with temporary session-only guest grants, live At Rest UI, local Photo Mode time/weather preview, Shooting Star, Lightning Strike, Meteor Shower, Aurora Veil, Firefly Drift, and physically-grounded post-rain Rainbow events.

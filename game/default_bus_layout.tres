@@ -1,0 +1,20 @@
+[gd_resource type="AudioBusLayout" format=3]
+
+[resource]
+bus/0/name = &"Master"
+bus/1/name = &"Ambience"
+bus/1/send = &"Master"
+bus/2/name = &"Music"
+bus/2/send = &"Master"
+bus/3/name = &"Wind"
+bus/3/send = &"Ambience"
+bus/4/name = &"Rain"
+bus/4/send = &"Ambience"
+bus/5/name = &"Water"
+bus/5/send = &"Ambience"
+bus/6/name = &"Birds"
+bus/6/send = &"Ambience"
+bus/7/name = &"Thunder"
+bus/7/send = &"Ambience"
+bus/8/name = &"Celestial Mist"
+bus/8/send = &"Ambience"

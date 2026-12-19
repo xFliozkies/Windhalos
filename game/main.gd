@@ -28,7 +28,7 @@ var testing=false
 var filming=false
 var benchmark=false
 var code=74
-var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"flashes":false,"large":false,"mix":{"wind":100,"rain":100,"thunder":100,"water":100,"birds":100,"insects":100}}
+var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"flashes":false,"large":false,"mix":{}}
 var record={}
 var nearest=Vector3.INF
 var area="Sunlake Grove"
@@ -99,6 +99,7 @@ func _ready():
 		if options is Dictionary:
 			prefs.merge(options.prefs,true)
 			code=options.code
+	prefs.mix=Score.nature_levels(prefs.mix)
 	pilot.game=self
 	add_child(pilot)
 	add_child(cam)
@@ -176,8 +177,7 @@ func apply_prefs():
 	RenderingServer.directional_shadow_atlas_set_size([1024,2048,4096,4096,6144][q],true)
 	sky.refresh()
 	cam.fov=prefs.fov
-	music.volume=prefs.sound*.01
-	music.theme=prefs.music*.01
+	music.apply_mix(prefs)
 	if not testing:
 		var selected_seed=ui.lan_seed if lan.visiting or lan.joining else code
 		FileAccess.open(shelf+"options.dat",FileAccess.WRITE).store_var({"code":selected_seed,"prefs":prefs})
@@ -1039,9 +1039,10 @@ func _process(dt):
 	life.flock=bird_center
 	if storm:storm.update(effect_dt,self,not prefs.flashes)
 	life.update(effect_dt,cam.position,sky,sky.storm)
-	var surface="wade" if cam.position.y<1.96 else ("grit" if world.field.path(mx(),mz())>.51 else "grass")
 	RenderingServer.global_shader_parameter_set("forest_walker",Vector4(pilot.position.x,pilot.position.y+.64,pilot.position.z,1.85 if glide else 1.02))
-	music.update(dt,pilot.position,sky,vel.length(),surface,false,area=="Emerald Rainforest",sky.storm>0.)
+	var shore=music.shore_gain(dt,world.field,Vector2(mx(),mz()),pilot.position.y)
+	var airspeed=pilot.get_real_velocity().length() if glide else 0.
+	music.update(dt,pilot.position,sky,airspeed,area=="Emerald Rainforest",shore,pilot.surface_distance)
 func shoot():
 	ui.hide()
 	filming=true

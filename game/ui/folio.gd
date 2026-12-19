@@ -1,4 +1,5 @@
 extends Control
+const NATURE=preload("../sound/music.gd").NATURE
 # Logical canvas. Menu rows share a single pointer / keyboard action table.
 var game
 var rows=[]
@@ -183,7 +184,7 @@ func page(p):
 		"nature":
 			top=255.
 			gap=58.
-			rows=["Wind","Rain","Water","Birds","Thunder","Celestial Mist","Back"]
+			rows=NATURE.keys()+["Back"]
 		"settings":
 			top=245.
 			gap=50.
@@ -253,10 +254,10 @@ func activate(dir=1,adjust_only=false):
 					say("Invite copied")
 			else:game.lan.host_invite()
 		"nature":
-			if index==6:page("settings")
+			if index==NATURE.size():page("settings")
 			else:
 				var mix=game.prefs.mix
-				var key=mix.keys()[index]
+				var key=NATURE[rows[index]]
 				mix[key]=clampi(mix[key]+dir*5,0,100)
 				game.apply_prefs()
 		"settings":
@@ -333,7 +334,8 @@ func handle(e):
 			if e is InputEventMouseButton and e.pressed:
 				if e.button_index in [1,4,5]:
 					var wheel=e.button_index in [4,5]
-					var dir=-1 if e.button_index==5 or (state in ["settings","nature"] and pos.x<449) or (state=="devtool" and e.button_index==1 and pos.x>=370 and pos.x<505) else 1
+					var left=state in ["settings","nature"] and pos.x<482 or state=="devtool" and pos.x>=370 and pos.x<505
+					var dir=-1 if e.button_index==MOUSE_BUTTON_WHEEL_DOWN or (not wheel and left) else 1
 					activate(dir,wheel and state in ["devtool","devtool_guests"])
 	if e is InputEventKey and e.pressed:
 		match e.keycode:
@@ -663,7 +665,7 @@ func _draw():
 		var c=gold if sel else cream
 		var row=top+i*gap
 		txt(rows[i],138 if sel else 132,row+8,22 if dev_page else (24 if settings else 26),c)
-		if state=="nature" and i<6:txt(str(p.mix.values()[i])+"%",482,row+8,21,c,false,true)
+		if state=="nature" and i<NATURE.size():txt("‹    "+str(p.mix[NATURE[rows[i]]])+"%    ›",482,row+8,21,c,false,true)
 		elif settings and i<9:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
 		elif state=="devtool":
 			var val=""
@@ -693,8 +695,9 @@ func _draw():
 			var granted=game.lan.guest_has_dev_access(dev_guest_ids[i])
 			txt("‹    "+("Temporary" if granted else "Off")+"    ›",505,row+8,19,c,false,true)
 	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
+	if state=="nature" and p.sound==0:txt("Ambience is muted. Raise it in Settings to hear nature sounds.",94,772,17,gold)
 	if dev_page and life>0:txt(message,92,812,17,Color(gold,minf(life*1.7,1.)))
-	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else "")
+	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings or state=="nature" else "")
 	if state=="join":help="Enter    Join         Esc    Back"
 	elif state=="devtool":help="↑ ↓    Select         ← →    Adjust         Enter    Trigger         F8 / Esc    Close"
 	elif state=="devtool_guests":help="↑ ↓    Select         ← → / Enter    Toggle         Esc    Back"

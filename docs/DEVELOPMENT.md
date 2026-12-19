@@ -24,7 +24,7 @@ Run `./dev terrain inspect` to open the [geography inspector](TERRAIN.md) on the
 | --- | --- |
 | `./dev test` | All four headless groups below, including the title-screen upgrade fixture |
 | `./dev test world` | Reversed elevation queries, distinct seeds, continuity, repeat placements and shared edge normals |
-| `./dev test gameplay` | Pack rollback, split, merge, transfers, recipes, collision faces, density-independent interactive transforms and a synthetic old slot |
+| `./dev test gameplay` | Shore and flight ambience, nature sound sliders, environment, pack rollback, split, merge, transfers, recipes, collision faces, density-independent interactive transforms and a synthetic old slot |
 | `./dev test physics` | 4,356 swept capsule contacts over 12 stone families, three scales and multiple rates |
 | `./dev test biome emerald` | Four cells generated in reverse across five densities, unique downhill channel crossing, ten-seed distribution and spring locations |
 | `./dev test integration` | Separate Vulkan suite at 1280 × 720, High, fixed 30 Hz with dummy audio |

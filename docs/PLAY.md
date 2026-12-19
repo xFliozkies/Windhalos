@@ -8,6 +8,12 @@ Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 99
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
+## Sound
+
+In **Settings**, Ambience controls environmental sounds and effects. Music controls the lyre separately. Open **Nature sounds** to adjust Wind, Rain, Water, Birds, Thunder or Celestial Mist relative to Ambience. A slider at 100% follows Ambience, so raise Ambience first if everything is quiet. Water includes waves, streams and wading. Celestial Mist controls the soft chime during that weather.
+
+Waves fade out about 15 metres inland. Flight wind rises in pitch and volume as you speed up. Rain hitting land or water falls quiet once you fly 14 metres above the surface.
+
 ## Global chat
 
 Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels. Open chat again to see recent messages. Chat clears when you leave the world.

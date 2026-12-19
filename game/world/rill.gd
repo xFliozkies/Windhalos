@@ -57,6 +57,7 @@ static func build(root,line,offset):
 		noise.loop_mode=AudioStreamWAV.LOOP_FORWARD
 		noise.loop_end=data.size()
 	var sound=AudioStreamPlayer3D.new()
+	sound.bus="Water"
 	sound.stream=noise
 	sound.position=at
 	sound.unit_size=5.
