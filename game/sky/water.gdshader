@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://sky/shelter.gdshaderinc"
 #include "res://sky/wind.gdshaderinc"
 render_mode unshaded, cull_disabled, fog_disabled;
 uniform sampler2D gesso: repeat_enable, filter_linear_mipmap;
@@ -18,8 +19,12 @@ float distance_z(vec2 uv, mat4 inv){
 void vertex(){
 	p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 }
+float impact_hash(vec2 cell){
+	return fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);
+}
 void fragment(){
 	vec2 q=p.xz;
+	float pixel_width=length(fwidth(q))*2.1;
 	vec2 uv=q*vec2(.046,.105);
 	vec4 a=texture(gesso,uv+vec2(-.024,.008)*AIR_TIME);
 	vec4 b=texture(gesso,uv*1.6+vec2(.013,.016)*AIR_TIME);
@@ -32,7 +37,7 @@ void fragment(){
 		float seed=fract(sin(dot(floor(cell),vec2(7.1,81.7)))*7321.);
 		float age=fract(AIR_TIME*1.7+seed);
 		vec2 radial=fract(cell)-.5;
-		ripple+=storm*radial*(1.-age)*.38*exp(-80.*abs(length(radial)-age*.49));
+		ripple+=rain_exposure(p)*storm*radial*(1.-age)*.38*exp(-80.*abs(length(radial)-age*.49));
 	}
 	vec3 n=normalize(vec3(ripple.x,1.,ripple.y));
 	vec3 eye=normalize(CAMERA_POSITION_WORLD-p);
@@ -69,5 +74,24 @@ void fragment(){
 	float drift=smoothstep(.48,.76,b.g*.55+a.r*.45);
 	base+=(.09*drift+.04*(a.a-.5))*lit*vec3(.45,.87,1.);
 	vec3 water=mix(base,reflection,.135+.63*fresnel)+lit*(glint*6.+lace*.68+sparkle*1.05);
-	ALBEDO=mix(water,lit*vec3(.32,.54,.79),smoothstep(55.,660.,length(VERTEX)));
+	float view_distance=length(VERTEX);
+	if(!simple && storm>0. && view_distance<30.){
+		vec2 grid=q*2.1;
+		grid.x+=impact_hash(vec2(floor(grid.y),7.));
+		vec2 cell=floor(grid);
+		float clock=AIR_TIME*1.45+impact_hash(cell);
+		vec2 event=cell+floor(clock)*vec2(19.,37.);
+		float age=fract(clock);
+		float size=mix(.55,1.,impact_hash(event+3.));
+		vec2 center=.5+(vec2(impact_hash(event+13.),impact_hash(event+47.))-.5)*(1.-.56*size);
+		float radius=length(fract(grid)-center)/size;
+		float width=min(.06,.035+pixel_width*.35/size);
+		float spread=age*(1.65-.65*age);
+		float ring=(1.-smoothstep(0.,width,abs(radius-mix(.018,.215,spread))))*.035/width;
+		float splash=(1.-smoothstep(.015,.061,radius))*(1.-smoothstep(0.,.16,age));
+		float strength=smoothstep(0.,.12,storm*.82-impact_hash(event+71.));
+		float fade=smoothstep(0.,.09,age)*(1.-smoothstep(.12,.94,age))*(1.-smoothstep(10.,30.,view_distance));
+		water+=vec3(.33,.47,.53)*(ring*.29+splash*.64)*strength*fade*mix(.24,1.,day)*rain_exposure(p);
+	}
+	ALBEDO=mix(water,lit*vec3(.32,.54,.79),smoothstep(55.,660.,view_distance));
 }

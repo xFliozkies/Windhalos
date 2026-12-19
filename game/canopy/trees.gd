@@ -59,13 +59,16 @@ func make(variant_id:int,detail:int)->Mesh:
 	if family==13:return mesh
 	# Upper leaf clusters can meet the ground from any direction. Low fronds bend.
 	var crown=PackedVector4Array()
+	var canopy=PackedVector4Array()
 	for i in clouds.size():
 		var center=clouds[i]
+		canopy.append(Vector4(center.x,center.y,center.z,radii[i]))
 		if center.y>tall*4.:
 			crown.append(Vector4(center.x,center.y,center.z,radii[i]*.8))
 		rng.seed=321947+i*43+id*517
 		_cluster(clouds[i],radii[i])
 	mesh.set_meta("fall_crown",crown)
+	mesh.set_meta("canopy",canopy)
 	var leaf := ShaderMaterial.new()
 	leaf.shader=LEAF_SHADER
 	leaf.set_shader_parameter("sprays",ACER)

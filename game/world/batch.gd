@@ -1,6 +1,7 @@
 extends RefCounted
 const Solid=preload("solid.gd")
 var resources={}
+var trees=[]
 var channels=[]
 var banks=[]
 var original={}
@@ -104,6 +105,7 @@ func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 			if near and kind!="" and kind!="cliff" and not cover and (category!="Stone" or s>.083):
 				resources[identity]={"key":identity,"kind":kind,"variant":id,"t":t,"mm":mm,"index":j,"body":collider,"root":root,"size":s}
 				if far_mesh:resources[identity].far_mesh=far_mesh
+				if kind=="tree":trees.append(resources[identity])
 			var shown=Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),p) if hidden else t
 			mm.set_instance_transform(j,shown)
 			if far_mesh:far_mesh.set_instance_transform(j,shown)

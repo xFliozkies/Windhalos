@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://sky/shelter.gdshaderinc"
 render_mode unshaded, cull_disabled, depth_draw_never;
 #include "res://sky/wind.gdshaderinc"
 
@@ -10,7 +11,7 @@ void vertex(){
 	vec2 side=vec2(-axis.y,axis.x);
 	MODELVIEW_MATRIX=mat4(vec4(side,0.,0.),vec4(axis,0.,0.),vec4(0.,0.,1.,0.),vec4(center,1.));
 	float dist=length(center);
-	fade=smoothstep(1.1,3.8,dist)*(1.-smoothstep(9.,16.,dist));
+	fade=rain_exposure(MODEL_MATRIX[3].xyz)*smoothstep(1.1,3.8,dist)*(1.-smoothstep(9.,16.,dist));
 }
 void fragment(){
 	float edge=1.-smoothstep(.2,.5,abs(UV.x-.5));

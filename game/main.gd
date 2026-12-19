@@ -12,6 +12,7 @@ var args=OS.get_cmdline_user_args()
 var world
 var sky
 var life
+var shelter
 var ui
 var music
 var voice=preload("sound/voice.gd").new()
@@ -39,6 +40,7 @@ var remote_running := true
 var last_saved=0.
 var climate_clock=0.
 var weather=-1
+var pointer_free=false
 var lights={}
 var marker_dirty=true
 var studio
@@ -220,6 +222,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	present_sky(climate)
 	catalog.sources.Stone.meadow.set_shader_parameter("origin_offset",Vector2.ZERO if bench else Vector2(world.anchor)*48.)
 	add_child(world)
+	shelter=preload("sky/shelter.gd").new()
 	if work:work.free()
 	work=preload("field/work.gd").new()
 	add_child(work)
@@ -362,6 +365,14 @@ func _notification(what):
 		ui.page("pause")
 		save()
 
+func want_mouse_captured():
+	if ui==null:return false
+	if ui.state=="photo":return not studio.cursor and studio.panel==""
+	return ui.state=="play" and not pointer_free
+
+func sync_mouse_mode():
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if want_mouse_captured() and not testing else Input.MOUSE_MODE_VISIBLE
+
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
 	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
@@ -409,6 +420,7 @@ func _input(e):
 		ui.pack_input(e)
 		return
 	if ui.state=="play" and e is InputEventMouseButton and e.pressed:
+		if pointer_free:return
 		match e.button_index:
 			1:field_action("use")
 			2:field_action("alt")
@@ -417,10 +429,15 @@ func _input(e):
 	if ui.state!="play":
 		ui.handle(e)
 		return
-	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseMotion and not pointer_free and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		cam.rotation.y-=e.relative.x*prefs.sense*.00022
 		cam.rotation.x=clampf(cam.rotation.x-e.relative.y*prefs.sense*.00022*(-1. if prefs.invert else 1.),-1.55,1.55)
 	if not (e is InputEventKey and e.pressed and not e.echo):return
+	if e.keycode==KEY_QUOTELEFT:
+		pointer_free=not pointer_free
+		sync_mouse_mode()
+		ui.say("Pointer unlocked" if pointer_free else "Pointer locked",1.8)
+		return
 	if e.keycode==KEY_H:ui.show_hud=!ui.show_hud
 	if e.keycode==KEY_F8 and OS.is_debug_build() and not lan.active():
 		studio.enter(self,true)
@@ -592,6 +609,7 @@ func _process(dt):
 	dt=minf(dt,.05)
 	if not benchmark:world.tick(pilot.position,vel)
 	lan.tick(dt)
+	if sky.rain>0. or sky.wet>0.:shelter.update(self,dt)
 	if filming:
 		pilot.hide()
 		return

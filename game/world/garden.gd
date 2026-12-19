@@ -51,4 +51,4 @@ func _ready():
 	rings=batch.rings
 	batch.trim()
 	batch.add_models(self,lib)
-	active[0]={"node":self,"resources":batch.resources,"lod":0}
+	active[0]={"node":self,"resources":batch.resources,"trees":batch.trees,"lod":0}

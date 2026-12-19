@@ -318,7 +318,7 @@ func handle(e: InputEvent):
 		if e.button_index==1:
 			if not e.pressed: drag_target = ""
 			elif panel!="" or cursor or game.testing: pointer(e.position,true)
-		elif e.pressed and e.button_index in [4,5]:
+		elif e.pressed and e.button_index in [4,5] and (not cursor or panel!=""):
 			step_by(1 if e.button_index==4 else -1,e.shift_pressed,true)
 		elif e.pressed and e.button_index==2 and panel=="":
 			cursor = not cursor
@@ -346,6 +346,10 @@ func handle(e: InputEvent):
 			else: capture()
 		KEY_T: open("time")
 		KEY_V: open("weather")
+		KEY_QUOTELEFT:
+			if panel=="":
+				cursor = not cursor
+				mouse()
 		KEY_TAB:
 			if panel in ["weather","advanced"]:
 				open("advanced" if panel=="weather" else "weather")

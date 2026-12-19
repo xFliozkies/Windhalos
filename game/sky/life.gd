@@ -48,6 +48,7 @@ func _ready():
 	add_child(rain)
 	rain.emitting = false
 	rain.cast_shadow = 0
+	rain.fixed_fps = 0
 	rain.lifetime = 1.05
 	rain.visibility_aabb = AABB(Vector3(-23,-30,-23),Vector3(46,36,46))
 	rain.process_material = drops
