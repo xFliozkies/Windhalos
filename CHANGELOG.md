@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dense clouds hide stars, while thin clouds catch a soft glow around the sun and moon.
+
 - Thunderstorms bring heavier rain, branching lightning and delayed thunder. Tap V in Photo Mode to cycle to Thunderstorm after Mist.
 
 - Wind drives rain in longer, denser streaks that soften near the camera. Watch for tiny splashes and widening rings on the lake as the light cools.
