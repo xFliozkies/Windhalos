@@ -23,7 +23,9 @@ var public_turn = false
 var links = {}
 var pending = []
 var join_nonce = ""
+var redirects = 0
 var protocol = 0
+var supports_handoff = false
 
 static func service_url() -> String:
 	var configured = OS.get_environment("WINDHALOS_SIGNAL_URL").strip_edges()
@@ -112,6 +114,16 @@ func response(result: int, status: int, _headers: PackedStringArray, body: Packe
 		return
 	match action:
 		"create", "join":
+			if action == "join" and data.has("redirect"):
+				var destination = str(data.redirect)
+				if not is_code(destination) or redirects >= 12 or int(data.get("protocol", 0)) != protocol:
+					failed.emit("This invite moved. Ask the current host for their code.")
+					return
+				redirects += 1
+				code = destination
+				call_deferred("send", "join", 0, {"nonce": join_nonce, "protocol": protocol})
+				return
+			supports_handoff = action == "create" and data.get("handoff", false) == true
 			code = str(data.get("code", code))
 			token = str(data.get("token", ""))
 			if not is_code(code) or token.is_empty() or not data.get("iceServers") is Array:

@@ -61,6 +61,8 @@ To move **signaling** away from Cloudflare, implement the following API or reuse
 
 `from` is the zero-based position of the first outgoing signal in the local stream. `after` is the count of remote signals consumed. `received` is the count accepted by the service from the local stream. Replaying a batch at the same offset must preserve a single copy. A description is `{kind, sdp}` with kind `offer` from the host or `answer` from the guest. A candidate is `{kind: "ice", media, index, candidate}`. The server assigns each guest a fresh integer ID starting at 2, and signaling streams are independent per guest. Host listing renews the room lease. Return errors as `{error: "message"}` with an appropriate HTTP status. Session tokens authorize only their own room and role.
 
+For voluntary host handoff, `POST /v2/rooms/{code}/handoff` accepts the current host token, the transaction `id`, and the replacement invite `code`. It records the transaction and redirects subsequent joins to the replacement room. `POST /v2/rooms/{code}/decision` with the transaction `id` returns the recorded redirect and whether the old room has expired. The checkpoint is transferred between peers. The Worker stores the routing decision.
+
 Older releases continue to use the one-guest v1 API. Players in a room must use matching builds. The server checks the multiplayer protocol before reserving a guest slot.
 
 ## Test locally
@@ -84,3 +86,28 @@ WINDHALOS_SIGNAL_URL=http://127.0.0.1:8787 ./dev test integration rtc
 ```
 
 This exercises the real invite UI, direct WebRTC, ping, a chunked world snapshot, shared gathering and guest save isolation, roster, and rejoining on the same code. The local Worker needs no TURN credentials. For an internet test using the deployed Worker, use a package with the production URL, then join from a computer on a different network.
+
+
+For the world-transfer integration check against the same local Worker:
+
+```bash
+WINDHALOS_SIGNAL_URL=http://127.0.0.1:8787 ./dev test integration handoff
+```
+
+It checks an incomplete upload, a complete merge and recovery claim, and an invite handoff with the former host and the remaining guests reconnecting. Use a Worker deployed from this revision for handoff testing.
+
+### Transfer test cases
+
+| Case | Expected result | Check |
+| --- | --- | --- |
+| Join without merging | The guest's local slots remain untouched. | LAN and invite integration |
+| Incompatible seed or generator | Reject the request before accepting a transfer. | Merge validation |
+| Overlapping placements and filled chest | Keep the host site, and put the other chest and its contents in recovery once. | Merge regression |
+| Disconnect after the first upload chunk | No world changes are committed. The donor can reconnect and retry. | Handoff integration |
+| Disk write fails | Keep the current world and the donor slot. | Merge regression |
+| Confirmation is lost after the host saves | Reopening finds the transaction receipt. A repeated merge or retirement cannot duplicate items or delete an edited source. | Merge regression and receipt lookup |
+| Backpack is full | Leave unclaimed recovery in the host's save. | Merge regression |
+| Guest declines the handoff | Original host and save stay available. A fresh offer can succeed. | Handoff integration |
+| Handoff succeeds with other guests connected | Keep the checkpoint, recovery data and guest packs. Guests reconnect, and the former host can use the original invite during the redirect window. | Handoff integration |
+| Host or target loses power around the ownership change | Restart against the same service. Resolve the durable decision before either slot resumes. | Manual two-machine test |
+| One guest cannot reach the new host | The new host and reachable guests continue. The affected guest can retry using the invite. | Manual two-network test |

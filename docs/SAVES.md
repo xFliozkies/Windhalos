@@ -16,6 +16,12 @@ Close the game before making a backup. Copy the entire Windhalos directory to a 
 
 The host uses their normal seed slot and save rules. A guest starts from the host's seed, generator and shared world state in memory. Guest positions and inventories are session-local. Leaving restores the guest's previous title seed without writing the visited slot.
 
+## World transfers
+
+A merge locks the source slot immediately before requesting commit. The host atomically replaces their save with a complete record containing the merged sites, owner-specific recovery, guest packs and the merge receipt. The guest retires the source slot after receiving the matching receipt. If the connection drops after commit was requested, reconnect to the same destination world to resolve the status. Retired slots are archived in `user://Living/` outside the playable slot list. On this device `merge-player.dat` identifies the recovery owner.
+
+A voluntary invite handoff stages the replacement checkpoint before recording the ownership change with the signaling service. Outgoing and incoming handoff journals survive a restart. A conflicting local seed slot prevents the target from accepting. The game can resume after a confirmed handoff on the new host's device. Crash recovery from an earlier checkpoint is not provided.
+
 ## Terrain identity
 
 Save format 2 has an optional `generator` field. New Living slots write `highlands-1` on their first save. This includes the grove transition, Fold 1 geography and mountain placement. The field survives ordinary saves, flight, reloading and Return to grove. A missing field in either supported save version or the explicit value `atlas` selects the original field. No old position, changed identity, garden or structure is migrated. Unknown generator identifiers stop entry before replacing the current scene.

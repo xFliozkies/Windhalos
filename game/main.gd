@@ -51,16 +51,16 @@ var warm=0
 var frames=0
 
 func _ready():
-	lan.game=self
-	add_child(lan)
 	get_tree().auto_accept_quit=false
 	testing=not args.is_empty()
 	if testing:shelf="user://qa-II/"
 	DirAccess.make_dir_recursive_absolute(shelf)
+	lan.game=self
+	add_child(lan)
 	if not testing:
 		for filename in DirAccess.get_files_at("user://"):
 			if filename=="options.dat" or (filename.begins_with("valley-") and filename.ends_with(".dat")):
-				if not FileAccess.file_exists(shelf+filename):
+				if not FileAccess.file_exists(shelf+filename) and not FileAccess.file_exists(shelf+"retired-"+filename):
 					DirAccess.copy_absolute("user://"+filename,shelf+filename)
 	if "plates" in args or "gallery" in args:
 		pilot.model.rig.free()
@@ -93,6 +93,7 @@ func _ready():
 	ui=UI.new()
 	ui.game=self
 	layer.add_child(ui)
+	lan.handoff.restore_pending()
 	if "audit" in args:
 		enter(74,false,true)
 		audit()
@@ -124,18 +125,23 @@ func mx():return pilot.position.x if benchmark else world.map_x(pilot.position)
 func mz():return pilot.position.z if benchmark else world.map_z(pilot.position)
 func save():
 	if lan.visiting or title_after_load or benchmark or not world or ui.state in ["loading","photo"]:return
-	record.location=[mx(),mz(),cam.rotation.x,cam.rotation.y]
-	record.time=sky.phase
-	record.altitude=pilot.position.y
-	record.flying=glide
-	record.momentum=pilot.velocity
-	var file=FileAccess.open(shelf+"valley-%d.tmp"%code,FileAccess.WRITE)
-	if not file:return
-	file.store_var(record)
-	file.flush()
-	file.close()
-	DirAccess.rename_absolute(shelf+"valley-%d.tmp"%code,shelf+"valley-%d.dat"%code)
+	persist_world(record)
+
+func persist_world(data: Dictionary) -> bool:
+	if lan.visiting or title_after_load or benchmark or not world or lan.handoff.finishing or lan.handoff.blocks_slot(code):return false
+	data.location=[mx(),mz(),cam.rotation.x,cam.rotation.y]
+	data.time=sky.phase
+	data.altitude=pilot.position.y
+	data.flying=glide
+	data.momentum=pilot.velocity
+	if lan.Worlds.write(shelf+"valley-%d.dat"%code,data)!=OK:return false
 	last_saved=0.
+	return true
+
+func apply_host_merge(data: Dictionary):
+	# Field tools keep a reference to the current pack array.
+	data.bag=record.bag
+	apply_lan_world(data,data.elapsed)
 
 func apply_prefs():
 	var q=prefs.quality
@@ -161,6 +167,9 @@ func enter(s,bench=false,menu=false,visit={}):
 	var saved=visit
 	if visit.is_empty() and !bench and !menu and (!testing or "reload" in args):
 		var path=shelf+"valley-%d.dat"%s
+		if FileAccess.file_exists(shelf+"merge-pending-%d.dat"%s) or lan.handoff.blocks_slot(s):
+			ui.say("Transfer pending. Rejoin the destination world to confirm.",8.)
+			return
 		if FileAccess.file_exists(path):
 			var file=FileAccess.open(path,FileAccess.READ)
 			var data=file.get_var() if file else null
@@ -188,6 +197,8 @@ func enter(s,bench=false,menu=false,visit={}):
 	catalog.sources.Stone.stone.set_shader_parameter("snow_band",Vector2(2664,3024) if mountains else Vector2(58,72))
 	record.version=2
 	record.merge({"changes":{},"elapsed":0.})
+	if not menu and not bench and not record.has("transfer_world_id"):
+		record.transfer_world_id=lan.Worlds.id()
 	pilot.first=true
 	pilot.visible=not menu and not filming
 	ui.life=0.
@@ -270,10 +281,11 @@ func home():
 		pose(0.,9.,-.113,0.)
 		ui.page("play")
 func leave(notify_host=true):
-	if lan.leaving:return
+	if lan.leaving or (lan.hosting and lan.session_closing):return
 	var previous_seed=ui.lan_seed if lan.visiting else code
 	save()
 	if notify_host and lan.visiting and lan.invite:await lan.prepare_departure()
+	if lan.hosting and lan.invite and not lan.guests.is_empty():await lan.prepare_host_close()
 	lan.close()
 	enter(previous_seed,false,true)
 func pose(x,z,pitch,yaw,h=1.68):
@@ -327,6 +339,8 @@ func shutdown():
 	shutting=true
 	voice.leave()
 	if ui and not testing:save()
+	if lan.hosting and lan.invite and not lan.guests.is_empty() and not lan.handoff.draining():
+		await lan.prepare_host_close()
 	lan.close()
 	if world and is_instance_valid(world):
 		for stream_player in world.find_children("*","AudioStreamPlayer3D",true,false):
@@ -432,7 +446,7 @@ func _input(e):
 			elif not benchmark:voice.open_mic=true
 		KEY_I,KEY_TAB:
 			if e.keycode==KEY_TAB and lan.active():return
-			if lan.visiting:ui.say("The host handles gathering and crafting during visits")
+			if lan.visiting:ui.page("pack")
 			elif work.timer<=0:
 				work.cancel()
 				ui.page("pack")
@@ -585,6 +599,9 @@ func free_camera(dt):
 	var dir=Vector3(key(KEY_D)-key(KEY_A),key(KEY_E)-key(KEY_Q),key(KEY_S)-key(KEY_W))
 	var p=cam.position+cam.basis*dir*dt*7.
 	cam.position=photo_pose.origin+(p-photo_pose.origin).limit_length(33.)
+func capture_play_mouse():
+	return not testing
+
 func voice_has_focus():
 	return get_window().has_focus() or DisplayServer.get_name()=="headless"
 

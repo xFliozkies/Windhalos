@@ -105,10 +105,10 @@ export default {
       const code = token(6).toUpperCase();
       const result = await roomRequest(env, code, { action: "create", iceServers: ice, version, protocol: input.protocol });
       if (!result.ok) return result;
-      return reply({ code, ...await result.json() }, 201);
+      return reply({ code, ...await result.json(), ...(version === 2 ? { handoff: true } : {}) }, 201);
     }
 
-    const match = path.match(/^\/v[12]\/rooms\/([0-9A-F]{12})\/(join|exchange|close|list|ready)$/);
+    const match = path.match(/^\/v[12]\/rooms\/([0-9A-F]{12})\/(join|exchange|close|list|ready|handoff|decision)$/);
     if (!match) return reply({ error: "Unknown endpoint" }, 404);
     const [, code, action] = match;
     const input = action === "join" && version === 1 ? {} : await inputJson(request);
@@ -160,6 +160,8 @@ export class Room {
     const room = await this.ctx.storage.get("room");
     if (room && room.expires > Date.now()) {
       await this.ctx.storage.setAlarm(room.expires);
+    } else if (await this.ctx.storage.get("handoff")) {
+      await this.ctx.storage.delete("room");
     } else {
       await this.ctx.storage.deleteAll();
     }

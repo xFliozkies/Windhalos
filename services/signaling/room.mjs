@@ -36,6 +36,10 @@ export async function handleRoom(storage, input, now = Date.now()) {
     await storage.put("room", created);
     return reply({ token: created.host, iceServers: created.iceServers, protocol: created.protocol });
   }
+  if (input.action === "decision" && typeof input.id === "string" && /^[0-9a-f]{32}$/.test(input.id)) {
+    const decision = await storage.get("handoff");
+    return reply({ redirect: decision?.id === input.id ? decision.code : "", expired: !room || room.expires <= now });
+  }
   if (!room || room.expires <= now || !Array.isArray(room.guests)) {
     return reply({ error: "Invite expired or unknown" }, 404);
   }
@@ -44,6 +48,7 @@ export async function handleRoom(storage, input, now = Date.now()) {
     if (wireVersion(input.protocol) !== (room.protocol ?? 0)) {
       return reply({ error: "Multiplayer builds differ. Update both games and create a new invite." }, 409);
     }
+    if (room.redirect) return reply({ redirect: room.redirect, protocol: room.protocol });
     const nonce = typeof input.nonce === "string" && /^[0-9a-f]{32}$/.test(input.nonce) ? input.nonce : "";
     const existing = nonce && active.find(guest => guest.nonce === nonce);
     if (existing) return reply({ id: existing.id, token: existing.token, iceServers: room.iceServers, protocol: room.protocol ?? 0 });
@@ -58,6 +63,20 @@ export async function handleRoom(storage, input, now = Date.now()) {
   const host = input.token === room.host;
   const guest = active.find(entry => host ? input.id === entry.id : input.token === entry.token);
   if (!host && !guest) return reply({ error: "Join reservation expired or invalid" }, 403);
+  if (input.action === "handoff" && host) {
+    if (typeof input.id !== "string" || !/^[0-9a-f]{32}$/.test(input.id)
+      || typeof input.code !== "string" || !/^[0-9A-F]{12}$/.test(input.code)) {
+      return reply({ error: "Invalid handoff" }, 400);
+    }
+    const existing = await storage.get("handoff");
+    if (existing) {
+      return existing.id === input.id && existing.code === input.code ? reply({ redirect: existing.code })
+        : reply({ error: "This room already moved" }, 409);
+    }
+    room.redirect = input.code;
+    await storage.put({ room, handoff: { id: input.id, code: input.code } });
+    return reply({ redirect: room.redirect });
+  }
   if (input.action === "list" && host) {
     // Refresh the lease at most once per minute to keep idle polling read-only.
     const renew = room.expires < now + roomMs - 60000;
@@ -69,7 +88,7 @@ export async function handleRoom(storage, input, now = Date.now()) {
     return reply({ guests: active.map(entry => entry.id) });
   }
   if (input.action === "close") {
-    if (host && input.id === undefined) await storage.delete("room");
+    if (host && input.id === undefined && !room.redirect) await storage.delete("room");
     else if (guest) {
       room.guests = active.filter(entry => entry !== guest);
       await storage.put("room", room);

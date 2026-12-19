@@ -6,6 +6,8 @@ var index=0
 var state="loading"
 var previous="title"
 var draft=""
+var merge_seeds=[]
+var handoff_guests=[]
 var chat=LineEdit.new()
 var messages=[]
 var chat_time=0.
@@ -77,7 +79,7 @@ func page(p):
 	index=0
 	gap=61.
 	top=382.
-	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if p in ["play","photo"] and not game.testing else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if p in ["play","photo"] and game.capture_play_mouse() else Input.MOUSE_MODE_VISIBLE
 	match state:
 		"title":
 			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit","Join world"]
@@ -97,6 +99,30 @@ func page(p):
 			if not game.benchmark:
 				gap=50.
 				rows.append("Nearby voice")
+			if game.lan.visiting or game.lan.hosting:
+				gap=44.
+				rows.append("World merge")
+				if game.lan.hosting and game.lan.invite and game.lan.invite.supports_handoff and not game.lan.guests.is_empty():
+					rows.append("Hand over & leave")
+		"handoff":
+			var transfer=game.lan.handoff
+			handoff_guests=game.lan.guests.keys()
+			if not transfer.outgoing.is_empty():rows=["Cancel handoff"] if not transfer.outgoing.has("code") else []
+			elif not transfer.incoming.is_empty():rows=["Accept world","Decline"] if not transfer.incoming.get("accepted",false) else []
+			else:
+				rows=["Back"]
+				for i in handoff_guests.size():rows.append("Offer world to guest %d"%(i+1))
+		"merge":
+			merge_seeds=game.lan.merge_session.source_seeds()
+			rows=["Back"]
+			if game.lan.visiting:
+				rows.append("Claim merge recovery")
+				for seed in merge_seeds:rows.append("Request merge of seed %d"%seed)
+				if not game.lan.merge_session.outgoing.is_empty():rows.append("Cancel merge request")
+			else:
+				if not game.lan.merge_session.offer.is_empty() and not game.lan.merge_session.offer.accepted:
+					rows.append_array(["Accept request","Decline request"])
+				rows.append("Claim my merge recovery")
 		"voice":
 			top=420.
 			rows=["Disable nearby voice" if game.voice.enabled else "Enable nearby voice","Back"]
@@ -129,6 +155,12 @@ func activate(dir=1):
 				5:game.shutdown()
 				6:page("join")
 		"pause":
+			if rows[index]=="World merge":
+				page("merge")
+				return
+			if rows[index]=="Hand over & leave":
+				page("handoff")
+				return
 			match index:
 				0:page("play")
 				1:page("journal")
@@ -144,6 +176,24 @@ func activate(dir=1):
 					if not game.lan.hosting and game.lan.Invite.service_url().is_empty():game.lan.host()
 					page("host")
 				7:page("voice")
+		"handoff":
+			var transfer=game.lan.handoff
+			if not transfer.outgoing.is_empty():transfer.cancel("Handoff cancelled")
+			elif not transfer.incoming.is_empty():transfer.reply_proposal(index==0)
+			elif index==0:page("pause")
+			elif index-1<handoff_guests.size():transfer.start(handoff_guests[index-1])
+		"merge":
+			if index==0:
+				page("pause")
+			elif game.lan.visiting:
+				if index==1:game.lan.merge_session.claim_recovery.rpc_id(1)
+				elif index-2<merge_seeds.size():game.lan.merge_session.request(merge_seeds[index-2])
+				else:game.lan.merge_session.cancel_request()
+			elif rows[index]=="Claim my merge recovery":
+				game.lan.merge_session.claim_as_host()
+			else:
+				game.lan.merge_session.answer_offer(index==1)
+			if index!=0:page("merge")
 		"voice":
 			if index==1:page("pause")
 			else:
@@ -207,7 +257,9 @@ func handle(e):
 				if state=="settings":activate(1 if e.keycode==KEY_RIGHT else -1)
 			KEY_ESCAPE:
 				if state=="pause":page("play")
-				elif state=="voice":page("pause")
+				elif state in ["voice","merge"]:page("pause")
+				elif state=="handoff":
+					if game.lan.handoff.incoming.is_empty() and game.lan.handoff.outgoing.is_empty():page("pause")
 				elif state!="title":page(previous)
 			_:
 				if state=="seed":
@@ -421,7 +473,25 @@ func _draw():
 	else:
 		crest(119,97,19)
 		txt("W I N D H A L O S",172,103,17,gold)
-		txt({"voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
+		txt({"handoff":"Hand over world","merge":"World merge","voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
+	if state=="handoff":
+		txt("The new host will keep the playable save.",99,245,22,quiet)
+		if life>0:txt(message,99,303,19,gold)
+	if state=="merge":
+		if game.lan.visiting:
+			txt("Recovery items waiting   %d"%game.lan.merge_session.recovery_count,99,247,23,gold)
+			txt("A successful merge retires the selected local save.",99,303,19,quiet)
+			var items=game.lan.merge_session.recovery_preview
+			if not items.is_empty():
+				draw_rect(Rect2(665,205,400,360),Color("061521e8"))
+				txt("MERGE RECOVERY",700,249,20,gold)
+				for i in items.size():
+					var item=items[i]
+					txt("%d × %s"%[item.n,item.id.capitalize()],700,288+29*i,19,cream)
+		else:
+			var proposal=game.lan.merge_session.offer
+			txt("No pending request" if proposal.is_empty() else "Receiving guest world…" if proposal.accepted else "A guest wants to contribute their world.",99,245,22,gold)
+		if life>0:txt(message,99,648,19,gold)
 	if state=="voice":
 		var mode="Hosted world" if game.lan.active() else "Automatic discovery"
 		txt(mode if game.voice.enabled else "Voice disabled",99,252,26,gold)
@@ -672,6 +742,9 @@ func desk():
 	txt(b.status,948,798,19,gold)
 	txt("Esc   Back       Tab   Change panel       Arrows   Browse       Enter   Move       Shift   Transfer       X   Split       G   Drop",112,866,17,cream)
 func pack_input(e):
+	if game.lan.visiting:
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_I,KEY_TAB]:page("play")
+		return
 	var b=game.work.pack
 	var m=matches()
 	if e is InputEventMouseMotion or e is InputEventMouseButton:

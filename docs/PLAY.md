@@ -40,6 +40,16 @@ If the connection fails, check that the host is still listening, the address is 
 
 In an online-enabled build, choose **Host world → Host by code** from the pause menu. Share the same code with up to three friends. They paste it into **Join world** from the title screen. When a guest leaves, another can use the same code. The release operator configures the service and bundles the WebRTC extension before distributing the build.
 
+### Contribute a world after joining
+
+After joining as a guest, open **Esc → World merge** and select your saved world for this seed. Both worlds need the same generator. The host accepts or declines the request. On acceptance the game downloads the entire contribution before preparing the merge. The host's placements win overlaps. Your conflicting placeable items, chest contents, and the selected save's backpack go into **Merge Recovery**. Items that do not fit in your backpack stay available there. Press **I** to inspect your guest pack.
+
+A confirmed merge retires the contributing save from the playable list. If confirmation is interrupted, rejoin the destination world to resolve the pending transfer. Recovery follows your profile on this device.
+
+### Hand over hosting
+
+In an invite-code session, the host can choose **Esc → Hand over & leave** and pick a connected guest. That guest must accept and have a free save slot for the seed. Once the guest has staged the checkpoint and the invite service confirms the switch, the former host leaves and the other guests reconnect. Anyone who misses the reconnect can enter the original code while its redirect is active or get the new host's code. The former host can join as a guest. An interrupted handoff can leave a slot locked while its result is being checked.
+
 ## Moving and looking
 
 | What you want to do | Controls |

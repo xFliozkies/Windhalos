@@ -5,6 +5,9 @@ class SessionGame extends "res://main.gd":
 	func voice_has_focus():
 		return true
 
+	func capture_play_mouse():
+		return false
+
 	func _notification(what):
 		if what != NOTIFICATION_APPLICATION_FOCUS_OUT:super._notification(what)
 
@@ -15,6 +18,7 @@ var exchange: String
 var failures = 0
 var messages = []
 var role = OS.get_environment("WINDHALOS_LAN_ROLE")
+var test_handoff = OS.get_environment("WINDHALOS_TEST_HANDOFF") == "1"
 var uses_invite = OS.get_environment("WINDHALOS_TEST_INVITE") == "1"
 
 func _initialize():
@@ -37,7 +41,7 @@ func check(ok: bool, label: String) -> bool:
 	print("PASS " if ok else "FAIL ", label)
 	if not ok:
 		failures += 1
-		if game and game.ui:print("In-game status: ", game.ui.message)
+		if game and game.ui:print("In-game status: ", game.ui.state, " / ", game.ui.message)
 	return ok
 
 func mark(name: String, data = ""):
@@ -102,11 +106,12 @@ func host():
 	if uses_invite:
 		if not check(await wait_until(func():return game.lan.avatars.size() == 3 and marked("guest2-ready") and marked("guest3-ready")),
 				"host sees all three guests"):return
-	game.voice.send_chat(game.code, "hello")
-	if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat reaches host"):return
-	if not check(await wait_until(func():return game.voice.hearing), "host hears nearby guest"):return
-	mark("host-heard")
-	if not check(await wait_until(func():return marked("voice-done")), "guest completed voice test"):return
+	if not test_handoff:
+		game.voice.send_chat(game.code, "hello")
+		if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat reaches host"):return
+		if not check(await wait_until(func():return game.voice.hearing), "host hears nearby guest"):return
+		mark("host-heard")
+		if not check(await wait_until(func():return marked("voice-done")), "guest completed voice test"):return
 	game.work.gather_near()
 	var key = ""
 	for resource in game.work.objects.values():
@@ -124,11 +129,32 @@ func host():
 	if uses_invite:
 		if not check(await wait_until(func():return marked("guest-verified") and marked("guest2-updated") and marked("guest3-updated")),
 				"all three guests received the host's changes"):return
+		if not check(await wait_until(func():return not game.lan.merge_session.offer.is_empty()), "host receives a partial-upload offer"):return
+		game.lan.merge_session.answer_offer(true)
+		mark("partial-accepted")
+		if not check(await wait_until(func():return game.lan.merge_session.offer.get("bytes",PackedByteArray()).size() == 3),
+				"host receives only the first chunk"):return
+		check(not game.record.has("merge_receipts"), "partial upload never commits")
+		mark("partial-seen")
+		if not check(await wait_until(func():return marked("partial-disconnected")), "guest disconnects during incomplete upload"):return
+		if not check(await wait_until(func():return not game.lan.merge_session.offer.is_empty() and not game.lan.merge_session.offer.accepted),
+				"host receives the real merge offer"):return
+		game.ui.page("merge")
+		game.ui.index = 1
+		game.ui.activate()
+		game.ui.page("play")
+		if not check(await wait_until(func():return marked("merge-verified")), "guest merges and claims recovery"):return
+		var saved = game.lan.Worlds.read(HOST_SLOT)
+		check(saved.merge_receipts.size() == 1 and saved.merge_recovery.values()[0].is_empty(),
+			"host saved one receipt and claimed recovery")
 		mark("cycle-slot")
 		if not check(await wait_until(func():return marked("guest3-rejoined") and game.lan.guests.size() == 3),
 				"a new connection reuses the freed slot"):return
-		game.leave()
-		check(await wait_until(func():return marked("guest-left")), "guest returned to title when WebRTC host left")
+		if test_handoff:
+			await handoff_host()
+		else:
+			game.leave()
+			check(await wait_until(func():return marked("guest-left")), "guest returned to title when WebRTC host left")
 		return
 	if not check(await wait_until(func():return marked("guest-verified") and game.lan.guests.is_empty()),
 			"guest verifies world changes and disconnects"):return
@@ -170,29 +196,26 @@ func visit():
 	await process_frame
 	check(not game.ui.player_list_visible() and game.ui.state == "play", "releasing Tab closes the list")
 	if not uses_invite:mark("guest-ready")
-	if not check(await wait_until(func():return ["host","hello"] in messages), "host chat reaches guest"):return
-	check(game.voice.in_session and not game.voice.link, "session replaces LAN discovery")
-	game.voice.send_chat(game.code, "reply")
-	game.voice.prepare_input()
-	var source = AudioStreamGenerator.new()
-	source.mix_rate = 48000
-	game.voice.mic.stream = source
-	game.automate(KEY_T, true)
-	await create_timer(.15).timeout
-	game.automate(KEY_T, false)
-	if not check(game.voice.open_mic and game.voice.mic.playing, "T enabled generated mic"):return
-	var output = game.voice.mic.get_stream_playback()
-	var samples = PackedVector2Array()
-	for i in 960:samples.append(Vector2.ONE * .25 * sin(i * .2))
-	for i in 300:
-		if marked("host-heard") and (not uses_invite or (marked("guest2-heard") and marked("guest3-heard"))):break
-		if output.can_push_buffer(960):output.push_buffer(samples)
-		await create_timer(.02).timeout
-	game.automate(KEY_T, true)
-	await create_timer(.15).timeout
-	game.automate(KEY_T, false)
-	check(not game.voice.open_mic and not game.voice.mic.playing, "T muted mic")
-	mark("voice-done")
+	if not test_handoff:
+		if not check(await wait_until(func():return ["host","hello"] in messages), "host chat reaches guest"):return
+		check(game.voice.in_session and not game.voice.link, "session replaces LAN discovery")
+		game.voice.send_chat(game.code, "reply")
+		game.voice.prepare_input()
+		var source = AudioStreamGenerator.new()
+		source.mix_rate = 48000
+		game.voice.mic.stream = source
+		press_game_key(KEY_T)
+		if not check(await wait_until(func():return game.voice.open_mic and game.voice.mic.playing), "T enabled generated mic"):return
+		var output = game.voice.mic.get_stream_playback()
+		var samples = PackedVector2Array()
+		for i in 960:samples.append(Vector2.ONE * .25 * sin(i * .2))
+		for i in 300:
+			if marked("host-heard") and (not uses_invite or (marked("guest2-heard") and marked("guest3-heard"))):break
+			if output.can_push_buffer(960):output.push_buffer(samples)
+			await create_timer(.02).timeout
+		press_game_key(KEY_T)
+		check(not game.voice.open_mic and not game.voice.mic.playing, "T muted mic")
+		mark("voice-done")
 	if not check(await wait_until(func():return marked("harvest")), "host harvested"):return
 	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
 	if not check(await wait_until(func():return game.record.changes.has(key)), "guest received the depletion record"):return
@@ -205,6 +228,10 @@ func visit():
 		"guest's local slots are untouched")
 	if uses_invite:
 		mark("guest-verified")
+		if not await verify_merge():return
+		if test_handoff:
+			await follow_handoff()
+			return
 		check(await wait_until(func():return game.ui.state == "title"), "WebRTC host disconnect returns guest to title")
 		check(game.code == 142 and not game.lan.visiting, "guest's seed selection restored")
 		mark("guest-left")
@@ -224,6 +251,43 @@ func visit():
 	check(game.code == 142 and not game.lan.visiting and game.lan.avatars.is_empty(), "guest's seed selection restored")
 	mark("guest-left")
 
+func verify_merge() -> bool:
+	var source = {
+		"version": 2, "generator": game.record.generator, "bag": [{"id":"branch","n":2,"water":0}],
+		"sites": {"made1":{"kind":"planter","x":200.,"y":1.,"z":200.,"rot":0.,"item":{},
+			"plant":"","moist":0,"since":0.}},
+	}
+	if not check(game.lan.Worlds.write(HOST_SLOT, source) == OK, "guest creates matching source fixture"):return false
+	if not check(await wait_until(func():return not game.lan.merge_session.world_id.is_empty()),
+			"guest receives a persistent world identity"):return false
+	var partial_id = game.lan.Worlds.id()
+	var session = game.lan.merge_session
+	session.request_offer.rpc_id(1, partial_id, game.code, game.record.generator, 30)
+	if not check(await wait_until(func():return marked("partial-accepted")), "host accepts staged upload"):return false
+	session.upload.rpc_id(1, partial_id, 0, PackedByteArray([1, 2, 3]))
+	if not check(await wait_until(func():return marked("partial-seen")), "incomplete upload reached host staging"):return false
+	var code = game.lan.invite.code
+	game.leave()
+	if not check(await wait_until(func():return game.ui.state == "title"), "guest disconnects during transfer"):return false
+	check(FileAccess.file_exists(HOST_SLOT), "source save survives incomplete transfer")
+	mark("partial-disconnected")
+	join(code)
+	if not check(await wait_until(func():return (game.lan.visiting and game.ui.state=="play"
+			and not game.lan.merge_session.world_id.is_empty())), "guest can retry after reconnect"):return false
+	game.ui.page("merge")
+	game.ui.index = 2
+	game.ui.activate()
+	if not check(await wait_until(func():return not FileAccess.file_exists(HOST_SLOT) and game.lan.merge_session.recovery_count == 2),
+			"confirmed merge retires the source slot and publishes recovery"):return false
+	game.ui.page("merge")
+	game.ui.index = 1
+	game.ui.activate()
+	if not check(await wait_until(func():return game.lan.merge_session.recovery_count == 0 and game.work.pack.count("branch") == 2),
+			"claim moves recovered items into the guest pack"):return false
+	game.ui.page("play")
+	mark("merge-verified")
+	return true
+
 func additional_guest():
 	if not check(await wait_until(func():return marked("listening")), "host listening"):return
 	var code = FileAccess.get_file_as_string(exchange.path_join("listening"))
@@ -232,17 +296,18 @@ func additional_guest():
 	mark(role + "-ready")
 	check(await wait_until(func():return game.lan.player_ids().size() == 4 and game.lan.avatars.size() == 3),
 		"additional guest receives all players")
-	if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat relayed"):return
-	if not check(await wait_until(func():return game.voice.hearing), "guest speech relayed"):return
-	game.automate(KEY_Y, true)
-	await create_timer(.15).timeout
-	game.automate(KEY_Y, false)
-	check(not game.voice.listening and not game.voice.hearing, "Y muted speaker")
-	await process_frame
-	game.automate(KEY_Y, true)
-	if not check(await wait_until(func():return game.voice.hearing), "Y restored incoming speech"):return
-	game.automate(KEY_Y, false)
-	mark(role + "-heard")
+	if not test_handoff:
+		if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat relayed"):return
+		if not check(await wait_until(func():return game.voice.hearing), "guest speech relayed"):return
+		game.automate(KEY_Y, true)
+		await create_timer(.15).timeout
+		game.automate(KEY_Y, false)
+		check(not game.voice.listening and not game.voice.hearing, "Y muted speaker")
+		await process_frame
+		game.automate(KEY_Y, true)
+		if not check(await wait_until(func():return game.voice.hearing), "Y restored incoming speech"):return
+		game.automate(KEY_Y, false)
+		mark(role + "-heard")
 	if not check(await wait_until(func():return marked("harvest")), "host shared a harvest"):return
 	var key = FileAccess.get_file_as_string(exchange.path_join("harvest"))
 	check(await wait_until(func():return game.record.changes.has(key)), "additional guest sees shared world changes")
@@ -256,7 +321,62 @@ func additional_guest():
 		if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"), "same code admits guest again"):return
 		check(game.multiplayer.get_unique_id() != old_id and game.record.changes.has(key), "fresh peer ID and current world snapshot")
 		mark("guest3-rejoined")
+	if test_handoff:
+		if role == "guest2":await take_handoff()
+		else:await follow_handoff()
+		return
 	check(await wait_until(func():return game.ui.state == "title"), "additional guest returns to title")
+
+func handoff_host():
+	var old_code = game.lan.invite.code
+	if not check(await wait_until(func():return marked("handoff-target")), "replacement host is ready to volunteer"):return
+	var target = int(FileAccess.get_file_as_string(exchange.path_join("handoff-target")))
+	game.lan.handoff.start(target)
+	if not check(await wait_until(func():return marked("handoff-declined") and game.lan.handoff.outgoing.is_empty()),
+			"declined handoff returns control to the original host"):return
+	check(game.lan.hosting and FileAccess.file_exists(HOST_SLOT), "declined handoff preserves the original playable save")
+	game.lan.handoff.start(target)
+	if not check(await wait_until(func():return game.ui.state == "title" and marked("new-host")),
+			"original host leaves after confirmed handoff"):return
+	check(not FileAccess.file_exists(HOST_SLOT), "original host's slot is retired")
+	join(old_code)
+	check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"),
+		"original host joins the new host using the old code")
+	mark("former-host-joined")
+	check(await wait_until(func():return game.ui.state == "title"), "new host can close the world")
+
+func take_handoff():
+	mark("handoff-target", str(game.multiplayer.get_unique_id()))
+	if not check(await wait_until(func():return game.ui.state == "handoff" and not game.lan.handoff.incoming.is_empty()),
+			"guest receives handoff offer"):return
+	game.ui.index = 1
+	game.ui.activate()
+	mark("handoff-declined")
+	if not check(await wait_until(func():return game.ui.state == "handoff" and not game.lan.handoff.incoming.is_empty()),
+			"guest receives a fresh offer after declining"):return
+	game.ui.activate()
+	if not check(await wait_until(func():return game.lan.hosting and game.ui.state == "play"),
+			"guest becomes host from the staged checkpoint"):return
+	var saved = game.lan.Worlds.read(HOST_SLOT)
+	check(saved is Dictionary and saved.merge_receipts.size() == 1 and saved.guest_bags.values()[0][0].id == "branch",
+		"handoff preserves merge receipts and the recovered backpack")
+	mark("new-host", game.lan.invite.code)
+	if not check(await wait_until(func():return marked("former-host-joined") and game.lan.guests.size() == 3),
+			"all three remaining players reconnect to the new host"):return
+	game.leave()
+
+func follow_handoff():
+	if not check(await wait_until(func():return marked("new-host")), "new host came online"):return
+	var next_code = FileAccess.get_file_as_string(exchange.path_join("new-host"))
+	check(await wait_until(func():return game.lan.visiting and game.lan.invite and game.lan.invite.code == next_code and game.ui.state == "play"),
+		"guest reconnects after handoff")
+	check(await wait_until(func():return game.ui.state == "title"), "guest returns to title after new host leaves")
+
+func press_game_key(key: int):
+	var event = InputEventKey.new()
+	event.keycode = key
+	event.pressed = true
+	game._input(event)
 
 func join(address = "127.0.0.1"):
 	game.ui.index = 6
