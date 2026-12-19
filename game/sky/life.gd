@@ -1,7 +1,7 @@
 extends Node3D
 var birds=[]
 var motes=CPUParticles3D.new()
-var rain=CPUParticles3D.new()
+var rain=GPUParticles3D.new()
 var flakes=CPUParticles3D.new()
 var elapsed=0.
 var flock=Vector3.ZERO
@@ -44,45 +44,76 @@ func _ready():
 		b.mesh=mesh
 		add_child(b)
 		birds.append(b)
-	for part in [motes,rain,flakes]:
+	for part in [motes,flakes]:
 		add_child(part)
-		var drops=part==rain
 		var leaf=part==flakes
-		part.amount=2600 if drops else 160
-		part.lifetime=1.04 if drops else 9.
+		part.amount=160
+		part.lifetime=9.
 		part.preprocess=part.lifetime
 		part.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
-		part.emission_box_extents=Vector3(14.,2. if drops else 6.,14.)
-		part.direction=Vector3(.24,-1.,.06) if drops else Vector3(1.,-.63 if leaf else -.06,.27)
-		part.spread=2. if drops else 23.
+		part.emission_box_extents=Vector3(14.,6.,14.)
+		part.direction=Vector3(1.,-.63 if leaf else -.06,.27)
+		part.spread=23.
 		part.gravity=Vector3.ZERO
-		part.initial_velocity_min=21 if drops else 1.
-		part.initial_velocity_max=28 if drops else 1.68
+		part.initial_velocity_min=1.
+		part.initial_velocity_max=1.68
 		part.scale_amount_min=.37
 		part.scale_amount_max=1.24
 		part.mesh=QuadMesh.new()
-		part.mesh.size=Vector2(.012,.43) if drops else (Vector2(.11,.052) if leaf else Vector2(.026,.026))
+		part.mesh.size=Vector2(.11,.052) if leaf else Vector2(.026,.026)
 		var mat=StandardMaterial3D.new()
 		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES
 		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color=Color(.72,.86,.97,.48) if drops else (Color(1.,.44,.12,.82) if leaf else Color(2.,1.6,.55,.91))
+		mat.albedo_color=Color(1.,.44,.12,.82) if leaf else Color(2.,1.6,.55,.91)
 		part.mesh.material=mat
 		part.cast_shadow=0
 		if leaf:
 			part.angular_velocity_min=-210.
 			part.angular_velocity_max=210.
-		if drops:
-			part.angle_min=-12.
-			part.angle_max=-8.
-func update(dt,pos,sky):
+	var drops=ParticleProcessMaterial.new()
+	drops.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	drops.emission_box_extents=Vector3(11.,2.,11.)
+	drops.direction=Vector3(-.28,-1.,.06)
+	drops.spread=2.
+	drops.gravity=Vector3.ZERO
+	drops.initial_velocity_min=21.
+	drops.initial_velocity_max=28.
+	drops.scale_min=.65
+	drops.scale_max=1.2
+	var streak=QuadMesh.new()
+	streak.size=Vector2(.023,.92)
+	var streak_material=ShaderMaterial.new()
+	streak_material.shader=preload("rain.gdshader")
+	streak.material=streak_material
+	rain.process_material=drops
+	rain.draw_pass_1=streak
+	rain.transform_align=GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	rain.amount=20000
+	rain.fixed_fps=0
+	rain.lifetime=1.04
+	rain.preprocess=rain.lifetime
+	rain.visibility_aabb=AABB(Vector3(-26.,-35.,-23.),Vector3(52.,39.,46.))
+	rain.cast_shadow=0
+	rain.emitting=false
+	rain.visible=false
+	add_child(rain)
+func update(dt,pos,sky,storm_strength=0.):
 	elapsed+=dt
 	motes.position=pos+Vector3(-4.,1.,0.)
 	flakes.position=pos+Vector3(-5.,5.,0.)
-	rain.position=pos+Vector3(-2.,10.,0.)
-	rain.visible=sky.rain>.08
-	motes.visible=not rain.visible
-	flakes.visible=not rain.visible and pos.y<38.
+	if sky.rain>0.:
+		rain.position=pos+Vector3(2.8,10.,-.6)
+		rain.amount_ratio=sky.rain*lerpf(.6,1.,storm_strength)
+		if not rain.visible:
+			rain.emitting=true
+			rain.show()
+	elif rain.visible:
+		rain.amount_ratio=0.
+		rain.emitting=false
+		rain.hide()
+	motes.visible=sky.rain<=.08
+	flakes.visible=sky.rain<=.08 and pos.y<38.
 	for i in birds.size():
 		var b=birds[i]
 		var a=elapsed*(.127+sin(i*3.)*.027)+i*.18

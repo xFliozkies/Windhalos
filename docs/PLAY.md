@@ -69,10 +69,13 @@ In an invite-code session, the host can choose **Esc → Hand over & leave** and
 | Drop a stack or place a guide | G or B on clear dry ground. |
 | Read journal or mark caches | J, then M cycles cache tracking and off. |
 | Pack, pause, hide HUD, fullscreen | I, Esc, H, F11. Tab also opens the pack in solo play. |
+| Toggle mouse pointer | `` ` `` unlocks or locks the mouse pointer in play and photo mode. Menus and leaving photo mode re-lock it. |
 | Multiplayer player list | Hold Tab during play. |
 | Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. F3 resets. Prompts show defaults. |
 
-Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Hold T to advance time or V to change weather. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.
+Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Tap **T** to cycle through Morning, Afternoon, Sunset and Night. Tap **V** to cycle through Clear, Rain, Mist and Thunderstorm. Thunderstorms can also develop during heavy natural rain. Lightning flashes briefly before you hear thunder. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.
+
+Leafy trees shelter the ground and water below their crowns in rain and thunderstorms. Rain still falls through gaps and returns when you fell the tree.
 
 ## A garden from an empty pack
 

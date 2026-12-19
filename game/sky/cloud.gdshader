@@ -25,12 +25,14 @@ void sky(){
 	vec2 cell=floor(stars);
 	float r=fract(sin(dot(cell,vec2(413.81,111.37)))*8573.76);
 	c+=step(.986,r)*(1.-smoothstep(.03,.32,length(fract(stars)-.5)))*smoothstep(.02,.3,up)*(1.-day);
-	c+=vec3(1.,.85,.56)*(pow(sunward,18.)*.48+pow(sunward,280.)*2.)*(.17+.83*day);
+	vec3 halo=vec3(1.,.85,.56)*(pow(sunward,18.)*.48+pow(sunward,280.)*2.)*(.17+.83*day);
+	c+=halo;
 	c+=mix(vec3(.72,.94,1.),vec3(1.,.85,.56),day)*smoothstep(.99936,.99954,sunward)*(2.+day*9.);
 	if(d.y>0.){
 		float cover=cloud(uv);
 		float v=cover+.19*storm;
-		float rim=cloud(uv+sun.xz*.006+normalize(d.xz)*.005);
+		vec2 view_dir=d.xz/max(length(d.xz),.001);
+		float rim=cloud(uv+sun.xz*.006+view_dir*.005);
 		vec3 low=mix(vec3(.42,.63,.91),vec3(.63,.28,.28),gold);
 		vec3 hi=mix(vec3(1.7,1.67,1.52),vec3(2.,.88,.33),gold);
 		float diffuse=smoothstep(-.04,.18,(cover-rim)*.69+(cover-.48)*.55);
@@ -38,7 +40,9 @@ void sky(){
 		billow+=vec3(1.,.83,.55)*smoothstep(.065,.17,cover-rim)*.45;
 		billow=mix(billow,low*.6,storm);
 		billow=mix(vec3(.034,.052,.111)+diffuse*.04,billow,day);
-		c=mix(c,billow,smoothstep(.475,.535,v)*smoothstep(.005,.13,d.y));
+		float opacity=smoothstep(.475,.535,v)*smoothstep(.005,.13,d.y);
+		billow+=halo*(1.-smoothstep(.475,.76,v))*(1.-storm);
+		c=mix(c,billow,opacity);
 	}
 	COLOR=c;
 }
