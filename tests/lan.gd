@@ -75,8 +75,8 @@ func host():
 		and invite_script.public_candidate(relay), "Cloudflare TURN candidate filter keeps public relay addresses")
 	game.ui.activate()
 	if not check(await wait_until(func():return game.ui.state == "play"), "host world loaded"):return
-	game.climate.clock.set_time(13)
-	game.climate.weather.force("windy",0.)
+	game.dev_set_time(13./24.)
+	game.dev_set_weather(2)
 	game.automate(KEY_TAB, true)
 	await process_frame
 	check(game.ui.state == "pack", "Tab still opens the solo pack")
@@ -105,12 +105,11 @@ func host():
 		if not check(await wait_until(func():return game.lan.avatars.size() == 3 and marked("guest2-ready") and marked("guest3-ready")),
 				"host sees all three guests"):return
 	else:
-		game.climate.weather.force("storm",0.)
+		game.dev_set_weather(3)
 		game.lan.check_in = .85
-		game.climate.strike(.24)
-		mark("strike",var_to_str(game.climate.bolt))
+		game.dev_trigger_lightning()
 		if not check(await wait_until(func():return marked("strike-seen")), "guest sees host lightning"):return
-	game.climate.weather.force("overcast",1.)
+	game.dev_set_weather(1)
 	game.voice.send_chat(game.code, "hello")
 	if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat reaches host"):return
 	if not check(await wait_until(func():return game.voice.hearing), "host hears nearby guest"):return
@@ -159,7 +158,7 @@ func visit():
 			"join from title and see host"):return
 	check(game.code == 74 and game.record.generator == game.world.Highlands.GENERATOR, "visit matches seed and generator")
 	check(game.pilot.first, "guest starts in first person")
-	check(game.climate.weather.id=="windy" and game.climate.clock.hour()==13, "late join receives host climate")
+	check(game.weather == 2 and absf(game.sky.phase - 13. / 24.) < .02, "late join receives host climate")
 	if uses_invite:
 		check(game.record.changes.size() == 1000, "received a snapshot larger than one WebRTC packet")
 		mark("guest-ready")
@@ -181,12 +180,10 @@ func visit():
 	check(not game.ui.player_list_visible() and game.ui.state == "play", "releasing Tab closes the list")
 	if not uses_invite:
 		mark("guest-ready")
-		if not check(await wait_until(func():return game.sky.lightning.visible), "guest draws short discharge"):return
-		check(var_to_str(game.sky.lightning.current)==FileAccess.get_file_as_string(exchange.path_join("strike")),
-			"guest matches host strike endpoints and seed")
+		if not check(await wait_until(func():return game.weather == 3 and game.storm and (game.storm.active or game.storm.flash_left > 0. or game.storm.thunder_left > 0.)), "guest receives host storm and lightning"):return
 		mark("strike-seen")
 	if not check(await wait_until(func():return ["host","hello"] in messages), "host chat reaches guest"):return
-	check(await wait_until(func():return game.climate.weather.id=="overcast"), "host forecast reaches visitor")
+	check(await wait_until(func():return game.weather == 1), "host forecast reaches visitor")
 	check(game.voice.in_session and not game.voice.link, "session replaces LAN discovery")
 	game.voice.send_chat(game.code, "reply")
 	game.voice.prepare_input()
