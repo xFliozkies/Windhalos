@@ -3,7 +3,7 @@ extends Node3D
 const Traveler = preload("../traveler/sola.gd")
 const Invite = preload("invite.gd")
 const PORT = 27474
-const PROTOCOL = 6 # Increment whenever the multiplayer RPC table or wire data changes.
+const PROTOCOL = 7 # Increment whenever the multiplayer RPC table or wire data changes.
 const MAX_GUESTS = 3
 const WORLD_PART_BYTES = 12000
 const MAX_WORLD_BYTES = 64 * 1024 * 1024
@@ -329,7 +329,7 @@ func admit(protocol: int):
 		return
 	var snapshot = shared_world().duplicate(true)
 	if guests.is_empty():last_world = snapshot.duplicate(true)
-	guests[sender] = true
+	guests[sender] = false # Announce only after the guest finishes loading.
 	snapshot.merge({"version": 2, "generator": game.record.get("generator", "atlas"),
 		"time": game.sky.phase, "elapsed": game.record.elapsed,
 		"areas": ["Sunlake Grove"], "location": [2., 9., -.113, 0.]})
@@ -337,7 +337,20 @@ func admit(protocol: int):
 	else:open_world.rpc_id(sender, game.code, snapshot)
 	if not hosting:return
 	publish_roster()
-	game.ui.say("Friend joined the world")
+
+@rpc("any_peer", "call_remote", "reliable")
+func guest_ready(username: String):
+	var sender = multiplayer.get_remote_sender_id()
+	if not hosting or not guests.has(sender) or guests[sender]:return
+	guests[sender] = true
+	var author = game.voice.clean_text(username.left(game.voice.MAX_NAME))
+	if author.is_empty():author = "Traveler"
+	game.ui.player_joined(author)
+	for id in guests:announce_join.rpc_id(id, author)
+
+@rpc("authority", "call_remote", "reliable")
+func announce_join(author: String):
+	if visiting and not leaving:game.ui.player_joined(author)
 
 @rpc("authority", "call_remote", "reliable")
 func refuse():

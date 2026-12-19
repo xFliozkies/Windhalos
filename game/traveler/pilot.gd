@@ -17,6 +17,7 @@ var airspeed=0.
 var camera_lift=0.
 var abort=0.
 var grounded=false
+var surface_distance=0.
 var wing_target=0.
 func _ready():
 	var hull=CollisionShape3D.new()
@@ -35,6 +36,7 @@ func _ready():
 	floor_stop_on_slope=true
 func reset(p,yaw):
 	position=p
+	surface_distance=0.
 	velocity=Vector3.ZERO
 	model.rotation.y=yaw+PI
 	landing=false
@@ -93,6 +95,8 @@ func approach(dt):
 	var speed=Vector2(get_real_velocity().x,get_real_velocity().z).length()
 	var height_ray=ray(position+Vector3.UP*.28,position-Vector3.UP*28.)
 	var y=maxf(-.95,height_ray.position.y if height_ray else -100.)
+	# Rain hits the water surface, above the swimming height used for landing.
+	surface_distance=maxf(0.,position.y-maxf(0.,y))
 	var gap=position.y-y
 	var safe=not height_ray or height_ray.normal.y>.61 or y<=-.94
 	var close=1.-smoothstep(.08,3.95,gap)

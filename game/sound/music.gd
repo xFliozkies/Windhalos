@@ -22,7 +22,7 @@ func _ready():
 		p.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 		p.stream.loop_end=roundi(p.stream.get_length()*p.stream.mix_rate)
 		p.volume_db=-70
-		if k!="surf":p.play()
+		if k=="wind":p.play()
 		loops[k]=p
 func play(n:String,strength:float,pitch:float,where:Vector3=Vector3.INF):
 	var p=AudioStreamPlayer.new() if where==Vector3.INF else AudioStreamPlayer3D.new()
@@ -71,8 +71,16 @@ func fade_loop(player:AudioStreamPlayer,strength:float,weight:float):
 	var target=linear_to_db(maxf(.0001,volume*strength))
 	player.volume_db=lerpf(player.volume_db,target,weight)
 
-func update(dt,pos,sky,airspeed,forest,shore):
+func fade_surface(player:AudioStreamPlayer,strength:float,dt:float):
+	if strength>0. and not player.playing:player.play()
+	fade_loop(player,strength,minf(1.,dt*3.5))
+	if strength==0. and player.playing and player.volume_db<=-65.:
+		player.stop()
+
+func update(dt,pos,sky,airspeed,forest,shore,surface_distance):
 	var surf=(.14 if forest else .58)*shore
+	# Nearby impacts fall away with clearance. Weather still affects wind aloft.
+	var proximity=(1.-smoothstep(8.,14.,surface_distance))/(1.+.08*surface_distance*surface_distance)
 	# Cruise is 12 m/s, fast flight 21 m/s and a steep dive about 30 m/s.
 	var flow=clampf(airspeed/30.,0.,1.)
 	var wind=wind_gain(pos,sky.rain,flow,forest)
@@ -80,12 +88,9 @@ func update(dt,pos,sky,airspeed,forest,shore):
 	if flow>0. or loops.wind.pitch_scale>1.:
 		var pitch=lerpf(loops.wind.pitch_scale,1.+.18*flow,response)
 		loops.wind.pitch_scale=1. if pitch<1.0001 else pitch
-	if surf>0. and not loops.surf.playing:loops.surf.play()
 	fade_loop(loops.wind,wind,response if flow>0. else 1.-exp(-dt*1.8))
-	fade_loop(loops.surf,surf,minf(1.,dt*3.5))
-	fade_loop(loops.rain,sky.rain*.53,minf(1.,dt*3.5))
-	if surf==0. and loops.surf.playing and loops.surf.volume_db<=-65.:
-		loops.surf.stop()
+	fade_surface(loops.surf,surf,dt)
+	fade_surface(loops.rain,sky.rain*.53*proximity,dt)
 	wait-=dt
 	if wait<0:
 		play("lyre",randf_range(.092,.18),pow(2.,(song[note%16]-12.)/12.))

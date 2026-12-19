@@ -66,6 +66,9 @@ func run():
 			await additional_guest()
 	game.shutdown()
 
+func join_count(player: String) -> int:
+	return game.ui.messages.filter(func(entry):return entry.text == player + " joined the world." and entry.color == game.ui.gold).size()
+
 func host():
 	var invite_script = preload("res://network/invite.gd")
 	var private = "candidate:1 1 UDP 123 192.168.1.4 4567 typ host"
@@ -102,6 +105,8 @@ func host():
 	if uses_invite:
 		if not check(await wait_until(func():return game.lan.avatars.size() == 3 and marked("guest2-ready") and marked("guest3-ready")),
 				"host sees all three guests"):return
+	for player in (["guest","guest2","guest3"] if uses_invite else ["guest"]):
+		check(join_count(player) == 1, "host sees one Global join notice for " + player)
 	game.voice.send_chat(game.code, "hello")
 	if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat reaches host"):return
 	if not check(await wait_until(func():return game.voice.hearing), "host hears nearby guest"):return
@@ -127,6 +132,7 @@ func host():
 		mark("cycle-slot")
 		if not check(await wait_until(func():return marked("guest3-rejoined") and game.lan.guests.size() == 3),
 				"a new connection reuses the freed slot"):return
+		check(join_count("guest3") == 2, "host sees invite rejoin once")
 		game.leave()
 		check(await wait_until(func():return marked("guest-left")), "guest returned to title when WebRTC host left")
 		return
@@ -134,6 +140,7 @@ func host():
 			"guest verifies world changes and disconnects"):return
 	mark("reconnect")
 	if not check(await wait_until(func():return marked("guest-rejoined")), "guest can rejoin the same session"):return
+	check(join_count("guest") == 2, "host sees direct rejoin once")
 	game.leave()
 	check(not game.lan.hosting and game.lan.avatars.is_empty(), "leaving closes the host session")
 	check(await wait_until(func():return marked("guest-left")), "guest returned to title")
@@ -150,11 +157,15 @@ func visit():
 			"join from title and see host"):return
 	check(game.code == 74 and game.record.generator == game.world.Highlands.GENERATOR, "visit matches seed and generator")
 	check(game.pilot.first, "guest starts in first person")
+	check(await wait_until(func():return join_count(role) == 1), "guest sees own Global join notice")
+	game.lan.guest_ready.rpc_id(1, role) # A repeated ready must not add a second notice.
 	if uses_invite:
 		check(game.record.changes.size() == 1000, "received a snapshot larger than one WebRTC packet")
 		mark("guest-ready")
 		check(await wait_until(func():return game.lan.player_ids().size() == 4 and game.lan.avatars.size() == 3),
 			"guest receives the full roster and sees three other travelers")
+		check(await wait_until(func():return join_count("guest2") == 1 and join_count("guest3") == 1),
+			"existing guest sees both later arrivals")
 	check(await wait_until(func():return game.lan.ping_ms() >= 0), "guest measures host ping")
 	check(await wait_until(func():return game.lan.player_ids().all(func(id):return game.lan.roster_ping(id) >= 0)),
 		"guest sees latency for every player including their own")
@@ -219,16 +230,18 @@ func visit():
 	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"),
 			"guest rejoined using IPv6"):return
 	check(game.record.changes.has(key) and hidden_resource(key), "rejoin snapshot contains prior harvest")
+	check(await wait_until(func():return join_count(role) == 1), "new visit has one fresh notice")
 	mark("guest-rejoined")
 	check(await wait_until(func():return game.ui.state == "title"), "host disconnect returns guest to title")
 	check(game.code == 142 and not game.lan.visiting and game.lan.avatars.is_empty(), "guest's seed selection restored")
 	mark("guest-left")
 
 func additional_guest():
-	if not check(await wait_until(func():return marked("listening")), "host listening"):return
+	if not check(await wait_until(func():return marked("guest-ready")), "first guest ready"):return
 	var code = FileAccess.get_file_as_string(exchange.path_join("listening"))
 	join(code)
 	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"), "additional guest joins same code"):return
+	check(await wait_until(func():return join_count(role) == 1), "additional guest sees own join")
 	mark(role + "-ready")
 	check(await wait_until(func():return game.lan.player_ids().size() == 4 and game.lan.avatars.size() == 3),
 		"additional guest receives all players")
@@ -254,6 +267,7 @@ func additional_guest():
 		if not check(await wait_until(func():return game.ui.state == "title"), "guest leaves freely"):return
 		join(code)
 		if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play"), "same code admits guest again"):return
+		check(await wait_until(func():return join_count(role) == 1), "returning guest sees fresh notice")
 		check(game.multiplayer.get_unique_id() != old_id and game.record.changes.has(key), "fresh peer ID and current world snapshot")
 		mark("guest3-rejoined")
 	check(await wait_until(func():return game.ui.state == "title"), "additional guest returns to title")

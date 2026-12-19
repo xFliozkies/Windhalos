@@ -240,7 +240,7 @@ func crest(x,y,r):
 	diamond(x,y,.21*r,gold,true)
 
 func _process(dt):
-	if not chat.visible:chat_time=maxf(0.,chat_time-dt)
+	if state=="play" and show_hud and not chat.visible:chat_time=maxf(0.,chat_time-dt)
 	if state=="host":
 		rows[0]="Stop hosting" if game.lan.hosting else "Start direct hosting"
 		rows[2]="Copy invite code" if game.lan.invite and not game.lan.invite.code.is_empty() else "Host by code"
@@ -252,30 +252,39 @@ func close_chat():
 	chat.hide()
 	chat.clear()
 
+func chat_font_size():
+	return 18 if game.prefs.large else 15
+
 func toggle_chat():
 	if chat.visible:
 		if not chat.text.strip_edges().is_empty():
 			game.voice.send_chat(game.code,chat.text)
 		close_chat()
 	else:
-		chat.add_theme_font_size_override("font_size",21 if game.prefs.large else 18)
+		chat.add_theme_font_size_override("font_size",chat_font_size())
 		chat.show()
 		chat.grab_focus()
 
 func add_message(sender,text):
-	messages.push_front({"text":sender+"   ·   "+text,"size":0,"layout":null})
+	push_chat(sender+"   ·   "+text,cream)
+
+func player_joined(author):
+	push_chat(author+" joined the world.",gold)
+
+func push_chat(text,color):
+	messages.push_front({"text":text,"color":color,"size":0,"layout":null})
 	if messages.size()>20:messages.pop_back()
 	chat_time=9.
 
 func draw_chat():
 	if not chat.visible and (chat_time<=0 or messages.is_empty()):return
 	var bottom=784.
-	var pt=21 if game.prefs.large else 18
+	var pt=chat_font_size()
 	if chat.visible:
 		draw_string_outline(body,Vector2(62,766),"Global",HORIZONTAL_ALIGNMENT_LEFT,-1,pt,4,Color("06111dec"))
 		draw_string(body,Vector2(62,766),"Global",HORIZONTAL_ALIGNMENT_LEFT,-1,pt,gold)
 		chat.scale=Vector2.ONE*zoom
-		chat.position=(margin+Vector2(145,739))*zoom
+		chat.position=(margin+Vector2(62+pt*4,739))*zoom
 		chat.size=Vector2(402,40)
 		bottom=728.
 	var alpha=1. if chat.visible else minf(chat_time,1.)
@@ -287,11 +296,11 @@ func draw_chat():
 			entry.layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
 			entry.layout.add_string(entry.text,body,pt)
 		var paragraph=entry.layout
-		var h=paragraph.get_size().y+12.
+		var h=paragraph.get_size().y+8.
 		if bottom< (728. if chat.visible else 784.) and bottom-h<(430 if chat.visible else 596):break
 		bottom-=h
-		paragraph.draw_outline(get_canvas_item(),Vector2(62,bottom+6),4,Color("06111d",.93*alpha))
-		paragraph.draw(get_canvas_item(),Vector2(62,bottom+6),Color(cream,alpha))
+		paragraph.draw_outline(get_canvas_item(),Vector2(62,bottom+4),4,Color("06111d",.93*alpha))
+		paragraph.draw(get_canvas_item(),Vector2(62,bottom+4),Color(entry.color,alpha))
 		bottom-=2.
 
 func mic_badge():

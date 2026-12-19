@@ -10,6 +10,8 @@ Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_user
 
 ## Global chat
 
+When a guest finishes loading a hosted world, everyone sees a gold “Name joined the world.” line in Global, including the new guest. This shares the guest’s chat name automatically, even with voice off. A new visit shows a fresh notice. Discovering someone on the same LAN and seed does not mean they joined your world.
+
 Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels. Open chat again to see recent messages. Chat clears when you leave the world.
 
 In a hosted world, Global reaches all connected players at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Your computer account name accompanies each message and cannot be edited in the game. Names are unverified. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.

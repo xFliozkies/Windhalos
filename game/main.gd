@@ -616,7 +616,9 @@ func _process(dt):
 			if hit and hit.position.y>v.y-.02 and hit.position.y<v.y+5.:
 				pilot.position.y=hit.position.y+.048
 		ui.page("title" if title_after_load else "play")
-		if lan.visiting:ui.say("Visiting world   ·   F Fly   ·   Tab Players   ·   Esc Pause",5.)
+		if lan.visiting:
+			lan.guest_ready.rpc_id(1,voice.username)
+			ui.say("Visiting world   ·   F Fly   ·   Tab Players   ·   Esc Pause",5.)
 		elif not title_after_load:ui.say("F   Fly     ·     I   Craft     ·     F5   View     ·     J   Journal",5.)
 	var awake=ui.state=="play"
 	var photo=ui.state=="photo"
@@ -658,7 +660,7 @@ func _process(dt):
 	RenderingServer.global_shader_parameter_set("forest_walker",Vector4(pilot.position.x,pilot.position.y+.64,pilot.position.z,1.85 if glide else 1.02))
 	var shore=music.shore_gain(dt,world.field,Vector2(mx(),mz()),pilot.position.y)
 	var airspeed=pilot.get_real_velocity().length() if glide else 0.
-	music.update(dt,pilot.position,sky,airspeed,area=="Emerald Rainforest",shore)
+	music.update(dt,pilot.position,sky,airspeed,area=="Emerald Rainforest",shore,pilot.surface_distance)
 func shoot():
 	ui.hide()
 	filming=true
