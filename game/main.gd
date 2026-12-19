@@ -653,11 +653,12 @@ func _process(dt):
 	bird_center=bird_center.lerp(cam.position,1.-exp(-dt*.085))
 	life.flock=bird_center
 	life.update(dt,cam.position,sky)
-	var surface="wade" if cam.position.y<1.96 else ("grit" if world.field.path(mx(),mz())>.51 else "grass")
 	damp=move_toward(damp,sky.rain,dt*(.22 if sky.rain>damp else .032))
 	RenderingServer.global_shader_parameter_set("forest_wet",damp)
 	RenderingServer.global_shader_parameter_set("forest_walker",Vector4(pilot.position.x,pilot.position.y+.64,pilot.position.z,1.85 if glide else 1.02))
-	music.update(dt,pilot.position,sky,vel.length(),surface,false,area=="Emerald Rainforest")
+	var shore=music.shore_gain(dt,world.field,Vector2(mx(),mz()),pilot.position.y)
+	var airspeed=pilot.get_real_velocity().length() if glide else 0.
+	music.update(dt,pilot.position,sky,airspeed,area=="Emerald Rainforest",shore)
 func shoot():
 	ui.hide()
 	filming=true

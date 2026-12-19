@@ -4,6 +4,7 @@ world_tests() {
     checked world 'PASS matching 83 shared edge heights and normals' "${headless[@]}" --script res://world/verify.gd
 }
 gameplay_tests() {
+    checked ambience '^PASS shore and flight ambience$' "${headless[@]}" --script "$root/tests/ambience.gd"
     checked gameplay 'PASS reverse generation .*cell -1 interactive transforms' "${headless[@]}" --script res://field/verify.gd
     checked legacy '^RESTORE v1 failures=0$' "${headless[@]}" --fixed-fps 30 --script "$root/tests/restore.gd"
 }
