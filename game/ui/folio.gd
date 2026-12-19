@@ -77,7 +77,8 @@ func page(p):
 	index=0
 	gap=61.
 	top=382.
-	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if p in ["play","photo"] and not game.testing else Input.MOUSE_MODE_VISIBLE
+	game.pointer_free=false
+	game.sync_mouse_mode()
 	match state:
 		"title":
 			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit","Join world"]

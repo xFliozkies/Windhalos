@@ -32,9 +32,9 @@ func play(n:String,strength:float,pitch:float,where:Vector3=Vector3.INF):
 	p.pitch_scale=pitch
 	p.finished.connect(p.queue_free)
 	p.play()
-func update(dt,pos,sky,speed,material,awake,forest=false):
+func update(dt,pos,sky,speed,material,awake,forest=false,storm=false):
 	for n in ["wind","surf","rain"]:
-		var intensity={"wind":.29+minf(speed*.028,.49)+sky.rain*.19,"surf":(.14 if forest else .58)*(1.-smoothstep(.66,6.7,pos.y)),"rain":sky.rain*.53}[n]
+		var intensity={"wind":.29+minf(speed*.028,.49)+sky.rain*.19,"surf":(.14 if forest else .58)*(1.-smoothstep(.66,6.7,pos.y)),"rain":sky.rain*(.78 if storm else .53)}[n]
 		loops[n].volume_db=lerpf(loops[n].volume_db,linear_to_db(maxf(.0001,volume*intensity)),minf(1.,dt*3.5))
 	wait-=dt
 	if wait<0:
@@ -46,8 +46,8 @@ func update(dt,pos,sky,speed,material,awake,forest=false):
 		var night=sky.phase<.25 or sky.phase>.75
 		play("bird"+str(randi()%4),.072 if night else .14,1.78 if night else randf_range(.77,1.12),pos+Vector3(randf_range(-14,14),6,randf_range(-14,14)))
 		chirp=randf_range(1.2,4.) if forest else randf_range(2.6,8.2)
-	thunder-=dt
-	if thunder<0 and sky.rain>.72:
+	thunder=5. if storm else thunder-dt
+	if not storm and thunder<0 and sky.rain>.72:
 		play("thunder",.44,randf_range(.7,1.))
 		thunder=randf_range(19.,47.)
 	if awake and speed>.6:

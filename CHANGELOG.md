@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Tree canopies shelter the ground and water beneath them during rain and thunderstorms. Falling drops catch nearby lights.
+
+- Rain and thunderstorm drops move more smoothly, and lake ripples spread and fade gradually.
+
+- Dense clouds hide stars, while thin clouds catch a soft glow around the sun and moon.
+
+- Thunderstorms bring heavier rain, branching lightning and delayed thunder. Tap V in Photo Mode to cycle to Thunderstorm after Mist.
+
+- Wind drives rain in longer, denser streaks that soften near the camera. Watch for tiny splashes and widening rings on the lake as the light cools.
+
+- Tap T in Photo Mode to cycle through Morning, Afternoon, Sunset and Night.
+
 - Host up to three guests with a reusable invite code or direct IP. The player list and remote travelers include everyone in the world.
 - Press Enter for Global chat. Hosted worlds use the game connection for chat and nearby voice, including WebRTC invites. Outside a session, discovery uses the same LAN and seed. Messages appear over the scenery, and typing leaves flight and world time running.
 - Nearby voice connects automatically within the same seed. T controls the microphone and Y controls incoming speech. The two controls work independently, and disabling voice keeps Global chat available.

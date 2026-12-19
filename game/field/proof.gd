@@ -34,6 +34,25 @@ func press(key):
 	g.automate(key,true)
 	await delay(1)
 	g.automate(key,false)
+func mouse_button(button):
+	var pos=g.get_viewport().get_visible_rect().size*.5
+	for down in [true,false]:
+		var ev=InputEventMouseButton.new()
+		ev.button_index=button
+		ev.pressed=down
+		ev.position=pos
+		ev.global_position=pos
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+		if down:await delay(1)
+func mouse_motion(delta):
+	var pos=g.get_viewport().get_visible_rect().size*.5
+	var ev=InputEventMouseMotion.new()
+	ev.position=pos
+	ev.global_position=pos
+	ev.relative=delta
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
 func soar():
 	await press(KEY_F5) # Keep the wing demonstration in third person.
 	g.ui.show_hud=false
@@ -415,6 +434,35 @@ func journey():
 	await press(KEY_F5)
 	await delay(2)
 	check("F5 returns to first person",p.first and p.model.first)
+	g.cam.rotation=Vector3(-.2,0.,0.)
+	await delay(2)
+	w.gather_near()
+	w.aim()
+	var slot=g.record.slot
+	var rot=g.cam.rotation
+	await press(KEY_QUOTELEFT)
+	check("play pointer unlock",g.pointer_free and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and g.ui.message=="Pointer unlocked")
+	mouse_motion(Vector2(80.,-40.))
+	await mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
+	await mouse_button(MOUSE_BUTTON_LEFT)
+	await mouse_button(MOUSE_BUTTON_RIGHT)
+	await delay(1)
+	check("play pointer suppresses mouse input",g.cam.rotation==rot and g.record.slot==slot and w.timer==0. and p.action==0.)
+	await press(KEY_QUOTELEFT)
+	check("play pointer relock",not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and g.ui.message=="Pointer locked")
+	await mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
+	check("play wheel works when locked",g.record.slot==posmod(slot+1,9))
+	w.select(slot)
+	await press(KEY_QUOTELEFT)
+	await press(KEY_I)
+	check("pack resets pointer",g.ui.state=="pack" and not g.pointer_free and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
+	await press(KEY_ESCAPE)
+	check("pack exit restores capture",g.ui.state=="play" and not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
+	await press(KEY_QUOTELEFT)
+	await press(KEY_J)
+	check("journal resets pointer",g.ui.state=="journal" and not g.pointer_free and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
+	await press(KEY_ESCAPE)
+	check("journal exit restores capture",g.ui.state=="play" and not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
 	g.pose(0.,7.,-.12,0.)
 	await delay(14)
 	await press(KEY_B)
@@ -439,8 +487,56 @@ func journey():
 	await press(KEY_O)
 	await delay(14)
 	check("photo freezes motion",pos==p.position and speed==p.velocity and phase==p.model.stroke)
+	for preset in [["Morning",.32],["Afternoon",.57],["Sunset",.72],["Night",.99],["Morning",.32]]:
+		await press(KEY_T)
+		check("photo time: "+preset[0],g.sky.phase==preset[1] and g.ui.message==preset[0])
+	await delay(14)
+	check("photo time stays fixed",g.sky.phase==.32)
+	for weather in ["Clear","Rain","Mist"]:
+		await press(KEY_V)
+		await delay(48)
+		var raining=weather=="Rain"
+		check("photo precipitation: "+weather,g.life.rain.visible==raining and g.sky.water.get_shader_parameter("storm")==float(raining))
+	await press(KEY_V)
+	await delay(50)
+	check("storm downpour",g.storm.active and g.life.rain.amount_ratio==1.)
+	var shelter=g.shelter
+	var maple=Vector2(-6.8,2.)-shelter.center
+	var pixel=Vector2i(maple*shelter.SCALE)+Vector2i.ONE*(shelter.RESOLUTION/2)
+	check("maple shelters ground",shelter.image.get_pixelv(pixel).g>0.)
+	var eye=g.cam.position
+	g.cam.position.x+=4.
+	shelter.update(g,0.)
+	check("maple shelter stays in place",shelter.image.get_pixelv(pixel-Vector2i(16,0)).g>0.)
+	g.cam.position=eye
+	shelter.update(g,0.)
+	check("lightning before thunder",g.storm.bolt.visible and g.storm.flash.light_energy>0. and g.storm.thunder_left>0.)
+	await delay(20)
+	check("lightning fades",not g.storm.bolt.visible and g.storm.thunder_left<=0.)
+	g.storm.next_strike=0.
+	await delay(1)
+	check("sky flashes first",g.storm.flash.light_energy>0. and not g.storm.bolt.visible)
+	await delay(3)
+	check("repeat strike",g.storm.bolt.visible)
+	await press(KEY_V)
+	check("clear cancels storm",not g.storm.active and not g.storm.bolt.visible and g.storm.thunder_left==0. and g.storm.flash.light_energy==0.)
+	var photo_fov=g.cam.fov
+	var photo_rot=g.cam.rotation
+	await press(KEY_QUOTELEFT)
+	check("photo pointer unlock",g.pointer_free and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and g.ui.message=="Pointer unlocked")
+	mouse_motion(Vector2(80.,-40.))
+	await mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
+	await delay(1)
+	check("photo pointer suppresses mouse input",g.cam.fov==photo_fov and g.cam.rotation==photo_rot)
+	await press(KEY_QUOTELEFT)
+	check("photo pointer relock",not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and g.ui.message=="Pointer locked")
+	await mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
+	check("photo wheel zooms when locked",g.cam.fov!=photo_fov)
+	await press(KEY_QUOTELEFT)
 	await press(KEY_ESCAPE)
 	await delay(5)
+	check("photo exit resets pointer",g.ui.state=="play" and not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
+	check("photo time carries into play",g.sky.phase>.32 and g.sky.phase<.33)
 	check("resumed flight",g.glide and p.position!=pos)
 	check("photo restores first person",p.first and p.model.first)
 	await press(KEY_F5)
@@ -454,15 +550,20 @@ func journey():
 	await delay(5)
 	check("chat ignores movement keys",g.ui.chat.visible and Input.is_key_pressed(KEY_W) and g.key(KEY_W)==0.)
 	check("flight and time continue in chat",g.glide and p.position!=chat_position and g.world.elapsed>chat_time)
+	await press(KEY_QUOTELEFT)
+	check("chat ignores pointer toggle",g.ui.chat.visible and not g.pointer_free and g.want_mouse_captured())
 	g.automate(KEY_W,false)
 	await press(KEY_ESCAPE)
 	check("closing chat stays in play",not g.ui.chat.visible and g.ui.state=="play")
+	await press(KEY_QUOTELEFT)
 	await press(KEY_ESCAPE)
 	var old=p.position
 	await delay(6)
 	check("pause",g.ui.state=="pause" and old==p.position)
+	check("pause resets pointer",not g.pointer_free and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
 	await press(KEY_ESCAPE)
 	await delay(8)
+	check("resume restores capture",g.ui.state=="play" and not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
 	g.pose(0.,9.,-.22,0.)
 	await delay(10)
 	await press(KEY_SPACE)
