@@ -53,6 +53,7 @@ var ui_scale := 1.
 var displayed_hour := 0.0
 var transition: Tween
 var debug := false
+var time_preset := -1
 var last_minute := -1
 var last_weather := ""
 var ink: Color
@@ -105,6 +106,7 @@ func enter(owner_game, developer := false):
 	guides = false
 	lifetime = 0.
 	last_minute = -1
+	time_preset = -1
 	overrides = {}
 	show()
 	layout()
@@ -115,12 +117,16 @@ func leave(force := false):
 	busy = false
 	hide()
 	camera.leave()
+	game.photo_preview_phase = -1.
+	game.photo_preview_weather = -2
+	game.storm.active = game.weather==3
 	game.present_sky(game.climate)
 	preview = null
 	debug = false
 	backup.clear()
 
 func mouse():
+	game.pointer_free = cursor
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if cursor or panel!="" or game.testing else Input.MOUSE_MODE_CAPTURED
 
 func start_preview():
@@ -339,17 +345,38 @@ func handle(e: InputEvent):
 	else: return
 	match key:
 		KEY_ESCAPE: cancel()
+		KEY_P: leave()
 		KEY_F8:
 			if debug: leave()
 		KEY_ENTER,KEY_KP_ENTER:
 			if panel!="": open("")
 			else: capture()
-		KEY_T: open("time")
-		KEY_V: open("weather")
+		KEY_T:
+			if panel!="time":
+				open("time")
+			else:
+				time_preset = posmod(time_preset+1,4)
+				set_hour([.259,.42,.715,.02][time_preset]*24.)
+		KEY_V:
+			if panel=="advanced":
+				open("weather")
+			else:
+				if panel!="weather":
+					open("weather")
+				else:
+					var index = game.WEATHER_PRESETS.find(preview.weather.id)
+					var next = game.WEATHER_PRESETS[posmod(index+1,game.WEATHER_PRESETS.size())]
+					choose(preview.weather.PRESETS.keys().find(next))
+				game.photo_preview_weather = game.WEATHER_PRESETS.find(preview.weather.id)
+				game.storm.active = preview.weather.id=="storm"
+				var label = preview.weather.PRESETS[preview.weather.id].title
+				if game.photo_preview_weather>=0: label = game.dev_weather_name(game.photo_preview_weather)
+				game.ui.say("Photo: "+label)
 		KEY_QUOTELEFT:
 			if panel=="":
 				cursor = not cursor
 				mouse()
+				game.ui.say("Pointer unlocked" if cursor else "Pointer locked",1.8)
 		KEY_TAB:
 			if panel in ["weather","advanced"]:
 				open("advanced" if panel=="weather" else "weather")
@@ -377,7 +404,6 @@ func handle(e: InputEvent):
 		_:
 			if panel!="": return
 			match key:
-				KEY_P: leave()
 				KEY_H:
 					hud = not hud
 					refresh()
@@ -448,7 +474,7 @@ func activate(key: String):
 		"Freeze","Resume":
 			preview.clock.paused = not preview.clock.paused
 			refresh()
-		"Folder": OS.shell_open(ProjectSettings.globalize_path(FOLDER))
+		"Folder": OS.shell_open(ProjectSettings.globalize_path(last_file.get_base_dir()))
 		"Fast": preview.clock.scale = 1800.
 		"Normal": preview.clock.scale = 86400./preview.clock.profile.day_seconds
 		_:
@@ -463,16 +489,22 @@ func capture():
 	refresh()
 	await RenderingServer.frame_post_draw
 	if not busy or not visible: return
-	var result := DirAccess.make_dir_recursive_absolute(FOLDER)
-	var stem := FOLDER+"Windhalos_"+Time.get_datetime_string_from_system().replace("T","_").replace(":","-")
-	var path := stem+".png"
-	var i := 1
-	while FileAccess.file_exists(path):
-		path = stem+"_"+str(i)+".png"
-		i += 1
-	if result == OK:
-		var image := get_viewport().get_texture().get_image()
-		result = image.save_png(path) if image else ERR_CANT_CREATE
+	var image := get_viewport().get_texture().get_image()
+	var folders := [FOLDER]
+	if not game.testing: folders.push_front(OS.get_system_dir(OS.SYSTEM_DIR_PICTURES))
+	var filename := "Windhalos_"+Time.get_datetime_string_from_system().replace("T","_").replace(":","-")
+	var result := ERR_CANT_CREATE
+	var path := ""
+	for folder in folders:
+		if not image or folder.is_empty() or DirAccess.make_dir_recursive_absolute(folder)!=OK: continue
+		var stem: String = folder.path_join(filename)
+		path = stem+".png"
+		var i := 1
+		while FileAccess.file_exists(path):
+			path = stem+"_"+str(i)+".png"
+			i += 1
+		result = image.save_png(path)
+		if result==OK: break
 	busy = false
 	last_file = path if result==OK else ""
 	notice = "Photograph saved" if result==OK else "Could not save • "+error_string(result)
@@ -527,6 +559,7 @@ func _draw():
 	var hint := "%s   %s     Move   WASD / QE     Lens   Wheel     Time   %s     Weather   %s     Guides   %s     HUD   %s     Cursor   %s"%[
 		"Orbit" if camera.orbit else "Free",game.key_label(KEY_O),game.key_label(KEY_T),game.key_label(KEY_V),
 		game.key_label(KEY_G),game.key_label(KEY_H),game.key_label(KEY_TAB)]
+	if game.can_use_devtool(): hint += "     F8   Sky"
 	if panel in ["time","weather"]:
 		var x := 305. if panel=="time" else extent.x-305.
 		var y := extent.y*.5+215.

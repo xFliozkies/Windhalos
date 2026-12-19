@@ -8,15 +8,15 @@ Close chat with **Esc** before using these shortcuts. Press the keys without Ctr
 | --- | --- |
 | Move | O switches orbit and free. WASD moves, Q/E changes height. Shift moves faster and Ctrl slower. The free camera stays within 33 m. |
 | Frame | Mouse looks, wheel changes lens, C toggles Sola, H hides the HUD and G toggles thirds. |
-| Time | T opens the dial. Drag or click the rim. Left/right and wheel move 15 minutes. Shift changes the step to an hour. Noon is at the top. Manual selection pauses the preview clock. Space resumes it. |
-| Weather | V opens the wheel. Click or use arrows to choose, wheel for intensity, Tab for advanced controls. Tab or V returns from advanced controls to the wheel. Esc cancels edits across both views. Auto weather can still change while the clock is paused. |
+| Time | T opens the dial. Tap it again to cycle dawn, day, dusk and night, or hold it to scrub time. Drag or click the rim. Left/right and wheel move 15 minutes. Shift changes the step to an hour. Noon is at the top. Manual selection pauses the preview clock. Space resumes it. |
+| Weather | V opens the wheel. Tap it again to cycle clear, rain, mist and thunderstorm. Click or use arrows to choose, wheel for intensity, Tab for advanced controls. Tab or V returns from advanced controls to the wheel. Esc cancels edits across both views. Auto weather can still change while the clock is paused. |
 | Lens and color | F opens focus, B opens bloom. Up/down selects a row. Left/right or wheel adjusts it. Hold Shift for larger steps. Click a track or its Reset link. Turn Autofocus off for manual focus. Bloom follows the quality preset. |
 | Freeze | Space outside the time wheel stops preview time, wind, water, birds and weather animation. Manual settings still blend. |
 | Apply | Enter confirms a panel. R resets it. Esc discards its draft. Opening another panel retains the current preview. With panels closed, R resets the whole shot and P or Esc returns to play. |
 | Controller | X opens time, Y opens weather, D-pad navigates, A confirms or captures, B cancels, left shoulder opens camera and right shoulder expands weather. |
-| Capture | Enter with panels closed saves a PNG in `user://screenshots/`. The Folder button opens that directory after success. |
+| Capture | Enter with panels closed saves a PNG in Pictures. If that fails, the game tries `user://screenshots/`. The Folder button opens the directory used for the last capture. |
 
-The capture waits for a rendered frame without controls, guides or messages. Letterboxing and vignette stay in the image. File names include local time and use a suffix on collisions. The application data path on Windows usually ends in `Godot/app_userdata/Windhalos/screenshots`.
+The capture waits for a rendered frame without controls, guides or messages. Letterboxing and vignette stay in the image. File names include local time and use a suffix on collisions. The fallback path on Windows usually ends in `Godot/app_userdata/Windhalos/screenshots`.
 
 ## Change the interface
 

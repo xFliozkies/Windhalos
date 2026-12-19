@@ -30,6 +30,7 @@ var deadline = 0
 var send_in = 0.0
 var check_in = 0.0
 var last_world = {}
+var last_bolt = {}
 var avatars = {}
 var remote_poses = {}
 var pose_at = {}
@@ -250,6 +251,7 @@ func close():
 	roster_pings.clear()
 	last_world = {}
 	for id in avatars.keys():clear_avatar(id)
+	last_bolt = {}
 	remote_poses.clear()
 	var peer = multiplayer.multiplayer_peer
 	if peer is ENetMultiplayerPeer or peer is WebRTCMultiplayerPeer:
@@ -341,7 +343,7 @@ func admit(protocol: int):
 	if guests.is_empty():last_world = snapshot.duplicate(true)
 	guests[sender] = true
 	snapshot.merge({"version": 2, "generator": game.record.get("generator", "atlas"),
-		"time": game.sky.phase, "elapsed": game.record.elapsed,
+		"time": game.climate.clock.hours()/24., "environment": game.climate.snapshot(), "elapsed": game.record.elapsed,
 		"sky_state": game.dev_sky_state(),
 		"areas": ["Sunlake Grove"], "location": [2., 9., -.113, 0.]})
 	if invite:send_rtc_world([sender], {"seed": game.code, "snapshot": snapshot})
@@ -426,6 +428,8 @@ func set_dev_access(granted: bool):
 func broadcast_sky_state():
 	if not hosting or not game or not can_rpc():return
 	var state = game.dev_sky_state()
+	state.environment = game.climate.packet()
+	last_bolt = game.climate.bolt
 	for id in guests:sync_sky_state.rpc_id(id, state)
 
 func broadcast_sky_event(event_name: String, payload: Dictionary = {}):
@@ -440,6 +444,8 @@ func send_dev_action(action: String, payload: Dictionary = {}):
 func sync_sky_state(state: Dictionary):
 	if visiting and game and state is Dictionary:
 		game.apply_lan_sky_state(state)
+		if state.has("environment"):
+			game.climate.receive(state.environment)
 
 @rpc("authority", "call_remote", "reliable")
 func sync_sky_event(event_name: String, payload: Dictionary = {}):
@@ -548,6 +554,10 @@ func tick(dt: float):
 				for id in ids:update_world.rpc_id(id, update, game.record.elapsed)
 			if not hosting:return
 			if changed:last_world = state.duplicate(true)
+			broadcast_sky_state()
+		elif game.climate.flash > 0. and not is_same(game.climate.bolt, last_bolt):
+			# Send the onset immediately through the reliable protocol 7 sky RPC.
+			# Adding an RPC here would shift the numeric IDs for guest movement.
 			broadcast_sky_state()
 	send_in -= dt
 	if send_in <= 0.:

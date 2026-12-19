@@ -1,10 +1,10 @@
 # World clock and light
 
-Open `game/project.godot` in Godot 4.8 stable with Forward+. New slots start at 06:00. An hour passes every 75 real seconds. Menus suspend the solo simulation. The clock and weather have separate pause controls.
+Open `game/project.godot` in Godot 4.8 stable with Forward+. New slots start at 08:52:48. An hour passes every 75 real seconds. Menus suspend the solo simulation. The clock and weather have separate pause controls.
 
 ## Change the day
 
-Open [day.tres](../game/sky/day.tres) in the Inspector. Set **Day Seconds** to the duration of a full day, **Start Hour** to the initial hour and **Running** to control automatic progression. The initial scale is 86,400 divided by Day Seconds. Existing slots keep their saved scale. **Phases** maps names to start hours. Keep Midnight at 0 and Night at 19 unless you also adjust the desired night trigger.
+Open [day.tres](../game/sky/day.tres) in the Inspector. Set **Day Seconds** to the duration of a full day, **Start Hour** to the default for a standalone clock and **Running** to control automatic progression. The initial scale is 86,400 divided by Day Seconds. Existing slots keep their saved scale. **Phases** maps names to start hours. Keep Midnight at 0 and Night at 19 unless you also adjust the desired night trigger.
 
 Edit **Sunrise**, **Sunset**, **Azimuth**, **Tilt** and **Moon Brightness** to set the orbit. The two lights point in opposite directions. Only the light above the horizon casts shadows. The sky shader and lake use the same direction. Gradient and Curve positions run from 0 to 1. Stops at 0.25 and 0.75 follow the configured sunrise and sunset. Match both ends of each resource for a seamless midnight. Inspect the grove, canopy, distant ridges and lake at all four times.
 
@@ -26,6 +26,6 @@ The host chooses each strike and sends its position and thunder delay at onset a
 
 ## Check a change
 
-In a debug build outside multiplayer, press **F8** in play. Changes here affect the live slot. Pick an hour, edit the day, weather or scale, or use **Fast** for a 48-second day. **Normal** restores the configured scale. **R** restores the opening snapshot. F8, Enter or Esc returns to play. The panel shows quality, blend, active event, approximate rain budget, FPS and milliseconds per frame.
+In play, press **F8** to open Sky & Weather. Set the time of day, time flow or weather, or trigger an event. The host can grant a guest access for the session. These changes affect the shared world. Press **T** or **V** to switch to a private photo preview. F8 from a preview opens the live controls and F8 again returns to the shot.
 
 On Linux run `./dev test gameplay`, `./dev test integration photo`, `./dev test integration journey` and `./dev test integration lan`. Use `./dev capture` and `./dev capture shoot` for matched views. Check [visual standards](VISUALS.md) before comparing timings. Use disposable profiles for every automated run.

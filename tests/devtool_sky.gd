@@ -39,6 +39,7 @@ class DummyField:
 	func path(_x, _z): return 0.0
 
 class DummyWorld extends Node3D:
+	var anchor = Vector2i.ZERO
 	var elapsed = 0.
 	var rings = []
 	var field = DummyField.new()
@@ -64,6 +65,15 @@ class DummyVoice extends Node:
 	func remove_player(_id): pass
 	func mute_mic(): pass
 	func suspend(): pass
+
+# Exercise the same photo controller and camera as the running game.
+func attach_photo(main):
+	main.studio = preload("res://ui/photo/photo.tscn").instantiate()
+	main.world.add_child(main.studio)
+	main.pilot.game = main
+	main.world.add_child(main.pilot)
+	main.work = {"highlight": Node3D.new(), "preview": null, "falls": []}
+	main.world.add_child(main.work.highlight)
 
 func _initialize():
 	_run_tests.call_deferred()
@@ -305,8 +315,8 @@ func _run_tests():
 	main.dev_set_time(0.50)
 	main.dev_set_time_speed(20.0)
 	var before_tick = sky.phase
-	sky.phase = fposmod(sky.phase + 0.05 * (1. / 1360.) * main.time_speed, 1.)
-	check(sky.phase > before_tick, "time_speed 20.0 advances sky phase faster")
+	main._process(0.05)
+	check(is_equal_approx(sky.phase, before_tick + 0.05 * 20. / main.climate.clock.profile.day_seconds), "time_speed 20.0 advances sky phase faster")
 	main.dev_reset_sky()
 
 	# 9. Real Folio UI tests: pause indices, devtool navigation, controls, guest subpage, F8 hotkey
@@ -600,6 +610,8 @@ func _run_tests():
 	guest_box.add_child(guest_world)
 	guest_box.add_child(guest_ui)
 	guest_box.add_child(guest_voice)
+	attach_photo(host_main)
+	attach_photo(guest_main)
 
 	var srv = ENetMultiplayerPeer.new()
 	var cli = ENetMultiplayerPeer.new()
@@ -625,7 +637,7 @@ func _run_tests():
 			host_lan.guests[gid] = true
 			host_lan.last_world = host_lan.shared_world().duplicate(true)
 			host_ui.state = "pause"
-			host_sky.phase = 0.50
+			host_main.climate.clock.set_time(12.)
 			host_main.time_speed = 20.0
 			guest_ui.state = "devtool"
 			guest_sky.phase = 0.62
@@ -758,10 +770,12 @@ func _run_tests():
 	lan.visiting = false
 	lan.dev_granted = false
 	main.dev_reset_sky()
-	main.photo_pose = Transform3D(Basis(), Vector3(1, 2, 3))
-	main.photo_orbit = true
-	main.photo_distance = 7.5
-	main.photo_fov = 50.0
+	attach_photo(main)
+	main.begin_photo()
+	main.studio.camera.start = Transform3D(Basis(), Vector3(1, 2, 3))
+	main.studio.camera.orbit = true
+	main.studio.camera.distance = 7.5
+	main.studio.camera.values.fov = 50.0
 	main.cam.fov = 50.0
 	main.cam.transform = Transform3D(Basis(), Vector3(3, 4, 5))
 	main.pilot.visible = false
@@ -773,7 +787,7 @@ func _run_tests():
 	check(ui.state == "devtool" and ui.previous == "photo", "F8 during photo opens devtool with previous=photo")
 	main._input(f8)
 	check(ui.state == "photo", "F8 during devtool opened from photo returns to photo")
-	check(main.photo_orbit and is_equal_approx(main.photo_distance, 7.5) and is_equal_approx(main.photo_fov, 50.0) and is_equal_approx(main.cam.fov, 50.0) and main.cam.position == Vector3(3, 4, 5) and not main.pilot.visible, "F8 photo roundtrip preserves camera, orbit, FOV and pilot visibility")
+	check(main.studio.camera.orbit and is_equal_approx(main.studio.camera.distance, 7.5) and is_equal_approx(main.studio.camera.values.fov, 50.0) and is_equal_approx(main.cam.fov, 50.0) and main.cam.position == Vector3(3, 4, 5) and not main.pilot.visible, "F8 photo roundtrip preserves camera, orbit, FOV and pilot visibility")
 
 	# Esc from devtool opened from photo returns to photo
 	main._input(f8)
@@ -781,6 +795,7 @@ func _run_tests():
 	check(ui.state == "photo", "Esc from devtool opened from photo returns to photo")
 
 	# Photo Mode T scrubbing: smooth per-frame update + immediate sky.refresh(), strictly local
+	main.studio.leave()
 	main.dev_set_time(0.50)
 	main.dev_set_weather(0)
 	main.begin_photo()
@@ -1038,7 +1053,7 @@ func _run_tests():
 
 	for p in spawn_main.find_children("*", "AudioStreamPlayer", true, false):
 		p.stop()
-	spawn_main.shutdown()
+	await spawn_main.shutdown()
 	root.remove_child(spawn_main)
 	spawn_main.free()
 
@@ -1048,7 +1063,7 @@ func _run_tests():
 	return
 
 func _cleanup(main, orig_voice):
-	if main.pilot:
+	if is_instance_valid(main.pilot):
 		if main.pilot.model:
 			if main.pilot.model.rig: main.pilot.model.rig.free()
 			if main.pilot.model.hand: main.pilot.model.hand.free()

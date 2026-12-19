@@ -50,10 +50,28 @@ func mark(name: String, data = ""):
 func marked(name: String) -> bool:
 	return FileAccess.file_exists(exchange.path_join(name))
 
+func check_protocol():
+	# Godot assigns RPC IDs by method name. Two identical test peers can both
+	# drift from the published table and still be able to talk to each other.
+	var script: Script = game.lan.get_script()
+	var methods = script.get_rpc_config().keys()
+	methods.sort()
+	check(game.lan.PROTOCOL == 7 and methods == [
+		"admit", "confirm_departure", "deliver_chat", "deliver_voice", "open_world",
+		"ping_probe", "ping_reply", "receive_pings", "receive_roster", "refuse",
+		"request_departure", "request_dev_action", "rtc_world_part", "session_chat",
+		"session_voice", "set_dev_access", "show_pose", "sync_sky_event", "sync_sky_state",
+		"travel", "update_world"], "RPC methods match the protocol 7 clients")
+
+func visible_traveler(id: int) -> bool:
+	var avatar = game.lan.avatars.get(id)
+	return is_instance_valid(avatar) and avatar.is_visible_in_tree() and game.lan.player_position(id).is_finite()
+
 func run():
 	game = SessionGame.new()
 	game.name = "Windhalos"
 	root.add_child(game)
+	check_protocol()
 	game.voice.username = role
 	game.voice.message_received.connect(func(author, body):messages.append([author, body]))
 	if check(await wait_until(func():return game.ui.state == "title"), "title loaded"):
@@ -105,6 +123,12 @@ func host():
 		if not check(await wait_until(func():return game.lan.avatars.size() == 3 and marked("guest2-ready") and marked("guest3-ready")),
 				"host sees all three guests"):return
 	else:
+		var guest_id = game.lan.guests.keys()[0]
+		if not check(await wait_until(func():return visible_traveler(guest_id)), "host has a visible guest with a recent pose"):return
+		var previous_x = game.lan.avatars[guest_id].position.x
+		mark("move-guest")
+		if not check(await wait_until(func():return visible_traveler(guest_id) and game.lan.avatars[guest_id].position.x < previous_x - 2.),
+				"host sees guest movement"):return
 		game.dev_set_weather(3)
 		game.lan.check_in = .85
 		game.dev_trigger_lightning()
@@ -179,7 +203,10 @@ func visit():
 	await process_frame
 	check(not game.ui.player_list_visible() and game.ui.state == "play", "releasing Tab closes the list")
 	if not uses_invite:
+		if not check(await wait_until(func():return visible_traveler(1)), "guest has a visible host with a recent pose"):return
 		mark("guest-ready")
+		if not check(await wait_until(func():return marked("move-guest")), "host received guest pose"):return
+		game.pose(-2.,9.,-.113,0.)
 		if not check(await wait_until(func():return game.weather == 3 and game.storm and (game.storm.active or game.storm.flash_left > 0. or game.storm.thunder_left > 0.)), "guest receives host storm and lightning"):return
 		mark("strike-seen")
 	if not check(await wait_until(func():return ["host","hello"] in messages), "host chat reaches guest"):return

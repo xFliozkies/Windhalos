@@ -153,6 +153,7 @@ func page(p):
 	if state=="join" and p!="join" and game.lan.joining and p!="loading":game.lan.close()
 	lan_address.visible=p=="join"
 	state=p
+	if game.studio:game.studio.visible=p=="photo"
 	index=0
 	gap=61.
 	top=382.
