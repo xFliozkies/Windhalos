@@ -55,6 +55,7 @@ In an online-enabled build, choose **Host world → Host by code** from the paus
 | Drop a stack or place a guide | G or B on clear dry ground. |
 | Read journal or mark caches | J, then M cycles cache tracking and off. |
 | Pack, pause, hide HUD, fullscreen | I, Esc, H, F11. Tab also opens the pack in solo play. |
+| Toggle mouse pointer | `` ` `` unlocks or locks the mouse pointer in play and photo mode. Menus and leaving photo mode re-lock it. |
 | Multiplayer player list | Hold Tab during play. |
 | Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. F3 resets. Prompts show defaults. |
 

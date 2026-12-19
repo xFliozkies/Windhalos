@@ -45,6 +45,7 @@ var photo_distance=4.
 var photo_fov=63.
 var photo_pose
 var photo_time=-1
+var pointer_free=false
 var wind=0.
 var shelf="user://Living/"
 var title_after_load=true
@@ -356,6 +357,12 @@ func _notification(what):
 		ui.page("pause")
 		save()
 
+func want_mouse_captured():
+	return ui!=null and ui.state in ["play","photo"] and not pointer_free
+
+func sync_mouse_mode():
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if want_mouse_captured() and not testing else Input.MOUSE_MODE_VISIBLE
+
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
 	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
@@ -392,6 +399,7 @@ func _input(e):
 		ui.pack_input(e)
 		return
 	if ui.state=="play" and e is InputEventMouseButton and e.pressed:
+		if pointer_free:return
 		match e.button_index:
 			1:field_action("use")
 			2:field_action("alt")
@@ -402,12 +410,17 @@ func _input(e):
 		ui.handle(e)
 		if old=="pause" and ui.state=="photo":begin_photo()
 		return
-	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+	if e is InputEventMouseMotion and not pointer_free and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		cam.rotation.y-=e.relative.x*prefs.sense*.00022
 		cam.rotation.x=clampf(cam.rotation.x-e.relative.y*prefs.sense*.00022*(-1. if prefs.invert else 1.),-1.55,1.55)
-	if e is InputEventMouseButton and ui.state=="photo":
+	if e is InputEventMouseButton and ui.state=="photo" and not pointer_free:
 		if e.button_index in [4,5] and e.pressed:cam.fov=clampf(cam.fov+(3 if e.button_index==5 else -3),22,90)
 	if not (e is InputEventKey and e.pressed and not e.echo):return
+	if e.keycode==KEY_QUOTELEFT:
+		pointer_free=not pointer_free
+		sync_mouse_mode()
+		ui.say("Pointer unlocked" if pointer_free else "Pointer locked",1.8)
+		return
 	if e.keycode==KEY_H:ui.show_hud=!ui.show_hud
 	if ui.state=="photo":
 		match e.keycode:
