@@ -90,6 +90,7 @@ func _ready():
 	rain.draw_pass_1=streak
 	rain.transform_align=GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
 	rain.amount=20000
+	rain.fixed_fps=0
 	rain.lifetime=1.04
 	rain.preprocess=rain.lifetime
 	rain.visibility_aabb=AABB(Vector3(-26.,-35.,-23.),Vector3(52.,39.,46.))

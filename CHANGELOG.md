@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Rain and thunderstorm drops move more smoothly, and lake ripples spread and fade gradually.
+
 - Dense clouds hide stars, while thin clouds catch a soft glow around the sun and moon.
 
 - Thunderstorms bring heavier rain, branching lightning and delayed thunder. Tap V in Photo Mode to cycle to Thunderstorm after Mist.

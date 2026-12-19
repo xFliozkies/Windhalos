@@ -20,6 +20,7 @@ float impact_hash(vec2 cell){
 }
 void fragment(){
 	vec2 q=p.xz;
+	float pixel_width=length(fwidth(q))*2.1;
 	vec2 uv=q*vec2(.046,.105);
 	vec4 a=texture(gesso,uv+vec2(-.024,.008)*TIME);
 	vec4 b=texture(gesso,uv*1.6+vec2(.013,.016)*TIME);
@@ -71,10 +72,12 @@ void fragment(){
 		float size=mix(.55,1.,impact_hash(event+3.));
 		vec2 center=.5+(vec2(impact_hash(event+13.),impact_hash(event+47.))-.5)*(1.-.56*size);
 		float radius=length(fract(grid)-center)/size;
-		float ring=1.-smoothstep(.012,.038,abs(radius-mix(.022,.235,age)));
+		float width=min(.06,.035+pixel_width*.35/size);
+		float spread=age*(1.65-.65*age);
+		float ring=(1.-smoothstep(0.,width,abs(radius-mix(.018,.215,spread))))*.035/width;
 		float splash=(1.-smoothstep(.015,.061,radius))*(1.-smoothstep(0.,.16,age));
 		float strength=smoothstep(0.,.12,storm*.82-impact_hash(event+71.));
-		float fade=(1.-smoothstep(.16,.94,age))*(1.-smoothstep(10.,30.,view_distance));
+		float fade=smoothstep(0.,.09,age)*(1.-smoothstep(.12,.94,age))*(1.-smoothstep(10.,30.,view_distance));
 		water+=vec3(.33,.47,.53)*(ring*.29+splash*.64)*strength*fade*mix(.24,1.,day);
 	}
 	ALBEDO=mix(water,lit*vec3(.32,.54,.79),smoothstep(55.,660.,view_distance));
