@@ -56,6 +56,9 @@ var frames=0
 func _ready():
 	lan.game=self
 	add_child(lan)
+	# Standalone showroom runs return early and still need both nodes freed.
+	voice.session=lan
+	add_child(voice)
 	get_tree().auto_accept_quit=false
 	testing=not args.is_empty()
 	if testing:shelf="user://qa-II/"
@@ -89,8 +92,6 @@ func _ready():
 	add_child(life)
 	music=Score.new()
 	add_child(music)
-	voice.session=lan
-	add_child(voice)
 	var layer=CanvasLayer.new()
 	add_child(layer)
 	ui=UI.new()
