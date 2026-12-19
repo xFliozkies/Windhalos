@@ -28,22 +28,37 @@ var testing=false
 var filming=false
 var benchmark=false
 var code=74
-var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"large":false,"flashes":false,"mix":{"wind":100,"rain":100,"surf":100,"birds":100,"thunder":100,"celestial":100}}
+var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"flashes":false,"large":false,"mix":{"wind":100,"rain":100,"thunder":100,"water":100,"birds":100,"insects":100}}
 var record={}
 var nearest=Vector3.INF
 var area="Sunlake Grove"
-const Climate = preload("sky/climate.gd")
-var climate = Climate.new()
-var sheltered := false
-var light_timer := 0.0
-var remote_running := true
+var damp=0.
 var last_saved=0.
+const DEV_TIME_PRESETS={"Dawn":.255,"Morning":.37,"Noon":.50,"Golden":.68,"Dusk":.735,"Night":.02}
+const DEV_TIME_SPEEDS=[0.,1.,6.,20.]
 var climate_clock=0.
 var weather=-1
-var pointer_free=false
+var time_speed=1.
+var lan_clock_running=true
+var aurora_enabled=false
+var rainbow_enabled=false
+var rainbow_natural_timer=0.
+var rainbow_rain_peak=0.
+var rainbow_had_thunder=false
+var sky_world_phase=.37
+var photo_preview_phase=-1.
+var photo_preview_weather=-2
+const WEATHER_NAMES=["Clear","Rain","Mist","Thunderstorm"]
+var storm
 var lights={}
 var marker_dirty=true
-var studio
+var photo_orbit=false
+var photo_distance=4.
+var photo_fov=63.
+var photo_pose
+var photo_time=-1
+var photo_t_hold=0.
+var pointer_free=false
 var wind=0.
 var shelf="user://Living/"
 var title_after_load=true
@@ -58,6 +73,9 @@ func _ready():
 	add_child(lan)
 	# Standalone showroom runs return early and still need both nodes freed.
 	voice.session=lan
+	voice.sky_state_received.connect(_on_voice_sky_state)
+	voice.sky_event_received.connect(_on_voice_sky_event)
+	voice.peer_joined.connect(_on_voice_peer_joined)
 	add_child(voice)
 	get_tree().auto_accept_quit=false
 	testing=not args.is_empty()
@@ -88,6 +106,8 @@ func _ready():
 	cam.near=.06
 	sky=Surface.new()
 	add_child(sky)
+	storm=preload("sky/storm.gd").new()
+	add_child(storm)
 	life=Life.new()
 	add_child(life)
 	music=Score.new()
@@ -97,8 +117,6 @@ func _ready():
 	ui=UI.new()
 	ui.game=self
 	layer.add_child(ui)
-	studio=preload("ui/photo/photo.tscn").instantiate()
-	layer.add_child(studio)
 	if "audit" in args:
 		enter(74,false,true)
 		audit()
@@ -131,8 +149,7 @@ func mz():return pilot.position.z if benchmark else world.map_z(pilot.position)
 func save():
 	if lan.visiting or title_after_load or benchmark or not world or ui.state in ["loading","photo"]:return
 	record.location=[mx(),mz(),cam.rotation.x,cam.rotation.y]
-	record.time=climate.clock.hours()/24.
-	record.environment=climate.snapshot()
+	record.time=sky_world_phase if photo_preview_phase>=0. else sky.phase
 	record.altitude=pilot.position.y
 	record.flying=glide
 	record.momentum=pilot.velocity
@@ -158,7 +175,6 @@ func apply_prefs():
 	cam.fov=prefs.fov
 	music.volume=prefs.sound*.01
 	music.theme=prefs.music*.01
-	music.mix=prefs.mix
 	if not testing:
 		var selected_seed=ui.lan_seed if lan.visiting or lan.joining else code
 		FileAccess.open(shelf+"options.dat",FileAccess.WRITE).store_var({"code":selected_seed,"prefs":prefs})
@@ -185,7 +201,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	benchmark=bench
 	if not bench:code=s
 	title_after_load=menu
-	record={"version":1,"generation":1,"time":.37 if menu or bench else climate.clock.profile.start_hour/24.,"location":[0.,9.,-.113,0.],"bells":[],"pins":[],"areas":["Sunlake Grove"]}
+	record={"version":1,"generation":1,"time":.37,"location":[0.,9.,-.113,0.],"bells":[],"pins":[],"areas":["Sunlake Grove"]}
 	if !saved.is_empty():
 		record=saved
 	elif !bench and !menu and !testing:
@@ -201,12 +217,31 @@ func enter(s,bench=false,menu=false,visit={}):
 	ui.life=0.
 	ui.page("loading")
 	ui.show_hud=true
-	climate=Climate.new(s)
-	remote_running=true
-	sheltered=false
-	climate.clock.seconds=record.time*86400.
-	climate.restore(record.get("environment",{}))
+	sky.phase=record.time
+	sky_world_phase=sky.phase
+	photo_preview_phase=-1.
+	photo_preview_weather=-2
 	weather=-1
+	time_speed=1.
+	lan_clock_running=true
+	aurora_enabled=false
+	rainbow_enabled=false
+	rainbow_natural_timer=0.
+	rainbow_rain_peak=0.
+	rainbow_had_thunder=false
+	if storm:storm.clear(sky)
+	sky.rain=0
+	sky.mist=0
+	sky.storm=0.
+	sky.aurora=0.
+	sky.rainbow=0.
+	if life:
+		life.meteor_shower=false
+		life.firefly_surge=false
+		life.clear_meteors()
+	if visit.has("sky_state") and visit.sky_state is Dictionary:
+		apply_lan_sky_state(visit.sky_state)
+	record.erase("sky_state")
 	apply_prefs()
 	world=Garden.new() if bench else Stream.new()
 	bird_center=Vector3.ZERO
@@ -219,8 +254,6 @@ func enter(s,bench=false,menu=false,visit={}):
 		world.pins=record.pins
 		world.elapsed=record.elapsed
 	world.lib=catalog
-	bind_climate(climate)
-	present_sky(climate)
 	catalog.sources.Stone.meadow.set_shader_parameter("origin_offset",Vector2.ZERO if bench else Vector2(world.anchor)*48.)
 	add_child(world)
 	shelter=preload("sky/shelter.gd").new()
@@ -249,10 +282,277 @@ func enter(s,bench=false,menu=false,visit={}):
 func can_host_lan():
 	return world and not title_after_load and not benchmark and not lan.visiting
 
+func is_devtool_host() -> bool:
+	return world != null and not lan.visiting and not benchmark and not title_after_load
+
+func can_use_devtool() -> bool:
+	return is_devtool_host() or (world != null and lan.visiting and lan.dev_granted and not benchmark and not title_after_load)
+
+func _world_weather_values(phase: float, w: int) -> Vector3:
+	if w<0:
+		var ch=sin(phase*TAU*4.+.37)+.26*sin(phase*TAU*11.)
+		return Vector3(smoothstep(.61,1.,ch),smoothstep(.66,1.1,-ch),0.)
+	return Vector3(float(w==1 or w==3),1. if w==2 else (.45 if w==3 else 0.),float(w==3))
+
+func dev_sky_state() -> Dictionary:
+	var real_phase=sky_world_phase if photo_preview_phase>=0. else (sky.phase if sky else .37)
+	var r=sky.rain if sky else 0.
+	var m=sky.mist if sky else 0.
+	var st=sky.storm if sky else 0.
+	if photo_preview_phase>=0. or photo_preview_weather>=-1:
+		var wv=_world_weather_values(real_phase,weather)
+		r=wv.x
+		m=wv.y
+		st=wv.z
+	return {
+		"phase": real_phase,
+		"time_speed": time_speed,
+		"clock_running": ui != null and ui.state in ["play", "devtool", "devtool_guests"],
+		"weather": weather,
+		"rain": r,
+		"mist": m,
+		"storm": st,
+		"aurora": aurora_enabled,
+		"rainbow": rainbow_enabled or rainbow_natural_timer>0.,
+		"meteor_shower": life.meteor_shower if life else false,
+		"firefly_surge": life.firefly_surge if life else false
+	}
+
+func apply_lan_sky_state(state: Dictionary):
+	if not sky:return
+	if state.has("clock_running") and state.clock_running is bool:
+		lan_clock_running=state.clock_running
+	var in_photo=ui != null and ui.state=="photo"
+	var p=state.get("phase")
+	if (p is float or p is int) and is_finite(float(p)):
+		sky_world_phase=fposmod(float(p),1.)
+		if not in_photo:sky.phase=sky_world_phase
+	var sp=state.get("time_speed")
+	if (sp is float or sp is int) and is_finite(float(sp)):time_speed=clampf(float(sp),0.,20.)
+	var old_weather=weather
+	var w=state.get("weather")
+	if (w is int or (w is float and is_finite(w))) and int(w) in [-1,0,1,2,3]:weather=int(w)
+	if weather!=old_weather and photo_preview_weather>=-1:
+		photo_preview_weather=-2
+	if not (in_photo and photo_preview_weather>=-1):
+		var r=state.get("rain")
+		if (r is float or r is int) and is_finite(float(r)):sky.rain=clampf(float(r),0.,1.)
+		var m=state.get("mist")
+		if (m is float or m is int) and is_finite(float(m)):sky.mist=clampf(float(m),0.,1.)
+		var st=state.get("storm")
+		if (st is float or st is int) and is_finite(float(st)):sky.storm=clampf(float(st),0.,1.)
+		if storm:
+			if weather==3:storm.active=true
+			elif weather>=0 and storm.active:storm.clear(sky)
+	if state.has("aurora") and state.aurora is bool:
+		aurora_enabled=state.aurora
+		sky.aurora=1. if aurora_enabled else 0.
+	if state.has("rainbow") and state.rainbow is bool:
+		rainbow_enabled=state.rainbow
+		rainbow_natural_timer=0.
+		if not rainbow_enabled:sky.rainbow=0.
+	if life:
+		if state.has("meteor_shower") and state.meteor_shower is bool:life.meteor_shower=state.meteor_shower
+		if state.has("firefly_surge") and state.firefly_surge is bool:life.firefly_surge=state.firefly_surge
+	sky.refresh()
+
+func apply_lan_sky_event(event_name: String, payload: Dictionary = {}):
+	if event_name=="shooting_star" and life:
+		var seed_val=int(payload.get("seed",0))
+		life.trigger_shooting_star(cam.position,seed_val)
+	elif event_name=="lightning_strike" and storm:
+		var seed_val=int(payload.get("seed",0))
+		storm.trigger_strike(self,seed_val)
+
+func has_active_dev_sky_overrides() -> bool:
+	return weather!=-1 or not is_equal_approx(time_speed,1.) or aurora_enabled or rainbow_enabled or rainbow_natural_timer>0. or (life!=null and (life.meteor_shower or life.firefly_surge))
+
+func try_spawn_natural_rainbow(was_thunder: bool, roll: float = -1.0) -> bool:
+	var sun_a=(sky_world_phase-.24)*TAU
+	var sun_elev=sin(sun_a)
+	var sun_day=smoothstep(-.12,.2,sun_elev)
+	if sun_elev<=.02 or sun_day<=.25 or rainbow_enabled or rainbow_natural_timer>0.:return false
+	var r=randf() if roll<0. else roll
+	if r<(0.60 if was_thunder else 0.45):
+		rainbow_natural_timer=randf_range(55.,90.)
+		_broadcast_sky_state()
+		return true
+	return false
+
+func _broadcast_sky_state():
+	if lan.hosting:lan.broadcast_sky_state()
+	elif not lan.active() and voice and voice.has_method("send_sky_state"):
+		voice.send_sky_state(code,dev_sky_state())
+
+func _broadcast_sky_event(event_name: String, payload: Dictionary = {}):
+	if lan.hosting:lan.broadcast_sky_event(event_name,payload)
+	elif not lan.active() and voice and voice.has_method("send_sky_event"):
+		voice.send_sky_event(code,event_name,payload)
+
+func _on_voice_sky_state(state: Dictionary):
+	if lan.active() or title_after_load or benchmark:return
+	apply_lan_sky_state(state)
+
+func _on_voice_sky_event(event_name: String, payload: Dictionary):
+	if lan.active() or title_after_load or benchmark:return
+	apply_lan_sky_event(event_name,payload)
+
+func _on_voice_peer_joined(ip: String):
+	if lan.active() or title_after_load or benchmark:return
+	if has_active_dev_sky_overrides() and voice and voice.has_method("send_sky_state"):
+		voice.send_sky_state(code,dev_sky_state(),ip)
+
+func dev_set_time(phase: float) -> bool:
+	if not can_use_devtool() or not is_finite(phase):return false
+	var p=fposmod(phase,1.)
+	photo_preview_phase=-1.
+	if lan.visiting:
+		lan.send_dev_action("set_time",{"phase":p})
+		return true
+	sky_world_phase=p
+	sky.phase=p
+	sky.refresh()
+	_broadcast_sky_state()
+	return true
+
+func dev_step_time(delta: float) -> bool:
+	if not can_use_devtool() or not is_finite(delta):return false
+	var d=clampf(delta,-1.,1.)
+	var base=sky_world_phase if photo_preview_phase>=0. else (sky.phase if sky else .37)
+	photo_preview_phase=-1.
+	if lan.visiting:
+		lan.send_dev_action("step_time",{"delta":d})
+		return true
+	sky_world_phase=fposmod(base+d,1.)
+	sky.phase=sky_world_phase
+	sky.refresh()
+	_broadcast_sky_state()
+	return true
+
+func dev_set_time_speed(speed: float) -> bool:
+	if not can_use_devtool() or not is_finite(speed):return false
+	var s=clampf(speed,0.,20.)
+	if lan.visiting:
+		lan.send_dev_action("set_time_speed",{"speed":s})
+		return true
+	time_speed=s
+	_broadcast_sky_state()
+	return true
+
+func dev_set_weather(w: int) -> bool:
+	if not can_use_devtool() or w not in [-1,0,1,2,3]:return false
+	photo_preview_weather=-2
+	if lan.visiting:
+		lan.send_dev_action("set_weather",{"weather":w})
+		return true
+	weather=w
+	if storm:
+		if w==3:storm.active=true
+		elif storm.active:storm.clear(sky)
+	climate_clock=.19
+	_broadcast_sky_state()
+	return true
+
+func dev_trigger_shooting_star() -> bool:
+	if not can_use_devtool() or not life:return false
+	if lan.visiting:
+		lan.send_dev_action("shooting_star",{})
+		return true
+	var seed_val=randi()|1
+	life.trigger_shooting_star(cam.position,seed_val)
+	_broadcast_sky_event("shooting_star",{"seed":seed_val})
+	return true
+
+func dev_trigger_lightning() -> bool:
+	if not can_use_devtool() or not storm:return false
+	if lan.visiting:
+		lan.send_dev_action("lightning_strike",{})
+		return true
+	var seed_val=randi()|1
+	storm.trigger_strike(self,seed_val)
+	_broadcast_sky_event("lightning_strike",{"seed":seed_val})
+	return true
+
+func dev_toggle_event(event_name: String, enabled = null) -> bool:
+	if not can_use_devtool() or event_name not in ["aurora","meteor_shower","firefly_surge","rainbow"]:return false
+	if enabled!=null and not (enabled is bool):return false
+	if lan.visiting:
+		var payload={"event":event_name}
+		if enabled!=null:payload.enabled=enabled
+		lan.send_dev_action("toggle_event",payload)
+		return true
+	match event_name:
+		"aurora":
+			aurora_enabled=not aurora_enabled if enabled==null else enabled
+			sky.aurora=1. if aurora_enabled else 0.
+			sky.refresh()
+		"rainbow":
+			var active=rainbow_enabled or rainbow_natural_timer>0.
+			rainbow_enabled=(not active) if enabled==null else enabled
+			if not rainbow_enabled:rainbow_natural_timer=0.
+		"meteor_shower":
+			if not life:return false
+			life.meteor_shower=not life.meteor_shower if enabled==null else enabled
+		"firefly_surge":
+			if not life:return false
+			life.firefly_surge=not life.firefly_surge if enabled==null else enabled
+	_broadcast_sky_state()
+	return true
+
+func dev_reset_sky() -> bool:
+	if not can_use_devtool():return false
+	var had_phase_preview=photo_preview_phase>=0.
+	photo_preview_phase=-1.
+	photo_preview_weather=-2
+	if lan.visiting:
+		lan.send_dev_action("reset_sky",{})
+		return true
+	time_speed=1.
+	weather=-1
+	aurora_enabled=false
+	rainbow_enabled=false
+	rainbow_natural_timer=0.
+	rainbow_rain_peak=0.
+	rainbow_had_thunder=false
+	if storm:storm.clear(sky)
+	if sky:
+		if had_phase_preview:sky.phase=sky_world_phase
+		sky.aurora=0.
+		sky.rainbow=0.
+		sky.storm=0.
+		sky.refresh()
+	if life:
+		life.meteor_shower=false
+		life.firefly_surge=false
+		life.clear_meteors()
+	climate_clock=.19
+	_broadcast_sky_state()
+	return true
+
+func dev_time_text() -> String:
+	var p=fposmod(sky_world_phase if photo_preview_phase>=0. else (sky.phase if sky else .37),1.)
+	var mins=int(round(p*1440.))%1440
+	var label="Night"
+	if p>=.22 and p<.30:label="Dawn"
+	elif p>=.30 and p<.44:label="Morning"
+	elif p>=.44 and p<.60:label="Noon"
+	elif p>=.60 and p<.71:label="Golden"
+	elif p>=.71 and p<.79:label="Dusk"
+	return "%02d:%02d · %s"%[mins/60,mins%60,label]
+
+func dev_weather_name(w = null) -> String:
+	var mode=weather if w==null else int(w)
+	match mode:
+		-1:return "Auto"
+		0:return "Clear"
+		1:return "Rain"
+		2:return "Mist"
+		3:return "Thunderstorm"
+	return "Auto"
+
 func enter_visit(seed, snapshot):
 	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR]:return false
 	enter(seed,false,false,snapshot)
-	climate.remote=true
 	return true
 
 func apply_lan_world(state, elapsed):
@@ -278,7 +578,6 @@ func home():
 	record.location=[0.,9.,-.113,0.]
 	if not benchmark:
 		world.anchor=Vector2i.ZERO
-		record.environment=climate.snapshot()
 		FileAccess.open(shelf+"valley-%d.dat"%code,FileAccess.WRITE).store_var(record)
 		enter(code)
 	else:
@@ -286,7 +585,8 @@ func home():
 		ui.page("play")
 func leave(notify_host=true):
 	if lan.leaving:return
-	if ui.state=="photo":studio.leave(true)
+	photo_preview_phase=-1.
+	photo_preview_weather=-2
 	var previous_seed=ui.lan_seed if lan.visiting else code
 	save()
 	if notify_host and lan.visiting and lan.invite:await lan.prepare_departure()
@@ -367,9 +667,7 @@ func _notification(what):
 		save()
 
 func want_mouse_captured():
-	if ui==null:return false
-	if ui.state=="photo":return not studio.cursor and studio.panel==""
-	return ui.state=="play" and not pointer_free
+	return ui!=null and ui.state in ["play","photo"] and not pointer_free
 
 func sync_mouse_mode():
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if want_mouse_captured() and not testing else Input.MOUSE_MODE_VISIBLE
@@ -377,23 +675,6 @@ func sync_mouse_mode():
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
 	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
-	# Leave system and text-editing shortcuts to the OS and focused text fields.
-	if e is InputEventKey and (e.ctrl_pressed or e.alt_pressed or e.meta_pressed):
-		if ui.state in ["play","photo"] or (ui.state=="pause" and remap>=0):return
-	if ui.state=="pause" and remap>=0 and e is InputEventKey:
-		if e.pressed and not e.echo and e.keycode not in [KEY_ENTER,KEY_KP_ENTER,KEY_F11]:
-			bind_key(e.keycode)
-		return
-	if e is InputEventKey and e.pressed and e.keycode==KEY_F11:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
-		return
-	if ui.state=="photo":
-		if e is InputEventKey and prefs.bindings.has(e.keycode):
-			e=e.duplicate()
-			e.keycode=prefs.bindings.find_key(e.keycode)
-		studio.handle(e)
-		get_viewport().set_input_as_handled()
-		return
 	if ui.state=="play" and not benchmark:
 		if e is InputEventKey and e.pressed:
 			if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
@@ -405,7 +686,21 @@ func _input(e):
 				get_viewport().set_input_as_handled()
 				return
 		if ui.chat.visible:return
+	if e is InputEventKey and e.pressed and e.keycode==KEY_F11:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F8:
+		if ui.state in ["devtool","devtool_guests"]:
+			ui.page("photo" if ui.previous=="photo" else "play")
+			return
+		if ui.state in ["play","photo"]:
+			if can_use_devtool():ui.page("devtool")
+			elif lan.visiting:ui.say("Only the host can use Sky & weather controls")
+			return
 	if ui.state=="pause" and e is InputEventKey and e.pressed and not e.echo:
+		if remap>=0:
+			bind_key(e.keycode)
+			return
 		if e.keycode==KEY_F2:
 			remap=0
 			return
@@ -427,12 +722,16 @@ func _input(e):
 			2:field_action("alt")
 			4,5:work.select(record.slot+(1 if e.button_index==5 else -1))
 		return
-	if ui.state!="play":
+	if ui.state not in ["play","photo"]:
+		var old=ui.state
 		ui.handle(e)
+		if old=="pause" and ui.state=="photo":begin_photo()
 		return
 	if e is InputEventMouseMotion and not pointer_free and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		cam.rotation.y-=e.relative.x*prefs.sense*.00022
 		cam.rotation.x=clampf(cam.rotation.x-e.relative.y*prefs.sense*.00022*(-1. if prefs.invert else 1.),-1.55,1.55)
+	if e is InputEventMouseButton and ui.state=="photo" and not pointer_free:
+		if e.button_index in [4,5] and e.pressed:cam.fov=clampf(cam.fov+(3 if e.button_index==5 else -3),22,90)
 	if not (e is InputEventKey and e.pressed and not e.echo):return
 	if e.keycode==KEY_QUOTELEFT:
 		pointer_free=not pointer_free
@@ -440,8 +739,51 @@ func _input(e):
 		ui.say("Pointer unlocked" if pointer_free else "Pointer locked",1.8)
 		return
 	if e.keycode==KEY_H:ui.show_hud=!ui.show_hud
-	if e.keycode==KEY_F8 and OS.is_debug_build() and not lan.active():
-		studio.enter(self,true)
+	if ui.state=="photo":
+		match e.keycode:
+			KEY_P,KEY_ESCAPE:
+				var had_preview=photo_preview_phase>=0. or photo_preview_weather>=-1
+				photo_preview_phase=-1.
+				photo_preview_weather=-2
+				if sky:
+					sky.phase=sky_world_phase
+					if had_preview:
+						var wv=_world_weather_values(sky_world_phase,weather)
+						sky.rain=wv.x
+						sky.mist=wv.y
+						sky.storm=wv.z
+						if storm:
+							if weather==3:storm.active=true
+							elif storm.active:storm.clear(sky)
+					climate_clock=.19
+					sky.refresh()
+				pilot.show()
+				if work and work.preview:work.preview.show()
+				if photo_pose!=null:cam.transform=photo_pose
+				cam.fov=photo_fov
+				ui.page("play")
+				ui.show_hud=true
+			KEY_C:pilot.visible=not pilot.visible
+			KEY_O:
+				photo_orbit=not photo_orbit
+				photo_distance=clampf(cam.position.distance_to(pilot.position+Vector3.UP),1.1,28.)
+			KEY_ENTER:snap()
+			KEY_T:
+				photo_time=posmod(photo_time+1,4)
+				photo_t_hold=0.
+				photo_preview_phase=[.259,.42,.715,.02][photo_time]
+				if sky:
+					sky.phase=photo_preview_phase
+					sky.refresh()
+				climate_clock=.19
+				ui.say("Photo: "+["Dawn","Day","Dusk","Night"][photo_time])
+			KEY_V:
+				photo_preview_weather=0 if photo_preview_weather<0 else posmod(photo_preview_weather+1,4)
+				if storm:
+					if photo_preview_weather==3:storm.active=true
+					elif storm.active:storm.clear(sky)
+				climate_clock=.19
+				ui.say("Photo: "+dev_weather_name(photo_preview_weather))
 		return
 	if e.keycode>=KEY_1 and e.keycode<=KEY_9:
 		work.select(e.keycode-KEY_1)
@@ -488,20 +830,38 @@ func field_action(verb):
 		work.start(verb)
 
 func begin_photo():
-	if ui.state!="photo":studio.enter(self)
+	save()
+	photo_time=-1
+	photo_t_hold=0.
+	pilot.model.first=false
+	if pilot.model.is_node_ready():pilot.model.animate(0.,0.)
+	photo_fov=cam.fov
+	photo_pose=cam.transform
+	# The first-person camera sits inside the head once the full model is shown.
+	photo_orbit=pilot.first
+	if photo_orbit:photo_distance=pilot.distance
+	photo_preview_phase=-1.
+	photo_preview_weather=-2
+	if sky:sky_world_phase=sky.phase
+	if work:
+		if work.highlight:work.highlight.hide()
+		if work.preview:work.preview.hide()
+	ui.page("photo")
 
-func sky_origin() -> Vector3:
-	if benchmark: return Vector3.ZERO
-	return Vector3(world.anchor.x,0,world.anchor.y)*Stream.WIDTH
-
-func bind_climate(state):
-	state.field = world.field
-	state.listener = func(): return pilot.position+sky_origin()
-	state.rumble.connect(music.thunder)
-
-func present_sky(state, hour := -1.):
-	sky.present(state,prefs.flashes,hour,sky_origin())
-
+func photo_scrub_time(dt: float):
+	if not sky:return
+	if photo_preview_phase<0.:photo_preview_phase=sky.phase
+	photo_preview_phase=fposmod(photo_preview_phase+dt*.08,1.)
+	sky.phase=photo_preview_phase
+	sky.refresh()
+func snap():
+	ui.hide()
+	await RenderingServer.frame_post_draw
+	var name="Windhalos-"+Time.get_datetime_string_from_system().replace(":","-")+".png"
+	var err=get_viewport().get_texture().get_image().save_png(OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join(name))
+	if err!=OK:get_viewport().get_texture().get_image().save_png("user://"+name)
+	ui.show()
+	ui.say("Photograph saved")
 func address(p):
 	return [roundi(p.x if benchmark else world.map_x(p)),roundi(p.z if benchmark else world.map_z(p))]
 func ring():
@@ -596,23 +956,32 @@ func _physics_process(dt):
 		work.tick(dt)
 		record.elapsed+=dt
 		world.elapsed=record.elapsed
+func free_camera(dt):
+	if photo_orbit:
+		photo_distance=clampf(photo_distance+dt*4.*(key(KEY_S)-key(KEY_W)),.35,29.)
+		cam.position=pilot.position+Vector3.UP+cam.basis.z*photo_distance
+		return
+	var dir=Vector3(key(KEY_D)-key(KEY_A),key(KEY_E)-key(KEY_Q),key(KEY_S)-key(KEY_W))
+	var p=cam.position+cam.basis*dir*dt*7.
+	cam.position=photo_pose.origin+(p-photo_pose.origin).limit_length(33.)
 func voice_has_focus():
 	return get_window().has_focus() or DisplayServer.get_name()=="headless"
 
 func _process(dt):
 	if shutting or not ui or not world or ui.state=="gallery":return
 	if not testing and not benchmark and not filming:
-		if ui.state=="play" and voice_has_focus():
+		if ui.state in ["play","photo","devtool","devtool_guests"] and voice_has_focus():
+			if ui.state!="play" and voice.open_mic:voice.mute_mic()
 			voice.tick(code,Vector3(mx(),pilot.position.y,mz()))
 		elif voice.link or voice.open_mic or voice.in_session:
 			voice.suspend()
-	var real_dt=dt
 	dt=minf(dt,.05)
 	if not benchmark:world.tick(pilot.position,vel)
 	lan.tick(dt)
-	if sky.rain>0. or sky.wet>0.:shelter.update(self,dt)
+	if (sky.rain>0. or damp>0.) and shelter:shelter.update(self,dt)
 	if filming:
 		pilot.hide()
+		RenderingServer.global_shader_parameter_set("forest_wet",sky.rain)
 		return
 	if ui.state=="loading":
 		# Build one crown per loading frame so new families do not stall fast travel.
@@ -626,44 +995,81 @@ func _process(dt):
 		if not title_after_load and not glide:
 			var v=pilot.position
 			var hit=pilot.ray(v+Vector3.UP*26.,v-Vector3.UP*.29,1)
-			if hit and hit.position.y>v.y-.02 and hit.position.y<v.y+5.:
+			if hit and hit.position.y>v.y-.02:
 				pilot.position.y=hit.position.y+.048
 		ui.page("title" if title_after_load else "play")
 		if lan.visiting:ui.say("Visiting world   ·   F Fly   ·   Tab Players   ·   Esc Pause",5.)
 		elif not title_after_load:ui.say("F   Fly     ·     I   Craft     ·     F5   View     ·     J   Journal",5.)
 	var awake=ui.state=="play"
 	var photo=ui.state=="photo"
-	if awake or photo:
-		if photo:studio.update(real_dt)
+	var devtool=ui.state in ["devtool","devtool_guests"]
+	if awake or photo or devtool:
+		if photo:free_camera(dt)
+		elif awake:pilot.camera(dt)
+		var clock_rate=0. if (lan.visiting and not lan_clock_running) else (1./1360.)*time_speed
+		if photo:
+			if key(KEY_T)>0.:
+				photo_t_hold+=dt
+				if photo_t_hold>=.28:photo_scrub_time(dt)
+			else:photo_t_hold=0.
 		else:
-			pilot.camera(dt)
-			for fall in work.falls:cam.position+=fall.shake(pilot.position)
-		if awake or studio.debug or lan.hosting or lan.visiting:
-			if testing and weather>=0 and not photo:
-				var forced=["clear","rain","fog"][weather]
-				if forced!=climate.weather.id:climate.weather.force(forced,0.)
-			if not lan.visiting or remote_running:
-				climate.tick(real_dt)
-		light_timer-=real_dt
-		if light_timer<=0 or climate.flash>0 or sky.flash>0 or photo:
-			light_timer=.066
-			present_sky(studio.preview if photo else climate,studio.displayed_hour if photo else -1.)
-			if photo:studio.camera.grade(dt)
-		else:sky.publish_wind(climate.elapsed)
+			var base_phase=sky_world_phase if photo_preview_phase>=0. else sky.phase
+			sky_world_phase=fposmod(base_phase+dt*clock_rate,1.)
+			if photo_preview_phase<0.:sky.phase=sky_world_phase
 		climate_clock+=dt
 		if climate_clock>.18:
-			sheltered=sky.rain>0 and not pilot.ray(cam.position,cam.position+Vector3.UP*16.).is_empty()
+			var eff_weather=photo_preview_weather if ((photo or (devtool and ui.previous=="photo")) and photo_preview_weather>=-1) else weather
+			var change=sin(sky.phase*TAU*4.+.37)+.26*sin(sky.phase*TAU*11.)
+			if storm:
+				if eff_weather==3:
+					storm.active=true
+				elif eff_weather<0:
+					if change>1.12:storm.active=true
+					elif storm.active and change<1.:storm.clear(sky)
+				elif storm.active:
+					storm.clear(sky)
+			var wv=_world_weather_values(sky.phase,eff_weather)
+			if eff_weather<0 and storm and storm.active:
+				wv.x=1.
+				wv.z=1.
+			sky.rain=move_toward(sky.rain,wv.x,.035 if eff_weather<0 else .15)
+			sky.mist=move_toward(sky.mist,wv.y,.034 if eff_weather<0 else .15)
+			sky.storm=move_toward(sky.storm,wv.z,.08 if eff_weather<0 else .18)
+			if not lan.visiting and not benchmark and not title_after_load and photo_preview_weather<-1 and photo_preview_phase<0.:
+				if sky.rain>=.45:
+					rainbow_rain_peak=maxf(rainbow_rain_peak,sky.rain)
+					if sky.storm>=.35 or (storm and storm.active):rainbow_had_thunder=true
+				elif rainbow_rain_peak>=.45 and sky.rain<.25:
+					var was_thunder=rainbow_had_thunder
+					rainbow_rain_peak=0.
+					rainbow_had_thunder=false
+					try_spawn_natural_rainbow(was_thunder)
+			sky.refresh()
 			climate_clock=0.
-			markers()
-			if not benchmark:
-				var next_area=world.field.region(mx(),mz())
-				var strength=world.field.emerald(mx(),mz(),world.field.height(mx(),mz()))
-				if area!="Emerald Rainforest" or strength<.4 or next_area=="Mirrorwater":area=next_area
-				if not area in record.areas and awake:
-					record.areas.append(area)
-					ui.say("Discovered   ·   "+area)
-					music.play("lyre",.47,.75)
-			else:area="Sunlake  ·  Benchmark"
+			if awake or photo:
+				markers()
+				if not benchmark:
+					var next_area=world.field.region(mx(),mz())
+					var strength=world.field.emerald(mx(),mz(),world.field.height(mx(),mz()))
+					if area!="Emerald Rainforest" or strength<.4 or next_area=="Mirrorwater":area=next_area
+					if not area in record.areas and awake:
+						record.areas.append(area)
+						ui.say("Discovered   ·   "+area)
+						music.play("lyre",.47,.75)
+				else:area="Sunlake  ·  Benchmark"
+		if rainbow_natural_timer>0.:
+			var sun_a=(sky_world_phase-.24)*TAU
+			var sun_day=smoothstep(-.12,.2,sin(sun_a))
+			if sky.rain>.55 or sun_day<=.15:
+				rainbow_natural_timer=0.
+				if not lan.visiting:_broadcast_sky_state()
+			else:
+				rainbow_natural_timer=maxf(0.,rainbow_natural_timer-dt)
+				if rainbow_natural_timer<=0. and not lan.visiting:_broadcast_sky_state()
+		var rb_target=1. if (rainbow_enabled or rainbow_natural_timer>0.) else 0.
+		if not is_equal_approx(sky.rainbow,rb_target):
+			sky.rainbow=move_toward(sky.rainbow,rb_target,dt*(.25 if rb_target>sky.rainbow else .12))
+			sky.sky.set_shader_parameter("rainbow",clampf(sky.rainbow,0.,1.))
 		if awake:
 			last_saved+=dt
 			if last_saved>12:
@@ -671,18 +1077,20 @@ func _process(dt):
 					marker_dirty=true
 					step=Vector2(pilot.position.x,pilot.position.z)
 				save()
-	if not photo or not studio.preview.frozen:bird_center=bird_center.lerp(cam.position,1.-exp(-dt*.085))
+	bird_center=bird_center.lerp(cam.position,1.-exp(-dt*.085))
 	life.flock=bird_center
-	life.update(0. if photo and studio.preview.frozen else dt,cam.position,sky,sheltered)
+	if storm:storm.update(dt,self,awake or photo)
+	life.update(dt,cam.position,sky,storm.strength if storm else 0.)
 	var surface="wade" if cam.position.y<1.96 else ("grit" if world.field.path(mx(),mz())>.51 else "grass")
+	damp=move_toward(damp,sky.rain,dt*(.22 if sky.rain>damp else .032))
+	RenderingServer.global_shader_parameter_set("forest_wet",damp)
 	RenderingServer.global_shader_parameter_set("forest_walker",Vector4(pilot.position.x,pilot.position.y+.64,pilot.position.z,1.85 if glide else 1.02))
-	music.update(dt,pilot.position,sky,vel.length(),surface,false,area=="Emerald Rainforest")
+	music.update(dt,pilot.position,sky,vel.length(),surface,false,area=="Emerald Rainforest",storm.active if storm else false)
 func shoot():
 	ui.hide()
 	filming=true
 	for item in [["grove",0,9,-.113,0,1.68,.37],["shore",-1,-7,-.07,.8,1.68,.44],["spire",4,-14,.48,-.18,1.68,.30],["hill",10,17,-.39,.38,21,.34],["bark",-4,4,.16,.89,1.68,.33],["shade",1,6,.03,2.76,1.68,.48],["flowers",-1.35,9,-.27,.37,.72,.39],["dawn",0,9,-.12,0,1.68,.259],["dusk",0,9,-.12,0,1.68,.715],["night",0,9,-.12,0,1.68,.02],["rain",0,9,-.12,0,1.68,.4],["fog",0,9,-.12,0,1.68,.4]]:
 		pose(item[1],item[2],item[3],item[4],item[5])
-		sky.conditions={}
 		sky.phase=item[6]
 		sky.rain=float(item[0]=="rain")
 		sky.mist=float(item[0]=="fog")
@@ -885,7 +1293,7 @@ func audit():
 		ui.activate()
 		await get_tree().process_frame
 	print("Control changes ",prefs)
-	ui.index=10
+	ui.index=8
 	ui.activate()
 	ui.index=5
 	ui.activate()
@@ -896,5 +1304,5 @@ func audit():
 func emerald_walk():
 	while ui.state=="loading":await get_tree().process_frame
 	pose(138,-21,-.32,-1.05)
-	climate.clock.set_time(.49*24.)
+	sky.phase=.49
 	weather=0

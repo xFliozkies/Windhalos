@@ -59,7 +59,9 @@ In an online-enabled build, choose **Host world → Host by code** from the paus
 | Multiplayer player list | Hold Tab during play. |
 | Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. Both Enter keys and F11 are reserved. Esc cancels and F3 restores defaults. The photo and wheel prompts follow your bindings. |
 
-Press **P** to freeze Sola for a [photograph](photo-mode.md). Use O for orbit or free view, C for traveler visibility, T for time and V for weather. Enter confirms a panel or saves a clean PNG in `user://screenshots/`. Esc backs out. Preview changes stay in photo mode. A new day lasts 30 minutes and starts at 06:00.
+Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Tap **T** to cycle local preview times (Dawn, Day, Dusk, Night) or hold **T** to scrub time; tap **V** to preview weather locally. Press **F8** (host or granted guest) to open Sky & Weather controls. Enter saves to Pictures with a user-data fallback. P or Esc returns.
+
+Leafy trees shelter the ground and water below their crowns in rain and thunderstorms. Rain still falls through gaps and returns when you fell the tree.
 
 ## Your first garden
 

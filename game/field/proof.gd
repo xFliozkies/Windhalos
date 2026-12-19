@@ -501,24 +501,33 @@ func journey():
 	await press(KEY_O)
 	await delay(14)
 	check("photo freezes motion",pos==p.position and speed==p.velocity and phase==p.model.stroke)
-	g.shelter.update(g,0.)
-	check("shelter grid follows camera",g.shelter.center==Vector2(g.cam.position.x,g.cam.position.z).snapped(Vector2(4.,4.)))
+	var shelter=g.shelter
+	var maple=Vector2(-6.8,2.)-shelter.center
+	var pixel=Vector2i(maple*shelter.SCALE)+Vector2i.ONE*(shelter.RESOLUTION/2)
+	check("maple shelters ground",shelter.image.get_pixelv(pixel).g>0.)
+	var eye=g.cam.position
+	g.cam.position.x+=4.
+	shelter.update(g,0.)
+	check("maple shelter stays in place",shelter.image.get_pixelv(pixel-Vector2i(16,0)).g>0.)
+	g.cam.position=eye
+	shelter.update(g,0.)
 	var photo_fov=g.cam.fov
 	var photo_rot=g.cam.rotation
 	await press(KEY_QUOTELEFT)
-	check("photo pointer unlock",g.studio.cursor and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
+	check("photo pointer unlock",g.pointer_free and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and g.ui.message=="Pointer unlocked")
 	mouse_motion(Vector2(80.,-40.))
 	await mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
 	await delay(1)
 	check("photo pointer suppresses mouse input",g.cam.fov==photo_fov and g.cam.rotation==photo_rot)
 	await press(KEY_QUOTELEFT)
-	check("photo pointer relock",not g.studio.cursor and g.want_mouse_captured())
+	check("photo pointer relock",not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and g.ui.message=="Pointer locked")
 	await mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
 	check("photo wheel zooms when locked",g.cam.fov!=photo_fov)
 	await press(KEY_QUOTELEFT)
 	await press(KEY_ESCAPE)
 	await delay(5)
 	check("photo exit resets pointer",g.ui.state=="play" and not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
+
 	check("resumed flight",g.glide and p.position!=pos)
 	check("photo restores first person",p.first and p.model.first)
 	await press(KEY_F5)

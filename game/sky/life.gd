@@ -1,9 +1,14 @@
 extends Node3D
 var birds=[]
 var motes=CPUParticles3D.new()
-var rain := GPUParticles3D.new()
-var drops := ParticleProcessMaterial.new()
+var rain=GPUParticles3D.new()
 var flakes=CPUParticles3D.new()
+var fireflies=CPUParticles3D.new()
+var meteor_shower=false
+var firefly_surge=false
+var meteors=[]
+var meteor_timer=0.
+var meteor_mesh
 var elapsed=0.
 var flock=Vector3.ZERO
 var wing=ShaderMaterial.new()
@@ -45,79 +50,176 @@ func _ready():
 		b.mesh=mesh
 		add_child(b)
 		birds.append(b)
-	add_child(rain)
-	rain.emitting = false
-	rain.cast_shadow = 0
-	rain.fixed_fps = 0
-	rain.lifetime = 1.05
-	rain.visibility_aabb = AABB(Vector3(-23,-30,-23),Vector3(46,36,46))
-	rain.process_material = drops
-	drops.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	drops.emission_box_extents = Vector3(14,1,14)
-	drops.gravity = Vector3.ZERO
-	drops.spread = 1.5
-	var streak := QuadMesh.new()
-	streak.size = Vector2(.015,.33)
-	var material := ShaderMaterial.new()
-	material.shader = preload("rain.gdshader")
-	streak.material = material
-	rain.draw_pass_1 = streak
 	for part in [motes,flakes]:
 		add_child(part)
-		var leaf = part == flakes
-		part.lifetime = 9.
-		part.preprocess = part.lifetime
-		part.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-		part.emission_box_extents = Vector3(14.,6.,14.)
-		part.spread = 23.
-		part.gravity = Vector3.ZERO
-		part.scale_amount_min = .37
-		part.scale_amount_max = 1.24
-		part.mesh = QuadMesh.new()
-		part.mesh.size = Vector2(.11,.052) if leaf else Vector2(.026,.026)
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(1.,.44,.12,.82)
-		part.mesh.material = mat
-		part.cast_shadow = 0
+		var leaf=part==flakes
+		part.amount=160
+		part.lifetime=9.
+		part.preprocess=part.lifetime
+		part.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+		part.emission_box_extents=Vector3(14.,6.,14.)
+		part.direction=Vector3(1.,-.63 if leaf else -.06,.27)
+		part.spread=23.
+		part.gravity=Vector3.ZERO
+		part.initial_velocity_min=1.
+		part.initial_velocity_max=1.68
+		part.scale_amount_min=.37
+		part.scale_amount_max=1.24
+		part.mesh=QuadMesh.new()
+		part.mesh.size=Vector2(.11,.052) if leaf else Vector2(.026,.026)
+		var mat=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color=Color(1.,.44,.12,.82) if leaf else Color(2.,1.6,.55,.91)
+		part.mesh.material=mat
+		part.cast_shadow=0
 		if leaf:
-			part.angular_velocity_min = -210.
-			part.angular_velocity_max = 210.
+			part.angular_velocity_min=-210.
+			part.angular_velocity_max=210.
+	var drops=ParticleProcessMaterial.new()
+	drops.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	drops.emission_box_extents=Vector3(13.,3.2,13.)
+	drops.direction=Vector3(-.22,-1.,.05)
+	drops.spread=5.5
+	drops.gravity=Vector3(0.,-2.5,0.)
+	drops.initial_velocity_min=17.
+	drops.initial_velocity_max=29.
+	drops.scale_min=.48
+	drops.scale_max=1.28
+	var streak=QuadMesh.new()
+	streak.size=Vector2(.017,.62)
+	var streak_material=ShaderMaterial.new()
+	streak_material.shader=preload("rain.gdshader")
+	streak.material=streak_material
+	rain.process_material=drops
+	rain.draw_pass_1=streak
+	rain.transform_align=GPUParticles3D.TRANSFORM_ALIGN_Z_BILLBOARD_Y_TO_VELOCITY
+	rain.amount=11000
+	rain.fixed_fps=0
+	rain.lifetime=1.12
+	rain.preprocess=rain.lifetime
+	rain.visibility_aabb=AABB(Vector3(-28.,-36.,-25.),Vector3(56.,40.,50.))
+	rain.cast_shadow=0
+	rain.emitting=false
+	rain.visible=false
+	add_child(rain)
+	add_child(fireflies)
+	fireflies.amount=420
+	fireflies.lifetime=6.5
+	fireflies.preprocess=0.
+	fireflies.emitting=false
+	fireflies.visible=false
+	fireflies.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+	fireflies.emission_box_extents=Vector3(18.,7.,18.)
+	fireflies.direction=Vector3(0.,.25,0.)
+	fireflies.spread=180.
+	fireflies.gravity=Vector3.ZERO
+	fireflies.initial_velocity_min=.4
+	fireflies.initial_velocity_max=1.35
+	fireflies.scale_amount_min=.55
+	fireflies.scale_amount_max=1.65
+	fireflies.mesh=QuadMesh.new()
+	fireflies.mesh.size=Vector2(.045,.045)
+	var fmat=StandardMaterial3D.new()
+	fmat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES
+	fmat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	fmat.albedo_color=Color(3.2,2.3,.65,.95)
+	fireflies.mesh.material=fmat
+	fireflies.cast_shadow=0
+	meteor_mesh=build_meteor_mesh()
 
-func update(dt,pos,sky,sheltered := false):
-	elapsed += dt
-	var air := Vector3(sky.wind.x,0,sky.wind.y)
-	var speed: float = sky.clock.profile.rain_speed
-	var density: float = sky.conditions.get("particles",1.)
-	var budget: int = [36,90,160,210,260][sky.quality]
-	if rain.amount != budget*25:
-		rain.amount = budget*25
-		motes.amount = budget
-		flakes.amount = budget
-	rain.position = pos + Vector3.UP*10. - air*2.
-	drops.direction = (air*4.5 + Vector3.DOWN*speed).normalized()
-	drops.initial_velocity_min = speed*.9
-	drops.initial_velocity_max = speed*1.1
-	rain.amount_ratio = sky.rain*density
-	rain.visible = sky.rain>.001 and not sheltered
-	rain.emitting = rain.visible
-	rain.speed_scale = float(dt>0)
-	motes.position = pos - air*3. + Vector3.UP
-	flakes.position = pos - air*4. + Vector3.UP*5.
-	motes.mesh.material.albedo_color = sky.mote_color*Color(1,1,1,density*(1.-sky.rain))
-	motes.mesh.size = Vector2.ONE*sky.mote_size
-	var leaves := Color(1.,.44,.12).lerp(Color(2.,1.2,.2),sky.golden).lerp(Color(.24,2.3,1.8),sky.spirit)
-	leaves.a = density*clampf(air.length()-.45+sky.golden+sky.spirit,0.,.85)*(1.-sky.rain)
-	flakes.mesh.material.albedo_color = leaves
-	for part in [motes,flakes]:
-		part.direction = air + Vector3.DOWN*(.63 if part==flakes else .06)
-		part.initial_velocity_min = air.length()*.9
-		part.initial_velocity_max = air.length()*1.6
-		part.speed_scale = float(dt>0)
-		part.visible = part.mesh.material.albedo_color.a>.015 and (part==motes or pos.y<38.)
-		part.emitting = part.visible
+func build_meteor_mesh():
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var mat=StandardMaterial3D.new()
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mat.vertex_color_use_as_albedo=true
+	st.set_material(mat)
+	var head=Color(3.4,2.9,2.1,1.)
+	var tail=Color(.95,.72,.38,0.)
+	var half_w=.28
+	var length=28.
+	for axis in [Vector3(half_w,0.,0.),Vector3(0.,half_w,0.)]:
+		var h0=-axis
+		var h1=axis
+		var t0=Vector3(0.,0.,length)-axis*.12
+		var t1=Vector3(0.,0.,length)+axis*.12
+		for tri in [[h0,head],[h1,head],[t1,tail],[h0,head],[t1,tail],[t0,tail]]:
+			st.set_color(tri[1])
+			st.add_vertex(tri[0])
+	return st.commit()
+
+func trigger_shooting_star(pos=Vector3.ZERO,seed_val=0):
+	if meteors.size()>=24:return
+	if not meteor_mesh:meteor_mesh=build_meteor_mesh()
+	var rng=RandomNumberGenerator.new()
+	if seed_val!=0:rng.seed=seed_val
+	else:rng.randomize()
+	var ang=rng.randf_range(0.,TAU)
+	var dist=rng.randf_range(210.,340.)
+	var alt=rng.randf_range(110.,210.)
+	var start=pos+Vector3(cos(ang)*dist,alt,sin(ang)*dist)
+	var tangent=Vector3(-sin(ang),0.,cos(ang))*(1. if rng.randf()>.5 else -1.)
+	var inward=Vector3(-cos(ang),0.,-sin(ang))*rng.randf_range(.15,.45)
+	var dir=(tangent+inward+Vector3(0.,rng.randf_range(-.38,-.16),0.)).normalized()
+	var speed=rng.randf_range(145.,220.)
+	var vel=dir*speed
+	var node=MeshInstance3D.new()
+	node.mesh=meteor_mesh
+	node.cast_shadow=0
+	node.position=start
+	node.basis=Basis.looking_at(dir,Vector3.UP)
+	add_child(node)
+	meteors.append({"node":node,"vel":vel,"age":0.,"life":rng.randf_range(.9,1.55)})
+
+func clear_meteors():
+	for m in meteors:
+		if is_instance_valid(m.node):m.node.queue_free()
+	meteors.clear()
+	meteor_timer=0.
+
+func update(dt,pos,sky,storm_strength=0.):
+	elapsed+=dt
+	motes.position=pos+Vector3(-4.,1.,0.)
+	flakes.position=pos+Vector3(-5.,5.,0.)
+	if sky.rain>0.:
+		rain.position=pos+Vector3(3.0,10.5,-.7)
+		rain.amount_ratio=sky.rain*lerpf(.55,1.,storm_strength)
+		var gust=sin(elapsed*.65)*.08+sin(elapsed*1.7)*.04
+		var pm=rain.process_material as ParticleProcessMaterial
+		if pm:pm.direction=Vector3(-.18-.14*storm_strength+gust,-1.,.05+.04*cos(elapsed*.5))
+		if not rain.visible:
+			rain.emitting=true
+			rain.show()
+	elif rain.visible:
+		rain.amount_ratio=0.
+		rain.emitting=false
+		rain.hide()
+	motes.visible=sky.rain<=.08
+	flakes.visible=sky.rain<=.08 and pos.y<38.
+	fireflies.position=pos+Vector3(0.,1.5,0.)
+	fireflies.visible=firefly_surge
+	fireflies.emitting=firefly_surge
+	if meteor_shower:
+		meteor_timer-=dt
+		if meteor_timer<=0.:
+			trigger_shooting_star(pos)
+			meteor_timer=randf_range(.35,.95)
+	for i in range(meteors.size()-1,-1,-1):
+		var m=meteors[i]
+		m.age+=dt
+		if m.age>=m.life or not is_instance_valid(m.node):
+			if is_instance_valid(m.node):m.node.queue_free()
+			meteors.remove_at(i)
+		else:
+			m.node.position+=m.vel*dt
+			var alpha=minf(m.age/.12,1.)*(1.-m.age/m.life)
+			m.node.transparency=clampf(1.-alpha,0.,1.)
 	for i in birds.size():
 		var b=birds[i]
 		var a=elapsed*(.127+sin(i*3.)*.027)+i*.18
