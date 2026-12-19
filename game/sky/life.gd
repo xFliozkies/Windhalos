@@ -102,10 +102,16 @@ func update(dt,pos,sky,storm_strength=0.):
 	elapsed+=dt
 	motes.position=pos+Vector3(-4.,1.,0.)
 	flakes.position=pos+Vector3(-5.,5.,0.)
-	rain.position=pos+Vector3(2.8,10.,-.6)
-	rain.amount_ratio=sky.rain*lerpf(.6,1.,storm_strength)
-	rain.emitting=sky.rain>0.
-	rain.visible=rain.emitting
+	if sky.rain>0.:
+		rain.position=pos+Vector3(2.8,10.,-.6)
+		rain.amount_ratio=sky.rain*lerpf(.6,1.,storm_strength)
+		if not rain.visible:
+			rain.emitting=true
+			rain.show()
+	elif rain.visible:
+		rain.amount_ratio=0.
+		rain.emitting=false
+		rain.hide()
 	motes.visible=sky.rain<=.08
 	flakes.visible=sky.rain<=.08 and pos.y<38.
 	for i in birds.size():

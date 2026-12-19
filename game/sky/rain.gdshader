@@ -8,6 +8,8 @@ void vertex(){
 }
 
 void fragment(){
+	float exposure=rain_exposure(world_position);
+	if(exposure<=0.)discard;
 	float edge=abs(UV.x*2.-1.);
 	float body=1.-smoothstep(.0,1.,edge);
 	float ends=smoothstep(0.,.28,UV.y)*(1.-smoothstep(.66,1.,UV.y));
@@ -15,7 +17,7 @@ void fragment(){
 	ALBEDO=vec3(.42,.49,.56);
 	EMISSION=vec3(.13,.16,.19);
 	ROUGHNESS=.32;
-	ALPHA=.32*body*ends*distance_fade*rain_exposure(world_position);
+	ALPHA=.32*body*ends*distance_fade*exposure;
 }
 
 void light(){

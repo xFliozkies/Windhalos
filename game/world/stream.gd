@@ -132,7 +132,7 @@ func attach(slot):
 	for line in b.channels:preload("rill.gd").build(root,line,Vector3(b.cx,0,b.cz))
 	if active.has(k):active[k].node.queue_free()
 	add_child(root)
-	active[k]={"channels":b.channels,"resources":b.resources,"node":root,"lod":slot.level,"rings":b.rings}
+	active[k]={"channels":b.channels,"resources":b.resources,"trees":b.trees,"node":root,"lod":slot.level,"rings":b.rings}
 	jobs+=1
 	work_ms+=slot.ms
 	max_ms=maxf(max_ms,slot.ms)
