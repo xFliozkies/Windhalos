@@ -8,11 +8,15 @@ Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 99
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
+## Player names
+
+On first launch, enter a name and a tag of one to five ASCII letters or digits. Windhalos uppercases the tag and saves both on this device. Nearby avatars and the **Tab** player list use the name. A hosted world distinguishes matching name-and-tag pairs with temporary numbers in join order, starting with 1 and 2. Names are self-chosen.
+
 ## Global chat
 
-Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels. Open chat again to see recent messages. Chat clears when you leave the world.
+Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels and collapses chat. Open chat again to see recent messages. Chat clears when you leave the world.
 
-In a hosted world, Global reaches all connected players at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Your computer account name accompanies each message and cannot be edited in the game. Names are unverified. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.
+In a hosted world, Global reaches all connected players at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Messages use the format `name: message`. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.
 
 ## Nearby voice
 
@@ -22,7 +26,7 @@ In a hosted world, voice uses the same connection as the game. LAN discovery sto
 
 Press **T** to toggle the microphone. The mic is red when muted and white when quiet. Blue rises inside the mic as your voice gets louder, even while playing alone. You can listen while muted. Voices fade with distance and stop at 30 metres, including vertical distance. Opening menus or switching windows mutes you. Press T again after returning to play.
 
-**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat available. Outside a hosted world, discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. LAN discovery and direct IP play send unencrypted audio. WebRTC carries speech over the game connection. The host relays guest audio to nearby listeners.
+**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat available. Outside a hosted world, discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. LAN discovery and direct IP play send unencrypted audio. WebRTC carries speech over the game connection. The host relays guest audio to nearby listeners. An outlined mic appears beside a speaking traveler’s name, and its green fill rises with their volume.
 
 ## Play with friends
 

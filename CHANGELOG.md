@@ -5,7 +5,9 @@
 - Guests can contribute a compatible saved world after joining. Host placements win conflicts, and the requester can claim the displaced items from Merge Recovery. Invite hosts can hand the world over to a willing guest.
 
 - Host up to three guests with a reusable invite code or direct IP. The player list and remote travelers include everyone in the world.
-- Press Enter for Global chat. Hosted worlds use the game connection for chat and nearby voice, including WebRTC invites. Outside a session, discovery uses the same LAN and seed. Messages appear over the scenery, and typing leaves flight and world time running.
+- Press Enter for Global chat. Hosted worlds use the game connection for chat and nearby voice, including WebRTC invites. Outside a session, discovery uses the same LAN and seed. The collapsible chat has a dark left-to-right fade and displays messages as `name: message`. Typing leaves flight and world time running.
+- Choose an in-game name and tag on first launch. Hosted worlds show names in the player list and above travelers, with a green microphone level beside active speakers.
+- Removed the in-play shortcut strips and the seed and bell-count line from the HUD.
 - Nearby voice connects automatically within the same seed. T controls the microphone and Y controls incoming speech. The two controls work independently, and disabling voice keeps Global chat available.
 - The mic fills blue as you speak louder. The speaker turns blue when you hear another player.
 - Mist thins as you climb above the lake, keeping hills and trees visible in flight.

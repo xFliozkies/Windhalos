@@ -19,7 +19,7 @@ package_linux() {
     local stage="$scratch/$folder"
     mkdir -p "$stage/licenses"
     cp builds/Windhalos.x86_64 CREDITS.md docs/PLAY.md tools/Play.sh "$stage/"
-    cp licenses/{Godot,Godot-COPYRIGHT,cinzel-OFL,manrope-OFL}.txt "$stage/licenses/"
+    cp licenses/{Godot,Godot-COPYRIGHT,cinzel-OFL,manrope-OFL,heroicons-MIT}.txt "$stage/licenses/"
     (
         cd "$stage"
         sha256sum Windhalos.x86_64 Play.sh PLAY.md CREDITS.md licenses/*.txt > SHA256SUMS
@@ -73,7 +73,7 @@ package_online() {
     local platform
     for platform in "$linux" "$windows"; do
         cp CREDITS.md docs/PLAY.md "$platform/"
-        cp licenses/{Godot,Godot-COPYRIGHT,cinzel-OFL,manrope-OFL}.txt "$platform/licenses/"
+        cp licenses/{Godot,Godot-COPYRIGHT,cinzel-OFL,manrope-OFL,heroicons-MIT}.txt "$platform/licenses/"
         cp "$stage"/addons/webrtc_native/LICENSE.* "$platform/licenses/"
     done
     cp tools/Play.sh "$linux/"

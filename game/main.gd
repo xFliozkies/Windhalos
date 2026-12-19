@@ -24,6 +24,7 @@ var vel=Vector3.ZERO
 var grounded=true
 var glide=false
 var testing=false
+var needs_identity=false
 var filming=false
 var benchmark=false
 var code=74
@@ -53,7 +54,9 @@ var frames=0
 func _ready():
 	get_tree().auto_accept_quit=false
 	testing=not args.is_empty()
-	if testing:shelf="user://qa-II/"
+	if testing:
+		shelf="user://qa-II/"
+		voice.user_tag="QA"
 	DirAccess.make_dir_recursive_absolute(shelf)
 	lan.game=self
 	add_child(lan)
@@ -70,11 +73,16 @@ func _ready():
 		cam.free()
 		showroom()
 		return
-	if FileAccess.file_exists(shelf+"options.dat"):
-		var options=FileAccess.open(shelf+"options.dat",FileAccess.READ).get_var()
-		if options is Dictionary:
-			prefs.merge(options.prefs,true)
-			code=options.code
+	var options=lan.Worlds.read(shelf+"options.dat")
+	if options is Dictionary:
+		prefs.merge(options.get("prefs",{}),true)
+		code=options.get("code",code)
+		var saved_name=voice.clean_name(str(options.get("username","")))
+		var saved_tag=voice.clean_tag(str(options.get("user_tag","")))
+		if not saved_name.is_empty() and not saved_tag.is_empty():
+			voice.username=saved_name
+			voice.user_tag=saved_tag
+	needs_identity=not testing and voice.user_tag.is_empty()
 	pilot.game=self
 	add_child(pilot)
 	add_child(cam)
@@ -157,9 +165,13 @@ func apply_prefs():
 	cam.fov=prefs.fov
 	music.volume=prefs.sound*.01
 	music.theme=prefs.music*.01
-	if not testing:
-		var selected_seed=ui.lan_seed if lan.visiting or lan.joining else code
-		FileAccess.open(shelf+"options.dat",FileAccess.WRITE).store_var({"code":selected_seed,"prefs":prefs})
+	save_options()
+
+func save_options() -> bool:
+	if testing:return true
+	var selected_seed=ui.lan_seed if lan.visiting or lan.joining else code
+	return lan.Worlds.write(shelf+"options.dat",{"code":selected_seed,"prefs":prefs,
+		"username":voice.username,"user_tag":voice.user_tag})==OK
 
 func enter(s,bench=false,menu=false,visit={}):
 	# Resolve the generator before dismantling the current scene. Never
@@ -364,6 +376,12 @@ func _notification(what):
 
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
+	if ui.state=="identity":
+		if e is InputEventKey and e.pressed and e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+			if not e.echo:ui.confirm_identity()
+			get_viewport().set_input_as_handled()
+		elif e is InputEventMouseButton or e is InputEventMouseMotion:ui.handle(e)
+		return
 	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
 	if ui.state=="play" and not benchmark:
 		if e is InputEventKey and e.pressed:
@@ -373,6 +391,7 @@ func _input(e):
 				return
 			if ui.chat.visible and e.keycode==KEY_ESCAPE:
 				ui.close_chat()
+				ui.chat_time=0.
 				get_viewport().set_input_as_handled()
 				return
 		if ui.chat.visible:return
@@ -632,9 +651,7 @@ func _process(dt):
 			var hit=pilot.ray(v+Vector3.UP*26.,v-Vector3.UP*.29,1)
 			if hit and hit.position.y>v.y-.02 and hit.position.y<v.y+5.:
 				pilot.position.y=hit.position.y+.048
-		ui.page("title" if title_after_load else "play")
-		if lan.visiting:ui.say("Visiting world   ·   F Fly   ·   Tab Players   ·   Esc Pause",5.)
-		elif not title_after_load:ui.say("F   Fly     ·     I   Craft     ·     F5   View     ·     J   Journal",5.)
+		ui.page(("identity" if needs_identity else "title") if title_after_load else "play")
 	var awake=ui.state=="play"
 	var photo=ui.state=="photo"
 	if awake or photo:

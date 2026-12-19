@@ -58,9 +58,15 @@ func run():
 	game = SessionGame.new()
 	game.name = "Windhalos"
 	root.add_child(game)
-	game.voice.username = role
+	game.voice.username = "Rowan" if role in ["guest2", "guest3"] else role
+	game.voice.user_tag = "AB123"
 	game.voice.message_received.connect(func(author, body):messages.append([author, body]))
-	if check(await wait_until(func():return game.ui.state == "title"), "title loaded"):
+	await wait_until(func():return game.ui.state != "loading")
+	if game.ui.state == "identity":
+		game.ui.identity_name.text = game.voice.username
+		game.ui.identity_tag.text = game.voice.user_tag
+		game.ui.confirm_identity()
+	if check(game.ui.state == "title", "title loaded"):
 		game.prefs.quality = 0
 		if role == "host":
 			await host()
@@ -106,10 +112,15 @@ func host():
 	if uses_invite:
 		if not check(await wait_until(func():return game.lan.avatars.size() == 3 and marked("guest2-ready") and marked("guest3-ready")),
 				"host sees all three guests"):return
+		var duplicates = game.lan.guests.keys().filter(func(id):return game.lan.player_name(id) == "Rowan")
+		check(duplicates.size() == 2 and game.lan.player_identity(duplicates[0]) == "Rowan#AB1231"
+			and game.lan.player_identity(duplicates[1]) == "Rowan#AB1232", "duplicate identities follow join order")
 	if not test_handoff:
 		game.voice.send_chat(game.code, "hello")
 		if not check(await wait_until(func():return ["guest","reply"] in messages), "guest chat reaches host"):return
 		if not check(await wait_until(func():return game.voice.hearing), "host hears nearby guest"):return
+		check(await wait_until(func():return game.lan.guests.keys().any(func(id):return game.voice.speech_level(id) > .01)),
+			"received PCM drives the speaker meter")
 		mark("host-heard")
 		if not check(await wait_until(func():return marked("voice-done")), "guest completed voice test"):return
 	game.work.gather_near()

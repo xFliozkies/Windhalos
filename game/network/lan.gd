@@ -6,7 +6,7 @@ const Worlds = preload("world_merge.gd")
 const MergeSession = preload("merge_session.gd")
 const Handoff = preload("handoff.gd")
 const PORT = 27474
-const PROTOCOL = 7 # Increment whenever the multiplayer RPC table or wire data changes.
+const PROTOCOL = 8 # Increment whenever the multiplayer RPC table or wire data changes.
 const MAX_GUESTS = 3
 const WORLD_PART_BYTES = 12000
 const MAX_WORLD_BYTES = 64 * 1024 * 1024
@@ -29,6 +29,7 @@ var session_closing = false
 var departure_confirmed = false
 var guests = {}
 var roster = {}
+var profiles = {}
 var roster_pings = {}
 var deadline = 0
 var send_in = 0.0
@@ -140,6 +141,31 @@ func player_ids() -> Array:
 	ids.sort()
 	ids.push_front(1)
 	return ids
+
+func local_profile() -> Dictionary:
+	return {"name":game.voice.username,"tag":game.voice.user_tag,"suffix":0}
+
+func player_name(id: int) -> String:
+	if id == multiplayer.get_unique_id():return game.voice.username
+	return profiles.get(id,{}).get("name","Traveler")
+
+func player_identity(id: int) -> String:
+	var profile = profiles.get(id, local_profile() if id == multiplayer.get_unique_id() else {})
+	if profile.is_empty():return ""
+	var identity: String = profile.name+"#"+profile.tag
+	if profile.suffix:
+		# A short tag plus a suffix must not look like a longer, unassigned tag.
+		identity += ("" if profile.tag.length()==game.voice.MAX_TAG else ".")+str(profile.suffix)
+	return identity
+
+func add_profile(id: int, player: Dictionary):
+	var last_suffix = 0
+	for other in profiles.values():
+		if other.name.nocasecmp_to(player.name) != 0 or other.tag != player.tag:continue
+		if other.suffix == 0:other.suffix = 1
+		last_suffix = maxi(last_suffix, other.suffix)
+	if last_suffix > 0:player.suffix = last_suffix + 1
+	profiles[id] = player
 
 func partners() -> Array:
 	var ids = player_ids()
@@ -285,6 +311,7 @@ func close():
 	incoming_world.clear()
 	guests.clear()
 	roster.clear()
+	profiles.clear()
 	roster_pings.clear()
 	last_world = {}
 	for id in avatars.keys():clear_avatar(id)
@@ -314,6 +341,7 @@ func peer_left(id):
 func remove_guest(id: int):
 	merge_session.peer_left(id)
 	if not guests.erase(id):return
+	profiles.erase(id)
 	clear_avatar(id)
 	rtt.erase(id)
 	ping_sent.erase(id)
@@ -322,13 +350,15 @@ func remove_guest(id: int):
 
 func publish_roster():
 	for id in guests:
-		if can_send(id):receive_roster.rpc_id(id, guests.keys())
+		if can_send(id):receive_roster.rpc_id(id, profiles)
 
 @rpc("authority", "call_remote", "reliable")
-func receive_roster(ids: Array):
+func receive_roster(players: Dictionary):
 	if not visiting:return
 	roster.clear()
-	for id in ids:roster[id] = true
+	profiles = players
+	for id in players:
+		if id != 1:roster[id] = true
 	for id in roster_pings.keys():
 		if not roster.has(id):roster_pings.erase(id)
 	for id in game.voice.session_rate.keys():
@@ -356,7 +386,7 @@ func connection_failed():
 func request_world():
 	if joining:
 		if invite:invite.connected(1)
-		admit.rpc_id(1, PROTOCOL)
+		admit.rpc_id(1, PROTOCOL, game.voice.username, game.voice.user_tag)
 
 func shared_world() -> Dictionary:
 	var state = {}
@@ -365,16 +395,20 @@ func shared_world() -> Dictionary:
 	return state
 
 @rpc("any_peer", "call_remote", "reliable")
-func admit(protocol: int):
+func admit(protocol: int, username: String, tag: String):
 	if not hosting:return
 	var sender = multiplayer.get_remote_sender_id()
 	if guests.has(sender):return
-	if protocol != PROTOCOL or guests.size() >= MAX_GUESTS:
+	var clean_tag = game.voice.clean_tag(tag.left(32))
+	var clean_name = game.voice.clean_name(username.left(128))
+	if protocol != PROTOCOL or guests.size() >= MAX_GUESTS or clean_tag.is_empty() or clean_name.is_empty():
 		refuse.rpc_id(sender)
 		return
 	var snapshot = shared_world().duplicate(true)
 	if guests.is_empty():last_world = snapshot.duplicate(true)
 	guests[sender] = true
+	if not profiles.has(1):profiles[1] = local_profile()
+	add_profile(sender, {"name":clean_name,"tag":clean_tag,"suffix":0})
 	snapshot.merge({"version": 2, "generator": game.record.get("generator", "atlas"),
 		"time": game.sky.phase, "elapsed": game.record.elapsed,
 		"areas": ["Sunlake Grove"], "location": [2., 9., -.113, 0.]})

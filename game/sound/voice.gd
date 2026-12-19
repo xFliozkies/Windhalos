@@ -11,6 +11,7 @@ const SPEAKER_OFF=0x57485331
 const CHAT=0x57484331
 const MAX_TEXT=160
 const MAX_NAME=32
+const MAX_TAG=5
 const CHAT_HEADER=9
 const TIMEOUT_MS=1200
 const RANGE_M=30.
@@ -18,7 +19,8 @@ const RATE=16000
 const FRAMES=320
 const HEADER=20
 const MAX_PEERS=8
-var username=""
+var username="Traveler"
+var user_tag=""
 var link:PacketPeerUDP
 var enabled=true
 var open_mic=false
@@ -47,8 +49,19 @@ func private_ip(ip:String):
 
 func _ready():
 	add_child(mic)
-	username=clean_text(OS.get_environment("USERNAME" if OS.get_name()=="Windows" else "USER")).left(MAX_NAME)
-	if username.is_empty():username="Traveler"
+
+func clean_name(value: String) -> String:
+	return clean_text(value).replace("#", "").strip_edges().left(MAX_NAME)
+
+func clean_tag(value: String) -> String:
+	var tag=""
+	for i in value.length():
+		var code=value.unicode_at(i)
+		if code>=97 and code<=122:code-=32
+		if (code>=48 and code<=57) or (code>=65 and code<=90):
+			tag+=char(code)
+			if tag.length()==MAX_TAG:break
+	return tag
 
 func clean_text(value:String):
 	return value.strip_escapes().replace("\u2028"," ").replace("\u2029"," ").replace("\u202e","").strip_edges()
@@ -87,6 +100,7 @@ func read_chat(ip,packet,now):
 		peer.messages=0
 	if peer.messages>=5:return
 	var sender=clean_text(packet.slice(CHAT_HEADER,split).get_string_from_utf8()).left(MAX_NAME)
+	if ip is int and session:sender=session.player_name(ip)
 	var body=clean_text(packet.slice(split).get_string_from_utf8()).left(MAX_TEXT)
 	if sender.is_empty() or body.is_empty():return
 	peer.messages+=1
@@ -264,6 +278,16 @@ func receive(ip,packet:PackedByteArray,seed_id,pos,now):
 		power+=sample*sample
 	if playback.push_buffer(samples) and power/FRAMES>.000025:
 		peer.active_until=now+180
+		var target=smoothstep(-46.,-16.,linear_to_db(sqrt(power/FRAMES)))
+		var previous=peer.get("speech_level",0.) if now-peer.get("speech_at",0)<180 else 0.
+		peer.speech_level=lerpf(previous,target,.58 if target>previous else .25)
+		peer.speech_at=now
+
+func speech_level(id: int) -> float:
+	if not listening or not enabled:return 0.
+	var peer=peers.get(id,{})
+	var elapsed=Time.get_ticks_msec()-int(peer.get("speech_at",0))
+	return float(peer.get("speech_level",0.))*(1.-smoothstep(45.,180.,elapsed))
 
 func encode_audio(packet:PackedByteArray,samples:PackedVector2Array):
 	packet.resize(HEADER+2*FRAMES)
