@@ -12,6 +12,7 @@ var args=OS.get_cmdline_user_args()
 var world
 var sky
 var life
+var shelter
 var ui
 var music
 var voice=preload("sound/voice.gd").new()
@@ -217,6 +218,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	world.lib=catalog
 	catalog.sources.Stone.meadow.set_shader_parameter("origin_offset",Vector2.ZERO if bench else Vector2(world.anchor)*48.)
 	add_child(world)
+	shelter=preload("sky/shelter.gd").new()
 	if work:work.free()
 	work=preload("field/work.gd").new()
 	add_child(work)
@@ -612,6 +614,7 @@ func _process(dt):
 	dt=minf(dt,.05)
 	if not benchmark:world.tick(pilot.position,vel)
 	lan.tick(dt)
+	if sky.rain>0. or damp>0.:shelter.update(self,dt)
 	if filming:
 		pilot.hide()
 		RenderingServer.global_shader_parameter_set("forest_wet",sky.rain)

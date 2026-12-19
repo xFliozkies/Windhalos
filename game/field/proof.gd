@@ -452,6 +452,10 @@ func journey():
 	await press(KEY_V)
 	await delay(50)
 	check("storm downpour",g.storm.active and g.life.rain.amount_ratio==1.)
+	var shelter=g.shelter
+	var maple=Vector2(-6.8,2.)-shelter.center
+	var pixel=Vector2i(maple*shelter.SCALE)+Vector2i.ONE*(shelter.RESOLUTION/2)
+	check("maple shelters ground",shelter.image.get_pixelv(pixel).g>0.)
 	check("lightning before thunder",g.storm.bolt.visible and g.storm.flash.light_energy>0. and g.storm.thunder_left>0.)
 	await delay(20)
 	check("lightning fades",not g.storm.bolt.visible and g.storm.thunder_left<=0.)

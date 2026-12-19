@@ -57,9 +57,13 @@ func make(variant_id:int,detail:int)->Mesh:
 	bark.resource_name="Umber • fluted maple"
 	_finish(bark)
 	if family==13:return mesh
+	var canopy=PackedVector4Array()
 	for i in clouds.size():
+		var center=clouds[i]
+		canopy.append(Vector4(center.x,center.y,center.z,radii[i]))
 		rng.seed=321947+i*43+id*517
 		_cluster(clouds[i],radii[i])
+	mesh.set_meta("canopy",canopy)
 	var leaf := ShaderMaterial.new()
 	leaf.shader=LEAF_SHADER
 	leaf.set_shader_parameter("sprays",ACER)

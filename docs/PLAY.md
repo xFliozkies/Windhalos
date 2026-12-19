@@ -60,6 +60,8 @@ In an online-enabled build, choose **Host world → Host by code** from the paus
 
 Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Tap **T** to cycle through Morning, Afternoon, Sunset and Night. Tap **V** to cycle through Clear, Rain, Mist and Thunderstorm. Thunderstorms can also develop during heavy natural rain. Lightning flashes briefly before you hear thunder. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.
 
+Leafy trees shelter the ground and water below their crowns in rain and thunderstorms. Rain still falls through gaps and returns when you fell the tree.
+
 ## A garden from an empty pack
 
 1. Look down for the gold ring. Collect two branches, three flints and four clumps of shoreline reeds. Each clump gives three stems.

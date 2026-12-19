@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://sky/shelter.gdshaderinc"
 render_mode unshaded, cull_disabled, fog_disabled;
 uniform sampler2D gesso: repeat_enable, filter_linear_mipmap;
 uniform sampler2D scene: hint_screen_texture, filter_linear;
@@ -78,7 +79,7 @@ void fragment(){
 		float splash=(1.-smoothstep(.015,.061,radius))*(1.-smoothstep(0.,.16,age));
 		float strength=smoothstep(0.,.12,storm*.82-impact_hash(event+71.));
 		float fade=smoothstep(0.,.09,age)*(1.-smoothstep(.12,.94,age))*(1.-smoothstep(10.,30.,view_distance));
-		water+=vec3(.33,.47,.53)*(ring*.29+splash*.64)*strength*fade*mix(.24,1.,day);
+		water+=vec3(.33,.47,.53)*(ring*.29+splash*.64)*strength*fade*mix(.24,1.,day)*rain_exposure(p);
 	}
 	ALBEDO=mix(water,lit*vec3(.32,.54,.79),smoothstep(55.,660.,view_distance));
 }

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://sky/shelter.gdshaderinc"
 global uniform float forest_wet;
 render_mode specular_schlick_ggx;
 uniform sampler2D gesso: repeat_enable, filter_linear_mipmap_anisotropic;
@@ -66,7 +67,7 @@ void fragment(){
 #endif
 	ground=mix(ground,vec3(.87,.92,1.)*(.8+.4*b.r),snow*smoothstep(.24,.65,n.y+.26*b.r));
 	float wet=1.-smoothstep(.02,.25,height);
-	wet=max(wet,forest_wet*.57);
+	if(forest_wet>0.)wet=max(wet,forest_wet*.57*rain_exposure(p));
 	ALBEDO=ground*(1.-.42*wet)*mix(.68+.44*a.b+.19*c.g,.92,far_mix);
 	ROUGHNESS=.96-.62*wet;
 	NORMAL=normalize(NORMAL+(1.-far_mix)*(vec3(a.ba-.5,0.)*.23+vec3(c.ag-.5,0.)*.13));

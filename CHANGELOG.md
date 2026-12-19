@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tree canopies shelter the ground and water beneath them during rain and thunderstorms. Falling drops catch nearby lights.
+
 - Rain and thunderstorm drops move more smoothly, and lake ripples spread and fade gradually.
 
 - Dense clouds hide stars, while thin clouds catch a soft glow around the sun and moon.
