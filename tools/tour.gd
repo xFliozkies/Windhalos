@@ -18,7 +18,7 @@ func run():
 	while g.ui.state=="loading":await process_frame
 	g.ui.hide()
 	g.weather=0
-	g.sky.phase=.49
+	g.climate.clock.set_time(.49*24.)
 	var mode=OS.get_cmdline_user_args()[0]
 	if mode=="cross":
 		g.pose(104,-21,-.09,-PI/2)
@@ -55,7 +55,7 @@ func run():
 		for v in [["Jade",148,112,1.7],["Interior",125,-17,-2.34],["Stream",138,-21,-1.05],["Falls",133,-37,3.],["Gap",137,-18,1.9]]:
 			g.pose(v[1],v[2],-.19,v[3])
 			await wait(90)
-			g.sky.phase=.49
+			g.climate.clock.set_time(.49*24.)
 			await shot(v[0])
 			g.cam.rotation.x=1.06
 			await wait(5)

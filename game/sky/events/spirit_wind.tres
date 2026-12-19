@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sky/event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Spirit Wind"
+enabled = false
+effect = 4
+peak = 16
+radius = 2
+every_days = 4
+clear_only = false
+night_only = false
+color = Color(0.4, 3, 2.6, 0.92)

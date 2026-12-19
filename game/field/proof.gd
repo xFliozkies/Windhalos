@@ -153,6 +153,20 @@ func place(kind):
 	w.cancel()
 func has_starter_tools():
 	return find_item("axe")==0 and find_item("hammer")==1 and b.bag.count({})==34
+func tree_lands():
+	var keys=g.record.sites.keys().filter(func(key):return g.record.sites[key].kind=="drop")
+	var file=FileAccess.open(g.shelf+"valley-%d.dat"%g.code,FileAccess.READ)
+	var saved=file.get_var().sites if file else {}
+	if file:file.close()
+	var items=keys.map(func(key):return g.record.sites[key].item)
+	check("tree harvest saved at final strike",keys.size()==2 and keys.all(func(key):return saved.get(key)==g.record.sites[key]))
+	check("five logs and one sapling",items.any(func(a):return a.id=="log" and a.n==5) and items.any(func(a):return a.id.ends_with("sapling") and a.n==1))
+	await delay(40)
+	check("drops wait for the tree to land",keys.all(func(key):return not w.objects.has(key) and not w.placed.has(key)))
+	for i in 160:
+		if keys.all(func(key):return w.objects.has(key)):break
+		await delay(1)
+	check("log stack and sapling ready after landing",keys.all(func(key):return w.objects.has(key) and w.placed.has(key)))
 func outing():
 	check("starter tools",has_starter_tools())
 	if away:
@@ -177,7 +191,7 @@ func outing():
 	await delay(16)
 	select("axe")
 	await harvest("tree")
-	await delay(40)
+	await tree_lands()
 	await harvest("drop")
 	if find_item("log")<0:await harvest("drop")
 	select("axe")
@@ -308,7 +322,7 @@ func durable():
 	b.add(b.stack("bucket",1,3))
 	select("axe")
 	await harvest("tree")
-	await delay(48)
+	await tree_lands()
 	await harvest("stump")
 	await ready_at(0.,9.)
 	select("hammer")
@@ -553,7 +567,7 @@ func safety():
 
 func orchid():
 	g.weather=0
-	g.sky.phase=.49
+	g.climate.clock.set_time(.49*24.)
 	for id in ["shears","bucket","planter"]:b.add(b.stack(id))
 	await ready_at(141,-23)
 	await delay(80)
@@ -580,7 +594,7 @@ func orchid():
 	g.ui.hide()
 	var daytime_width=0.
 	for phase in [.49,.75]:
-		g.sky.phase=phase
+		g.climate.clock.set_time(phase*24.)
 		await delay(40)
 		# Verify the live plant as well as the serialized record.
 		var visible=false

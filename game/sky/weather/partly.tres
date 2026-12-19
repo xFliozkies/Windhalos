@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sky/weather_preset.gd" id="1"]
+[ext_resource type="Texture2D" path="res://ui/photo/icons/partly.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = "partly"
+title = "Partly Cloudy"
+description = "Passing white clouds"
+weight = 20
+minimum = 240
+maximum = 480
+allowed = PackedStringArray("clear", "overcast", "windy")
+coverage = 0.38
+density = 0.94
+sunlight = 0.9
+ambient = 1.0
+fog = 0.0
+wind = 0.84
+variation = 23
+gust = 0.25
+rain = 0.0
+wetness = 0.0
+lightning = 0.0
+particles = 0.8
+roughness = 1.0
+tint = Color(1.0, 1.0, 1.0, 1.0)
+fog_color = Color(0.6667, 0.8392, 1.0, 1.0)

@@ -56,9 +56,9 @@ In an online-enabled build, choose **Host world → Host by code** from the paus
 | Read journal or mark caches | J, then M cycles cache tracking and off. |
 | Pack, pause, hide HUD, fullscreen | I, Esc, H, F11. Tab also opens the pack in solo play. |
 | Multiplayer player list | Hold Tab during play. |
-| Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. F3 resets. Prompts show defaults. |
+| Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. Both Enter keys and F11 are reserved. Esc cancels and F3 restores defaults. The photo and wheel prompts follow your bindings. |
 
-Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Hold T to advance time or V to change weather. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.
+Press **P** to freeze Sola for a [photograph](photo-mode.md). Use O for orbit or free view, C for traveler visibility, T for time and V for weather. Enter confirms a panel or saves a clean PNG in `user://screenshots/`. Esc backs out. Preview changes stay in photo mode. A new day lasts 30 minutes and starts at 06:00.
 
 ## Your first garden
 
@@ -70,6 +70,8 @@ New worlds start with an axe in slot 1 and a hammer in slot 2.
 4. Select the bucket by the lake or stream and use it to fill four measures. Right click with the bucket to pour one away.
 5. Place the planter off the path, on dry, gently sloping ground. Use the cutting on it, then use the full bucket. After 65 seconds in play, collect three blooms. An uncut bloom is a display you can retrieve. Dyes use two matching lupines, poppies or daisies and a measure of water. Use a dye to tint Sola’s trim.
 6. Set down the chest and use it to store supplies. A sapling keeps its parent tree's variety and takes 220 seconds to mature. Young trees can be lifted and replanted. Mature trees take three axe strikes to fell. Logs and saplings stack by variety, and any log works for timber. Trees and freestanding boulders stay gone. Loose resources and wild plants return after 360 seconds of play. Time away costs nothing.
+
+Stand on the side opposite where you want a tree to fall. Wind can shift the direction slightly. A slope or nearby obstacle can stop the fall early. Once the trunk settles, aim at any of the five logs to collect them together. If your pack fills up, the remaining logs stay on the ground. Pick up the sapling separately near the stump. Turn on **Reduced motion** in Settings to skip the initial shudder, bounce and camera shake.
 
 For stone, equip the hammer. Break a freestanding boulder in three hits. Four stones make a stone planter. Cliffs and the terrain stay fixed.
 

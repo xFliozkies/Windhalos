@@ -1,0 +1,11 @@
+[gd_resource type="Theme" load_steps=2 format=3]
+
+[ext_resource type="FontFile" path="res://ui/manrope.ttf" id="1"]
+
+[resource]
+default_font = ExtResource("1")
+default_font_size = 18
+Photo/colors/gold = Color(0.91, 0.81, 0.57, 1)
+Photo/colors/accent = Color(0.45, 0.89, 0.84, 1)
+Photo/colors/paper = Color(0.97, 0.95, 0.91, 1)
+Photo/colors/ink = Color(0.063, 0.114, 0.196, 0.85)

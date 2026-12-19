@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sky/event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Starfall"
+enabled = false
+effect = 3
+peak = 22
+radius = 1
+every_days = 5
+clear_only = true
+night_only = true
+color = Color(2.1, 2.4, 3, 0.92)

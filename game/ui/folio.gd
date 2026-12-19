@@ -67,10 +67,11 @@ func say(t,d=3.6):
 	life=d
 
 func page(p):
+	if state=="pause" and p!="pause":game.remap=-1
 	if p!="play":close_chat()
 	if p in ["loading","title"]:messages.clear()
 	if (game.voice.link or game.voice.open_mic or game.voice.in_session) and p!="play":game.voice.suspend()
-	if p in ["settings","journal","seed","join","host"]:previous=state
+	if state!="nature" and p in ["settings","journal","seed","join","host"]:previous=state
 	if state=="join" and p!="join" and game.lan.joining and p!="loading":game.lan.close()
 	lan_address.visible=p=="join"
 	state=p
@@ -106,10 +107,14 @@ func page(p):
 			lan_address.grab_focus.call_deferred()
 		"host":
 			rows=["Stop hosting" if game.lan.hosting else "Start direct hosting","Back","Host by code"]
+		"nature":
+			top=255.
+			gap=58.
+			rows=["Wind","Rain","Water","Birds","Thunder","Celestial Mist","Back"]
 		"settings":
 			top=245.
-			gap=57.
-			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Back"]
+			gap=50.
+			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Reduce flashes","Nature sounds","Back"]
 		"journal":
 			top=764.
 			rows=["Back"]
@@ -132,7 +137,7 @@ func activate(dir=1):
 			match index:
 				0:page("play")
 				1:page("journal")
-				2:page("photo")
+				2:game.begin_photo()
 				3:page("settings")
 				4:
 					if game.lan.visiting:game.leave()
@@ -163,6 +168,13 @@ func activate(dir=1):
 					DisplayServer.clipboard_set(game.lan.invite.code)
 					say("Invite copied")
 			else:game.lan.host_invite()
+		"nature":
+			if index==6:page("settings")
+			else:
+				var mix=game.prefs.mix
+				var key=mix.keys()[index]
+				mix[key]=clampi(mix[key]+dir*5,0,100)
+				game.apply_prefs()
 		"settings":
 			var p=game.prefs
 			match index:
@@ -174,7 +186,9 @@ func activate(dir=1):
 				5:p.music=clampi(p.music+dir*5,0,100)
 				6:p.still=not p.still
 				7:p.large=not p.large
-				8:page(previous)
+				8:p.flashes=not p.flashes
+				9:page("nature")
+				10:page(previous)
 			game.apply_prefs()
 		"seed":
 			match index:
@@ -197,16 +211,17 @@ func handle(e):
 		if pos.x>=74 and pos.x<=611 and i>=0 and i<rows.size():
 			index=i
 			if e is InputEventMouseButton and e.pressed:
-				if e.button_index in [1,4,5]:activate(-1 if e.button_index==5 or (state=="settings" and pos.x<449) else 1)
+				if e.button_index in [1,4,5]:activate(-1 if e.button_index==5 or (state in ["settings","nature"] and pos.x<449) else 1)
 	if e is InputEventKey and e.pressed:
 		match e.keycode:
 			KEY_UP,KEY_W:index=posmod(index-1,rows.size())
 			KEY_DOWN,KEY_S:index=posmod(index+1,rows.size())
 			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:activate()
 			KEY_LEFT,KEY_RIGHT:
-				if state=="settings":activate(1 if e.keycode==KEY_RIGHT else -1)
+				if state in ["settings","nature"]:activate(1 if e.keycode==KEY_RIGHT else -1)
 			KEY_ESCAPE:
 				if state=="pause":page("play")
+				elif state=="nature":page("settings")
 				elif state=="voice":page("pause")
 				elif state!="title":page(previous)
 			_:
@@ -347,7 +362,7 @@ func mic_badge():
 	draw_set_transform(margin*zoom,0,Vector2.ONE*zoom)
 
 func _draw():
-	if not game:return
+	if not game or state=="photo":return
 	zoom=minf(size.x/1600.,size.y/900.)
 	if zoom<=0:return
 	wide=size.x/zoom
@@ -368,15 +383,11 @@ func _draw():
 		line(mid-111,630,mid+111,630,Color("35535a"),2.)
 		line(mid-111,630,mid-111+222.*ratio,630,gold,2.)
 		return
-	if state=="play" or state=="photo":
-		if state=="play" and not game.benchmark and game.voice.enabled and (show_hud or game.voice.open_mic):
+	if state=="play":
+		if not game.benchmark and game.voice.enabled and (show_hud or game.voice.open_mic):
 			mic_badge()
 		if not show_hud:
 			if chat.visible:draw_chat()
-			return
-		if state=="photo":
-			if life>0:txt(message,mid,785,20,gold,false,true)
-			txt("PHOTO    /    O   Orbit    WASD   Move    QE   Rise    Wheel   Lens    T   Time    V   Weather    C   Traveler    H   HUD    Enter   Capture    Esc   Back",mid,842,18,cream,false,true)
 			return
 		var loc=game.pilot.position
 		var target=game.work.tracked
@@ -386,10 +397,11 @@ func _draw():
 		if not game.benchmark:draw_chat()
 		txt(game.area,50,827,28,cream,true)
 		txt("SEED   %d      /      %02d   BELLS"%[game.code,game.record.bells.size()],52,857,15,gold)
-		var controls="I   Pack     J   Journal     P   Photo     Esc   Pause"
-		if game.lan.visiting:controls="Tab   Players     J   Journal     P   Photo     Esc   Pause"
-		elif game.lan.hosting:controls="Tab   Players     "+controls
-		txt(controls,wide-(515 if game.lan.active() else 398),850,17,cream)
+		var controls="%s   Journal     %s   Photo     Esc   Pause"%[game.key_label(KEY_J),game.key_label(KEY_P)]
+		if not game.lan.visiting:controls=game.key_label(KEY_I)+"   Pack     "+controls
+		if game.lan.active():controls="Tab   Players     "+controls
+		var controls_width=body.get_string_size(controls,HORIZONTAL_ALIGNMENT_LEFT,-1,21 if game.prefs.large else 17).x
+		txt(controls,wide-maxf(controls_width+36,515 if game.lan.active() else 398),850,17,cream)
 		if game.lan.active():draw_multiplayer(mid)
 		if target!=Vector3.INF:
 			var turn=wrapf(atan2(loc.x-target.x,loc.z-target.z)-game.cam.rotation.y,-PI,PI)
@@ -411,6 +423,7 @@ func _draw():
 		var key_help="F2   Rebind a play key     F3   Reset bindings"
 		if game.remap==0:key_help="Press original key    ·    Esc cancels"
 		elif game.remap>0:key_help="New key for "+OS.get_keycode_string(game.remap)+"    ·    Esc cancels"
+		if game.remap>=0:key_help+="    ·    Enter and F11 reserved"
 		txt(key_help,96,800,18,gold)
 	if state=="title" or state=="pause":
 		crest(143,157,33)
@@ -421,7 +434,7 @@ func _draw():
 	else:
 		crest(119,97,19)
 		txt("W I N D H A L O S",172,103,17,gold)
-		txt({"voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
+		txt({"voice":"Nearby voice","seed":"Worlds","journal":"Field journal","nature":"Nature sounds","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
 	if state=="voice":
 		var mode="Hosted world" if game.lan.active() else "Automatic discovery"
 		txt(mode if game.voice.enabled else "Voice disabled",99,252,26,gold)
@@ -476,7 +489,7 @@ func _draw():
 				n+=1
 	var settings=state=="settings"
 	var p=game.prefs
-	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off"]
+	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off","On" if p.flashes else "Off"]
 	var y=top+gap*highlight
 	line(57,y,94,y,gold,1.2)
 	diamond(109,y,6.3,gold,true)
@@ -485,7 +498,8 @@ func _draw():
 		var c=gold if sel else cream
 		var row=top+i*gap
 		txt(rows[i],138 if sel else 132,row+8,24 if settings else 26,c)
-		if settings and i<8:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
+		if state=="nature" and i<6:txt(str(p.mix.values()[i])+"%",482,row+8,21,c,false,true)
+		if settings and i<9:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
 	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
 	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else "")
 	if state=="join":help="Enter    Join         Esc    Back"

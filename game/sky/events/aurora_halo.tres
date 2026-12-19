@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sky/event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Aurora Halo"
+enabled = false
+effect = 5
+peak = 2.5
+radius = 1.5
+every_days = 7
+clear_only = true
+night_only = true
+color = Color(0.4, 2.3, 2.4, 0.92)

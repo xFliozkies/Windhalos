@@ -1,4 +1,6 @@
 shader_type spatial;
+global uniform float forest_wet;
+#include "res://sky/wind.gdshaderinc"
 render_mode cull_disabled, specular_disabled;
 uniform vec2 origin_offset;
 uniform vec4 traveler=vec4(0.,0.,0.,0.);
@@ -11,11 +13,11 @@ void vertex(){
 	vec2 away=root.xz-traveler.xz;
 	float trail=(1.-smoothstep(.03,max(.05,traveler.w),length(away)))*(1.-smoothstep(.18,1.1,abs(traveler.y-p.y)));
 	p.xz+=origin_offset;
-	float t=TIME*1.84;
+	float t=AIR_TIME*1.84;
 	float s=sin(p.x*.85+p.z*.44-t*1.3+1.5*sin(p.z*.66-t*.6));
 	wave=.47+.29*s+.24*sin(p.x*1.8+p.z*.26-t*2.3);
 	float v=UV.y;
-	vec3 offset=vec3(.17,.0,.053)*v*v*(wave+.17*sin(p.x*6.+t*4.+COLOR.r*5.));
+	vec3 offset=BREEZE*.17*v*v*(wave+.17*sin(p.x*6.+t*4.+COLOR.r*5.));
 	offset.xz+=away/(.05+length(away))*v*v*trail*.36;
 	offset.y-=v*v*(.04*wave+.27*trail);
 	float f=1.-smoothstep(29.,48.,distance(MODEL_MATRIX[3].xyz,CAMERA_POSITION_WORLD));
@@ -36,7 +38,7 @@ void vertex(){
 	shade=mix(shade,vec3(.93,.69,.24),COLOR.g);
 }
 void fragment(){
-	ALBEDO=shade;
+	ALBEDO=shade*(1.-forest_wet*.22);
 	ROUGHNESS=1.;
 	BACKLIGHT=shade*.4;
 }

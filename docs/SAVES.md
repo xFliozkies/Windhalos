@@ -30,6 +30,10 @@ Use a different seed to start a Highlands world alongside an existing Atlas slot
 
 [Work.apply](../game/field/work.gd) records trees and boulders indefinitely. Other wild finds replenish after 360 active seconds. A tree’s stump and loot are committed at contact, separately from its falling visual. Constructed objects and drops use global coordinates and a per-record serial. Log and sapling stacks and planted sapling and stump sites can carry a `tree` index from the tree catalog. New stumps retain the felled tree's scale in `tree_scale`, orientation in `rot` and mesh choice in `planted`. Prior stumps default to unit scale. Untagged generic wood uses Ember maple. Legacy fig, kapok and laurel sapling IDs still select their original species. A watered cutting and a planted sapling advance on the play clock. No inventory operation should change terrain.
 
+Newly felled logs share one pickup. Its optional `timber` array stores the five settled transforms relative to the drop, so the logs stay in place across reloads and origin shifts. A partial pickup displays only the remaining count. Older drops without `timber` keep their original single-log appearance.
+
 ## Testing
 
 `./dev test gameplay` exercises a synthetic first-edition slot through the title and checks the disk upgrade. `./dev test integration outing` also copies a newly earned record into a fresh Living directory, starts a second process and checks seed, view, position, pack, depletion, collision, chest and garden. The visibility assertions need a real renderer. `./dev test integration proof` covers rebasing, eviction, another seed, Low reload and timed recovery. If a future change breaks old identities, provide a versioned migration and a disposable regression fixture.
+
+The optional [environment record](environment-system.md#save-and-network) keeps the day, clock, weather blend and random state. Older slots use their saved time and start with clear weather. Photo previews never enter the slot.

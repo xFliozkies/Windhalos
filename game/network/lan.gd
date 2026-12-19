@@ -3,7 +3,7 @@ extends Node3D
 const Traveler = preload("../traveler/sola.gd")
 const Invite = preload("invite.gd")
 const PORT = 27474
-const PROTOCOL = 6 # Increment whenever the multiplayer RPC table or wire data changes.
+const PROTOCOL = 7 # Increment whenever the multiplayer RPC table or wire data changes.
 const MAX_GUESTS = 3
 const WORLD_PART_BYTES = 12000
 const MAX_WORLD_BYTES = 64 * 1024 * 1024
@@ -331,7 +331,7 @@ func admit(protocol: int):
 	if guests.is_empty():last_world = snapshot.duplicate(true)
 	guests[sender] = true
 	snapshot.merge({"version": 2, "generator": game.record.get("generator", "atlas"),
-		"time": game.sky.phase, "elapsed": game.record.elapsed,
+		"time": game.climate.clock.hours()/24., "environment": game.climate.snapshot(), "elapsed": game.record.elapsed,
 		"areas": ["Sunlake Grove"], "location": [2., 9., -.113, 0.]})
 	if invite:send_rtc_world([sender], {"seed": game.code, "snapshot": snapshot})
 	else:open_world.rpc_id(sender, game.code, snapshot)
@@ -417,6 +417,12 @@ func ping_reply(stamp: int):
 		rtt[sender] = Time.get_ticks_msec() - stamp
 		ping_sent.erase(sender)
 
+@rpc("authority", "call_remote", "unreliable_ordered", 0)
+func sync_sky(snapshot: Dictionary, running: bool):
+	if visiting:
+		game.climate.receive(snapshot)
+		game.remote_running = running
+
 func tick(dt: float):
 	if leaving:return
 	if joining and Time.get_ticks_msec() >= deadline:connection_failed()
@@ -438,6 +444,8 @@ func tick(dt: float):
 		check_in -= dt
 		if check_in <= 0.:
 			check_in = 1.
+			var climate = game.climate.packet()
+			for id in ids:sync_sky.rpc_id(id,climate,game.ui.state in ["play","photo"])
 			var state = shared_world()
 			var changed = state != last_world
 			if changed and invite:

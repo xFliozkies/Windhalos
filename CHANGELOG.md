@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- A 30-minute day brings moving sunlight, moonlight, eight weather patterns, gusts, wet surfaces, fireflies and Celestial Mist. Slots remember conditions and visitors follow their host. Multiplayer peers need matching protocol 7 builds.
+- Photo mode now previews time and weather locally. Adjust the lens and color, freeze the wind and save a clean PNG in `user://screenshots/`. Open Settings for reduced flashes and individual nature sounds.
+- Fixed time and weather shortcuts, accidental microphone toggles with Ctrl+T, and errors when resetting weather or switching photo panels mid-drag. The shortcut bar shows your assigned time and weather keys.
+
+- Felled trees creak and accelerate as they tip away from the traveler. Branches rustle and bend before the trunk lands. Five logs settle along the ground and can be collected together. Wind, tree size, slopes and obstacles affect the fall. Reduced motion turns off the shudder, bounce and camera shake.
 - Newly cut stumps match the original trunk's width and orientation, including after reloading a world.
 
 - All 17 tree varieties have distinct saplings, stumps and logs. Replanted trees keep their variety and fall like wild trees without shrinking. Logs stack by variety and all work for timber.

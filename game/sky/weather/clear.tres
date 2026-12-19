@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sky/weather_preset.gd" id="1"]
+[ext_resource type="Texture2D" path="res://ui/photo/icons/clear.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = "clear"
+title = "Clear"
+description = "Sunlit highlands"
+weight = 30
+minimum = 300
+maximum = 600
+allowed = PackedStringArray("partly", "windy", "fog")
+coverage = 0.13
+density = 0.88
+sunlight = 1.0
+ambient = 1.0
+fog = 0.0
+wind = 0.52
+variation = 12
+gust = 0.15
+rain = 0.0
+wetness = 0.0
+lightning = 0.0
+particles = 0.8
+roughness = 0.8
+tint = Color(1.0, 1.0, 1.0, 1.0)
+fog_color = Color(0.6667, 0.8392, 1.0, 1.0)

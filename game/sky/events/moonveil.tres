@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://sky/event.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Moonveil"
+enabled = false
+effect = 2
+peak = 0
+radius = 3
+every_days = 3
+clear_only = false
+night_only = true
+color = Color(1.6, 2, 3, 0.92)

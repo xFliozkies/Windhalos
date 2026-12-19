@@ -1,5 +1,5 @@
 extends RefCounted
-# Developer captures only. Player photographs retain the Pictures / user:// path.
+# Developer captures only. Player photographs use user://screenshots/ in the photo HUD.
 static func path(relative: String) -> String:
 	var base = OS.get_environment("WINDHALOS_OUTPUT")
 	if base.is_empty():

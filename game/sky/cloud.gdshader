@@ -5,8 +5,21 @@ uniform float day=1.;
 uniform float gold=0.;
 uniform float storm=0.;
 uniform vec3 sun;
+uniform vec3 horizon : source_color;
+uniform vec3 zenith : source_color;
+uniform float stars;
+uniform float coverage;
+uniform float density;
+uniform float cloud_light;
+uniform float flash;
+uniform vec2 drift;
+uniform vec3 sky_events;
+uniform float event_time;
+uniform bool moon_disc;
+uniform bool simple;
 float cloud(vec2 uv){
 	vec4 a=texture(gesso,uv);
+	if(simple) return a.r;
 	vec4 b=texture(gesso,uv*2.18+a.rr*.03);
 	return (a.r*.65+b.a*.26+a.a*.22+b.r*.18)/1.31;
 }
@@ -14,23 +27,25 @@ void sky(){
 	vec3 d=EYEDIR;
 	float up=max(0.,d.y);
 	float sunward=clamp(dot(d,sun),0.,1.);
-	vec3 horizon=mix(vec3(.76,1.05,1.1),vec3(1.6,.56,.23),gold);
-	vec3 zenith=mix(vec3(.038,.33,.77),vec3(.16,.18,.42),gold);
-	vec3 c=mix(horizon,zenith,smoothstep(.0,.81,pow(up,.58)));
-	vec3 night=mix(vec3(.052,.082,.17),vec3(.005,.009,.029),pow(up,.35));
-	c=mix(night,c,day);
+	vec3 c=mix(horizon*(1.+.36*gold),zenith,smoothstep(.0,.81,pow(up,.58)));
 	c=mix(c,vec3(.23,.34,.44)*(.13+.87*day),storm*.79);
-	vec2 uv=d.xz/(up+.075)*.057-vec2(.0012,.00034)*TIME;
-	vec2 stars=d.xz/(up+1.)*490.;
-	vec2 cell=floor(stars);
+	vec2 uv=d.xz/(up+.075)*.057-drift;
+	vec2 coords=d.xz/(up+1.)*490.;
+	vec2 cell=floor(coords);
 	float r=fract(sin(dot(cell,vec2(413.81,111.37)))*8573.76);
-	c+=step(.986,r)*(1.-smoothstep(.03,.32,length(fract(stars)-.5)))*smoothstep(.02,.3,up)*(1.-day);
+	c+=step(.986,r)*(1.-smoothstep(.03,.32,length(fract(coords)-.5)))*smoothstep(.02,.3,up)*stars;
 	c+=vec3(1.,.85,.56)*(pow(sunward,18.)*.48+pow(sunward,280.)*2.)*(.17+.83*day);
-	c+=mix(vec3(.72,.94,1.),vec3(1.,.85,.56),day)*smoothstep(.99936,.99954,sunward)*(2.+day*9.);
+	c+=mix(vec3(.72,.94,1.),vec3(1.,.85,.56),day)*smoothstep(.99936,.99954,sunward)*(2.+day*9.)*smoothstep(-.02,.012,d.y);
+	float moonward=max(dot(d,-sun),0.);
+	c+=vec3(.64,.8,1.)*(.22*pow(moonward,36.)+float(moon_disc)*smoothstep(.9991,.99924,moonward)*2.2)*smoothstep(-.01,.02,d.y);
 	if(d.y>0.){
 		float cover=cloud(uv);
-		float v=cover+.19*storm;
-		float rim=cloud(uv+sun.xz*.006+normalize(d.xz)*.005);
+		if(!simple){
+			float wisp=texture(gesso,uv*1.65+drift*.42+vec2(.37,.19)).a;
+			cover+=.11*(wisp-.5);
+		}
+		float v=cover+.48*(coverage-.34);
+		float rim=simple?cover:cloud(uv+sun.xz*.006+normalize(d.xz)*.005);
 		vec3 low=mix(vec3(.42,.63,.91),vec3(.63,.28,.28),gold);
 		vec3 hi=mix(vec3(1.7,1.67,1.52),vec3(2.,.88,.33),gold);
 		float diffuse=smoothstep(-.04,.18,(cover-rim)*.69+(cover-.48)*.55);
@@ -38,7 +53,22 @@ void sky(){
 		billow+=vec3(1.,.83,.55)*smoothstep(.065,.17,cover-rim)*.45;
 		billow=mix(billow,low*.6,storm);
 		billow=mix(vec3(.034,.052,.111)+diffuse*.04,billow,day);
-		c=mix(c,billow,smoothstep(.475,.535,v)*smoothstep(.005,.13,d.y));
+		c=mix(c,billow*cloud_light,density*smoothstep(.475,.535,v)*smoothstep(.005,.13,d.y));
 	}
-	COLOR=c;
+	if(!simple && sky_events.z>0. && up>.05){
+		float bend=sin(d.x*6.+d.z*4.+event_time*.17)*.09;
+		float height=up-.38-bend-.07*sin(d.z*13.-event_time*.32);
+		float veil=exp(-8.*abs(height))*smoothstep(-.07,.02,height);
+		c+=sky_events.z*mix(vec3(.03,.76,.58),vec3(.31,.14,.56),smoothstep(.0,.23,height))*veil*(.76+.22*sin(d.x*97.+bend*36.));
+	}
+	if(sky_events.y>0. && up>.2){
+		float tick=event_time*.16;
+		float t=fract(tick)*6.;
+		vec2 offset=d.xz/(1.+up)-vec2(.29*sin(floor(tick)*51.),.23*cos(floor(tick)*17.));
+		vec2 path=vec2(.9,.43589);
+		float tail=t*.7-.36-dot(offset,path);
+		float width=abs(dot(offset,vec2(-path.y,path.x)));
+		c+=vec3(.74,.88,1.)*sky_events.y*(1.-smoothstep(.0,.002,width))*(1.-smoothstep(0.,.21,tail))*step(0.,tail)*(1.-smoothstep(.86,1.3,t));
+	}
+	COLOR=c+vec3(.68,.81,1.)*flash;
 }

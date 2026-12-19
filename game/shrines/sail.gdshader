@@ -1,17 +1,18 @@
 shader_type spatial;
+#include "res://sky/wind.gdshaderinc"
 render_mode cull_disabled, diffuse_lambert_wrap;
 
 void vertex(){
     vec3 rest=VERTEX;
     float knot=UV.y;
     float edge=UV.x-.5;
-    float t=TIME*2.7+MODEL_MATRIX[3].x*.14+COLOR.r*7.;
+    float t=AIR_TIME*2.7+MODEL_MATRIX[3].x*.14+COLOR.r*7.;
     float phase=knot*10.-t;
     float flap=sin(phase);
     float gust=1.+.32*sin(t*.52);
     float m=knot*COLOR.g;
-    vec3 wind=normalize(transpose(mat3(MODEL_MATRIX))*vec3(1.,0.,.28));
-    VERTEX+=wind*m*(1.64*gust+.51*flap+.18*sin(phase*2.1+edge));
+    vec3 wind=normalize(transpose(mat3(MODEL_MATRIX))*(BREEZE+vec3(.001,0.,0.)));
+    VERTEX+=wind*m*clamp(length(BREEZE),.4,1.22)*(1.64*gust+.51*flap+.18*sin(phase*2.1+edge));
     VERTEX.z+=m*(.04+.13*cos(phase*1.3+edge*3.))+.045*sin(edge*11.+phase*.42)*sin(knot*3.14);
     // Reduce the component of wind that blows a pennant into the stone.
     // Outer yards flank the columns along X. Inner pennants face ±Z.

@@ -4,10 +4,12 @@ world_tests() {
     checked world 'PASS matching 83 shared edge heights and normals' "${headless[@]}" --script res://world/verify.gd
 }
 gameplay_tests() {
+    checked environment '^PASS environment$' "${headless[@]}" --script "$root/tests/environment.gd"
     checked gameplay 'PASS reverse generation .*cell -1 interactive transforms' "${headless[@]}" --script res://field/verify.gd
     checked legacy '^RESTORE v1 failures=0$' "${headless[@]}" --fixed-fps 30 --script "$root/tests/restore.gd"
 }
 physics_tests() {
+    checked felling '^FELLING failures=0$' "${headless[@]}" --script "$root/tests/felling.gd"
     checked physics '^TOTAL 4356 misses 0$' "${headless[@]}" --script res://field/impacts.gd
 }
 emerald_tests() {
@@ -16,7 +18,7 @@ emerald_tests() {
 }
 integration() {
     local name
-    local modes=(journey safety proof outing alt orchid landing highlands lan)
+    local modes=(journey photo safety proof outing alt orchid landing highlands lan)
     if (($#)); then modes=("$1"); fi
     for name in "${modes[@]}"; do
         local args=("$name")
@@ -33,6 +35,10 @@ integration() {
         fi
         if [[ $name == highlands ]]; then
             checked highlands "^HIGHLANDS complete" "${engine[@]}" "${video[@]}" --fixed-fps 30 --script "$root/tests/highlands.gd"
+            continue
+        fi
+        if [[ $name == photo ]]; then
+            checked photo '^PHOTO failures=0$' "${engine[@]}" "${video[@]}" --fixed-fps 30 --script "$root/tests/photo.gd" -- photo
             continue
         fi
         if [[ $name == landing ]]; then
@@ -55,7 +61,7 @@ suite() {
             if (($# > 1)); then
                 (($# == 2)) || usage
                 case "$2" in
-                    journey|safety|proof|outing|alt|orchid|landing|highlands|lan|rtc) ;;
+                    journey|photo|safety|proof|outing|alt|orchid|landing|highlands|lan|rtc) ;;
                     *) usage ;;
                 esac
             fi

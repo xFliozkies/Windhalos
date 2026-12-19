@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sky/weather_preset.gd" id="1"]
+[ext_resource type="Texture2D" path="res://ui/photo/icons/rain.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = "rain"
+title = "Rain"
+description = "A soft steady shower"
+weight = 12
+minimum = 180
+maximum = 420
+allowed = PackedStringArray("overcast", "storm", "fog")
+coverage = 0.86
+density = 1.0
+sunlight = 0.27
+ambient = 0.9
+fog = 0.13
+wind = 1.12
+variation = 24
+gust = 0.29
+rain = 0.58
+wetness = 0.88
+lightning = 0.0
+particles = 0.7
+roughness = 1.45
+tint = Color(0.7137, 0.8078, 0.9255, 1.0)
+fog_color = Color(0.5882, 0.7294, 0.8549, 1.0)

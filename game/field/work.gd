@@ -1,6 +1,7 @@
 extends Node3D
 const Pack=preload("pack.gd")
 const Gear=preload("gear.gd")
+const TreeFall=preload("tree_fall.gd")
 var game
 var p
 var pack
@@ -18,7 +19,7 @@ var waiting={}
 var timer=0.
 var previous=""
 var tracked=Vector3.INF
-var rotations=[]
+var falls:Array[TreeFall]=[]
 var placed={}
 var last_pos=Vector3.INF
 var ghost=false
@@ -70,7 +71,25 @@ func sync():
 			if placed.has(key):refresh(key)
 			continue
 		var kind=a.kind
+		if kind=="drop" and not falls.is_empty() and falls.any(func(f):return key in f.drops):continue
 		var item=a.item
+		if kind=="drop" and a.has("timber"):
+			if not placed.has(key):
+				var pile=Node3D.new()
+				var mesh=TreeFall.Wood.new().make("log",Pack.species(item))
+				var centers=PackedVector3Array()
+				for i in mini(item.n,a.timber.size()):
+					var log_piece=MeshInstance3D.new()
+					log_piece.mesh=mesh
+					log_piece.transform=a.timber[i]
+					centers.append(a.timber[i]*mesh.get_aabb().get_center())
+					pile.add_child(log_piece)
+				pile.set_meta("centers",centers)
+				add_child(pile)
+				placed[key]=pile
+			placed[key].position=v
+			objects[key]={"key":key,"kind":kind,"v":v,"size":1.,"site":a,"centers":placed[key].get_meta("centers")}
+			continue
 		var id=item.id if kind=="drop" else kind
 		var growth=clampf((r.elapsed-a.since)/65.,0.,1.) if a.moist else 0.
 		if not placed.has(key):
@@ -221,6 +240,12 @@ func aim():
 		if not is_instance_valid(ob.get("root",self)):continue
 		var big=ob.kind in ["tree","boulder"] or mature_tree(ob)
 		var v=ob.v+Vector3.UP*(.92 if big else .26)
+		if ob.has("centers"):
+			var reach=origin+forward*1.7
+			v=ob.v+ob.centers[0]
+			for offset in ob.centers:
+				var center=ob.v+offset
+				if center.distance_squared_to(reach)<v.distance_squared_to(reach):v=center
 		var d=v-origin
 		var along=forward.dot(d)
 		if along<-.25 or d.length()>2.57:
@@ -346,7 +371,7 @@ func start(verb):
 	p.action=.55
 	timer=.28
 func rebase(delta):
-	for seq in rotations:seq.node.position-=delta
+	for fall in falls:fall.position-=delta
 	for list in marks.values():
 		for node in list:node.position-=delta
 	next_scan=0.
@@ -367,13 +392,11 @@ func tick(dt):
 				next_scan=0.
 				equip()
 				game.save()
-	for a in rotations.duplicate():
-		a.t+=dt
-		a.node.rotation.z=smoothstep(0.,1.06,a.t)*a.limit
-		a.node.transparency=smoothstep(1.06,1.42,a.t)
-		if a.t>1.42:
-			a.node.queue_free()
-			rotations.erase(a)
+	for i in range(falls.size()-1,-1,-1):
+		if falls[i].advance(dt):
+			falls[i].queue_free()
+			falls.remove_at(i)
+			next_scan=0.
 func burst(v,c):
 	var b=CPUParticles3D.new()
 	b.mesh=BoxMesh.new()
@@ -473,15 +496,25 @@ func apply(verb):
 			var clearance=mesh.get_meta("cut_radius")*size*1.81+.38
 			var toward=stump.direction_to(p.position).slide(Vector3.UP).normalized()
 			if toward.is_zero_approx():toward=Vector3.FORWARD
-			spawn("drop",ground(stump+toward*maxf(1.03,clearance)),pack.stack("log",5,0,tree))
+			var fall=TreeFall.new()
+			add_child(fall)
+			falls.append(fall)
+			fall.position=o.v
+			var body=placed[key].get_child(1) if mature else o.body
+			fall.begin(game,mesh,tree,yaw,size,body)
+			var stack=ground(o.v+fall.resting_logs[0].origin)
+			var logs=spawn("drop",stack,pack.stack("log",5,0,tree))
+			# Store the settled pieces relative to their shared pickup for saves and origin shifts.
+			r.sites[logs].timber=fall.resting_logs.map(func(pose):return pose.translated(o.v-stack))
 			var across=toward.rotated(Vector3.UP,PI*.5)
-			spawn("drop",ground(stump+across*maxf(1.11,clearance)),pack.stack(Pack.sapling(tree),1,0,tree))
-			fell(mesh,o.v,yaw,size,key)
+			var seed=spawn("drop",ground(stump+across*maxf(1.11,clearance)),pack.stack(Pack.sapling(tree),1,0,tree))
+			fall.drops=[logs,seed]
 		elif k=="boulder":spawn("drop",ground(p.position.lerp(o.v,.45)),pack.stack("stone",6))
 	elif k=="drop":
 		var left=pack.add(a.item)
 		if left:
 			a.item.n=left
+			if a.has("timber"):refresh(key)
 			game.ui.say("Pack full   ·   %d left"%left)
 			return
 	else:
@@ -504,38 +537,7 @@ func apply(verb):
 		if is_instance_valid(o.body):o.body.queue_free()
 		r.changes[key]=INF if k in ["tree","boulder"] else r.elapsed+360.
 	objects.erase(key)
-	game.music.play("lyre",.49,1.65)
-
-func fell(mesh,origin,yaw,size,key):
-	var falling=MeshInstance3D.new()
-	falling.mesh=mesh
-	add_child(falling)
-	falling.position=origin
-	falling.rotation.y=yaw
-	var side=1. if (origin-p.position).dot(falling.basis.x)>=0. else -1.
-	var direction=falling.basis.x*side
-	var reach=mesh.get_aabb().end.y*size
-	var limited=false
-	for h in [1.5,4.,7.]:
-		var start=origin+Vector3.UP*h
-		var hit=p.ray(start+direction*1.1*size,start+direction*reach)
-		if hit and hit.collider.get_meta("key","")!=key:
-			limited=true
-			break
-	falling.scale=Vector3.ONE*size
-	var stem=CylinderShape3D.new()
-	stem.radius=.43
-	stem.height=5.9
-	var col=CollisionShape3D.new()
-	col.shape=stem
-	col.position.y=3.3
-	var body=StaticBody3D.new()
-	body.add_child(col)
-	falling.add_child(body)
-	var angles=mesh.get_meta("fall_angles",Vector2(1.4,1.4))
-	var angle=angles.x if side<0. else angles.y
-	rotations.append({"node":falling,"t":0.,"limit":-side*(.24 if limited else maxf(.24,angle))})
-	burst(origin+Vector3.UP*2.,"f56226")
+	if k!="tree" and not mature:game.music.play("lyre",.49,1.65)
 
 func drop(i):
 	if i<0 or i>=36 or pack.bag[i].is_empty() or game.glide:return

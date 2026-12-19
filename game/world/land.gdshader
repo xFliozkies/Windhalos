@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://sky/wind.gdshaderinc"
 global uniform float forest_wet;
 render_mode specular_schlick_ggx;
 uniform sampler2D gesso: repeat_enable, filter_linear_mipmap_anisotropic;
@@ -82,5 +83,12 @@ void fragment(){
 	wet=max(wet,forest_wet*.57);
 	ALBEDO=ground*(1.-.42*wet)*mix(.68+.44*a.b+.19*c.g,.92,far_mix);
 	ROUGHNESS=.96-.62*wet;
+	if(highland_wind.w>=2. && highland_rain>.01 && length(VERTEX)<14.){
+		vec2 cell=p.xz*1.8;
+		float seed=fract(sin(dot(floor(cell),vec2(71.3,39.8)))*634.7);
+		float age=fract(seed+AIR_TIME*1.6);
+		float ring=abs(length(fract(cell)-.5)-age*.29);
+		ALBEDO+=vec3(.38,.48,.6)*(1.-smoothstep(.0,.026,ring))*(1.-age)*highland_rain*smoothstep(.6,.98,n.y)*(1.-smoothstep(7.,14.,length(VERTEX)));
+	}
 	NORMAL=normalize(NORMAL+(1.-far_mix)*(vec3(a.ba-.5,0.)*.23+vec3(c.ag-.5,0.)*.13));
 }

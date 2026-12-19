@@ -27,20 +27,21 @@ var testing=false
 var filming=false
 var benchmark=false
 var code=74
-var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"large":false}
+var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"large":false,"flashes":false,"mix":{"wind":100,"rain":100,"surf":100,"birds":100,"thunder":100,"celestial":100}}
 var record={}
 var nearest=Vector3.INF
 var area="Sunlake Grove"
-var damp=0.
+const Climate = preload("sky/climate.gd")
+var climate = Climate.new()
+var sheltered := false
+var light_timer := 0.0
+var remote_running := true
 var last_saved=0.
 var climate_clock=0.
 var weather=-1
 var lights={}
 var marker_dirty=true
-var photo_orbit=false
-var photo_distance=4.
-var photo_fov=63.
-var photo_pose
+var studio
 var wind=0.
 var shelf="user://Living/"
 var title_after_load=true
@@ -93,6 +94,8 @@ func _ready():
 	ui=UI.new()
 	ui.game=self
 	layer.add_child(ui)
+	studio=preload("ui/photo/photo.tscn").instantiate()
+	layer.add_child(studio)
 	if "audit" in args:
 		enter(74,false,true)
 		audit()
@@ -125,7 +128,8 @@ func mz():return pilot.position.z if benchmark else world.map_z(pilot.position)
 func save():
 	if lan.visiting or title_after_load or benchmark or not world or ui.state in ["loading","photo"]:return
 	record.location=[mx(),mz(),cam.rotation.x,cam.rotation.y]
-	record.time=sky.phase
+	record.time=climate.clock.hours()/24.
+	record.environment=climate.snapshot()
 	record.altitude=pilot.position.y
 	record.flying=glide
 	record.momentum=pilot.velocity
@@ -151,6 +155,7 @@ func apply_prefs():
 	cam.fov=prefs.fov
 	music.volume=prefs.sound*.01
 	music.theme=prefs.music*.01
+	music.mix=prefs.mix
 	if not testing:
 		var selected_seed=ui.lan_seed if lan.visiting or lan.joining else code
 		FileAccess.open(shelf+"options.dat",FileAccess.WRITE).store_var({"code":selected_seed,"prefs":prefs})
@@ -177,7 +182,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	benchmark=bench
 	if not bench:code=s
 	title_after_load=menu
-	record={"version":1,"generation":1,"time":.37,"location":[0.,9.,-.113,0.],"bells":[],"pins":[],"areas":["Sunlake Grove"]}
+	record={"version":1,"generation":1,"time":.37 if menu or bench else climate.clock.profile.start_hour/24.,"location":[0.,9.,-.113,0.],"bells":[],"pins":[],"areas":["Sunlake Grove"]}
 	if !saved.is_empty():
 		record=saved
 	elif !bench and !menu and !testing:
@@ -193,10 +198,14 @@ func enter(s,bench=false,menu=false,visit={}):
 	ui.life=0.
 	ui.page("loading")
 	ui.show_hud=true
-	sky.phase=record.time
+	climate=Climate.new(s)
+	remote_running=true
+	sheltered=false
+	climate.clock.seconds=record.time*86400.
+	climate.restore(record.get("environment",{}))
+	climate.rumble.connect(music.thunder)
 	weather=-1
-	sky.rain=0
-	sky.mist=0
+	sky.present(climate,prefs.flashes)
 	apply_prefs()
 	world=Garden.new() if bench else Stream.new()
 	bird_center=Vector3.ZERO
@@ -239,6 +248,7 @@ func can_host_lan():
 func enter_visit(seed, snapshot):
 	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR]:return false
 	enter(seed,false,false,snapshot)
+	climate.remote=true
 	return true
 
 func apply_lan_world(state, elapsed):
@@ -264,6 +274,7 @@ func home():
 	record.location=[0.,9.,-.113,0.]
 	if not benchmark:
 		world.anchor=Vector2i.ZERO
+		record.environment=climate.snapshot()
 		FileAccess.open(shelf+"valley-%d.dat"%code,FileAccess.WRITE).store_var(record)
 		enter(code)
 	else:
@@ -271,6 +282,7 @@ func home():
 		ui.page("play")
 func leave(notify_host=true):
 	if lan.leaving:return
+	if ui.state=="photo":studio.leave(true)
 	var previous_seed=ui.lan_seed if lan.visiting else code
 	save()
 	if notify_host and lan.visiting and lan.invite:await lan.prepare_departure()
@@ -307,6 +319,8 @@ func showroom():
 func key(k):
 	if ui.chat.visible:return 0.
 	return float(Input.is_key_pressed(prefs.bindings.get(k,k)))
+func key_label(k) -> String:
+	return OS.get_keycode_string(prefs.bindings.get(k,k))
 func bind_key(k):
 	if k==KEY_ESCAPE:
 		remap=-1
@@ -351,6 +365,23 @@ func _notification(what):
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
 	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
+	# Leave system and text-editing shortcuts to the OS and focused text fields.
+	if e is InputEventKey and (e.ctrl_pressed or e.alt_pressed or e.meta_pressed):
+		if ui.state in ["play","photo"] or (ui.state=="pause" and remap>=0):return
+	if ui.state=="pause" and remap>=0 and e is InputEventKey:
+		if e.pressed and not e.echo and e.keycode not in [KEY_ENTER,KEY_KP_ENTER,KEY_F11]:
+			bind_key(e.keycode)
+		return
+	if e is InputEventKey and e.pressed and e.keycode==KEY_F11:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	if ui.state=="photo":
+		if e is InputEventKey and prefs.bindings.has(e.keycode):
+			e=e.duplicate()
+			e.keycode=prefs.bindings.find_key(e.keycode)
+		studio.handle(e)
+		get_viewport().set_input_as_handled()
+		return
 	if ui.state=="play" and not benchmark:
 		if e is InputEventKey and e.pressed:
 			if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
@@ -362,13 +393,7 @@ func _input(e):
 				get_viewport().set_input_as_handled()
 				return
 		if ui.chat.visible:return
-	if e is InputEventKey and e.pressed and e.keycode==KEY_F11:
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if DisplayServer.window_get_mode()==DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
-		return
 	if ui.state=="pause" and e is InputEventKey and e.pressed and not e.echo:
-		if remap>=0:
-			bind_key(e.keycode)
-			return
 		if e.keycode==KEY_F2:
 			remap=0
 			return
@@ -389,35 +414,16 @@ func _input(e):
 			2:field_action("alt")
 			4,5:work.select(record.slot+(1 if e.button_index==5 else -1))
 		return
-	if ui.state not in ["play","photo"]:
-		var old=ui.state
+	if ui.state!="play":
 		ui.handle(e)
-		if old=="pause" and ui.state=="photo":begin_photo()
 		return
 	if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		cam.rotation.y-=e.relative.x*prefs.sense*.00022
 		cam.rotation.x=clampf(cam.rotation.x-e.relative.y*prefs.sense*.00022*(-1. if prefs.invert else 1.),-1.55,1.55)
-	if e is InputEventMouseButton and ui.state=="photo":
-		if e.button_index in [4,5] and e.pressed:cam.fov=clampf(cam.fov+(3 if e.button_index==5 else -3),22,90)
 	if not (e is InputEventKey and e.pressed and not e.echo):return
 	if e.keycode==KEY_H:ui.show_hud=!ui.show_hud
-	if ui.state=="photo":
-		match e.keycode:
-			KEY_P,KEY_ESCAPE:
-				pilot.show()
-				if work.preview:work.preview.show()
-				cam.transform=photo_pose
-				cam.fov=photo_fov
-				ui.page("play")
-				ui.show_hud=true
-			KEY_C:pilot.visible=not pilot.visible
-			KEY_O:
-				photo_orbit=not photo_orbit
-				photo_distance=clampf(cam.position.distance_to(pilot.position+Vector3.UP),1.1,28.)
-			KEY_ENTER:snap()
-			KEY_V:
-				weather=posmod(weather+1,3)
-				ui.say(["Clear","Rain","Mist"][weather])
+	if e.keycode==KEY_F8 and OS.is_debug_build() and not lan.active():
+		studio.enter(self,true)
 		return
 	if e.keycode>=KEY_1 and e.keycode<=KEY_9:
 		work.select(e.keycode-KEY_1)
@@ -464,25 +470,8 @@ func field_action(verb):
 		work.start(verb)
 
 func begin_photo():
-	save()
-	pilot.model.first=false
-	pilot.model.animate(0.,0.)
-	photo_fov=cam.fov
-	photo_pose=cam.transform
-	# The first-person camera sits inside the head once the full model is shown.
-	photo_orbit=pilot.first
-	if photo_orbit:photo_distance=pilot.distance
-	work.highlight.hide()
-	if work.preview:work.preview.hide()
-	ui.page("photo")
-func snap():
-	ui.hide()
-	await RenderingServer.frame_post_draw
-	var name="Windhalos-"+Time.get_datetime_string_from_system().replace(":","-")+".png"
-	var err=get_viewport().get_texture().get_image().save_png(OS.get_system_dir(OS.SYSTEM_DIR_PICTURES).path_join(name))
-	if err!=OK:get_viewport().get_texture().get_image().save_png("user://"+name)
-	ui.show()
-	ui.say("Photograph saved")
+	if ui.state!="photo":studio.enter(self)
+
 func address(p):
 	return [roundi(p.x if benchmark else world.map_x(p)),roundi(p.z if benchmark else world.map_z(p))]
 func ring():
@@ -577,14 +566,6 @@ func _physics_process(dt):
 		work.tick(dt)
 		record.elapsed+=dt
 		world.elapsed=record.elapsed
-func free_camera(dt):
-	if photo_orbit:
-		photo_distance=clampf(photo_distance+dt*4.*(key(KEY_S)-key(KEY_W)),.35,29.)
-		cam.position=pilot.position+Vector3.UP+cam.basis.z*photo_distance
-		return
-	var dir=Vector3(key(KEY_D)-key(KEY_A),key(KEY_E)-key(KEY_Q),key(KEY_S)-key(KEY_W))
-	var p=cam.position+cam.basis*dir*dt*7.
-	cam.position=photo_pose.origin+(p-photo_pose.origin).limit_length(33.)
 func voice_has_focus():
 	return get_window().has_focus() or DisplayServer.get_name()=="headless"
 
@@ -595,6 +576,7 @@ func _process(dt):
 			voice.tick(code,Vector3(mx(),pilot.position.y,mz()))
 		elif voice.link or voice.open_mic or voice.in_session:
 			voice.suspend()
+	var real_dt=dt
 	dt=minf(dt,.05)
 	if not benchmark:world.tick(pilot.position,vel)
 	lan.tick(dt)
@@ -621,17 +603,25 @@ func _process(dt):
 	var awake=ui.state=="play"
 	var photo=ui.state=="photo"
 	if awake or photo:
-		if photo:free_camera(dt)
-		else:pilot.camera(dt)
-		sky.phase=fposmod(sky.phase+dt*(.044*key(KEY_T) if photo else 1./1360.),1.)
+		if photo:studio.update(real_dt)
+		else:
+			pilot.camera(dt)
+			for fall in work.falls:cam.position+=fall.shake(pilot.position)
+		if awake or studio.debug or lan.hosting or lan.visiting:
+			if testing and weather>=0 and not photo:
+				var forced=["clear","rain","fog"][weather]
+				if forced!=climate.weather.id:climate.weather.force(forced,0.)
+			if not lan.visiting or remote_running:
+				climate.tick(real_dt)
+		light_timer-=real_dt
+		if light_timer<=0 or climate.flash>0 or photo:
+			light_timer=.066
+			sky.present(studio.preview if photo else climate,prefs.flashes,studio.displayed_hour if photo else -1.)
+			if photo:studio.camera.grade(dt)
+		else:sky.publish_wind(climate.elapsed)
 		climate_clock+=dt
 		if climate_clock>.18:
-			var change=sin(sky.phase*TAU*4.+.37)+.26*sin(sky.phase*TAU*11.)
-			var rain=smoothstep(.61,1.,change) if weather<0 else float(weather==1)
-			var mist=smoothstep(.66,1.1,-change) if weather<0 else float(weather==2)
-			sky.rain=move_toward(sky.rain,rain,.035 if weather<0 else .15)
-			sky.mist=move_toward(sky.mist,mist,.034 if weather<0 else .15)
-			sky.refresh()
+			sheltered=sky.rain>0 and not pilot.ray(cam.position,cam.position+Vector3.UP*16.).is_empty()
 			climate_clock=0.
 			markers()
 			if not benchmark:
@@ -650,12 +640,10 @@ func _process(dt):
 					marker_dirty=true
 					step=Vector2(pilot.position.x,pilot.position.z)
 				save()
-	bird_center=bird_center.lerp(cam.position,1.-exp(-dt*.085))
+	if not photo or not studio.preview.frozen:bird_center=bird_center.lerp(cam.position,1.-exp(-dt*.085))
 	life.flock=bird_center
-	life.update(dt,cam.position,sky)
+	life.update(0. if photo and studio.preview.frozen else dt,cam.position,sky,sheltered)
 	var surface="wade" if cam.position.y<1.96 else ("grit" if world.field.path(mx(),mz())>.51 else "grass")
-	damp=move_toward(damp,sky.rain,dt*(.22 if sky.rain>damp else .032))
-	RenderingServer.global_shader_parameter_set("forest_wet",damp)
 	RenderingServer.global_shader_parameter_set("forest_walker",Vector4(pilot.position.x,pilot.position.y+.64,pilot.position.z,1.85 if glide else 1.02))
 	music.update(dt,pilot.position,sky,vel.length(),surface,false,area=="Emerald Rainforest")
 func shoot():
@@ -663,6 +651,7 @@ func shoot():
 	filming=true
 	for item in [["grove",0,9,-.113,0,1.68,.37],["shore",-1,-7,-.07,.8,1.68,.44],["spire",4,-14,.48,-.18,1.68,.30],["hill",10,17,-.39,.38,21,.34],["bark",-4,4,.16,.89,1.68,.33],["shade",1,6,.03,2.76,1.68,.48],["flowers",-1.35,9,-.27,.37,.72,.39],["dawn",0,9,-.12,0,1.68,.259],["dusk",0,9,-.12,0,1.68,.715],["night",0,9,-.12,0,1.68,.02],["rain",0,9,-.12,0,1.68,.4],["fog",0,9,-.12,0,1.68,.4]]:
 		pose(item[1],item[2],item[3],item[4],item[5])
+		sky.conditions={}
 		sky.phase=item[6]
 		sky.rain=float(item[0]=="rain")
 		sky.mist=float(item[0]=="fog")
@@ -865,7 +854,7 @@ func audit():
 		ui.activate()
 		await get_tree().process_frame
 	print("Control changes ",prefs)
-	ui.index=8
+	ui.index=10
 	ui.activate()
 	ui.index=5
 	ui.activate()
@@ -876,5 +865,5 @@ func audit():
 func emerald_walk():
 	while ui.state=="loading":await get_tree().process_frame
 	pose(138,-21,-.32,-1.05)
-	sky.phase=.49
+	climate.clock.set_time(.49*24.)
 	weather=0

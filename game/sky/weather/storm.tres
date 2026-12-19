@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sky/weather_preset.gd" id="1"]
+[ext_resource type="Texture2D" path="res://ui/photo/icons/storm.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = "storm"
+title = "Thunderstorm"
+description = "Thunder in the hills"
+weight = 5
+minimum = 120
+maximum = 240
+allowed = PackedStringArray("rain", "overcast")
+coverage = 0.97
+density = 1.0
+sunlight = 0.12
+ambient = 0.69
+fog = 0.22
+wind = 1.56
+variation = 58
+gust = 0.62
+rain = 1.0
+wetness = 1.0
+lightning = 3.0
+particles = 1.0
+roughness = 2.0
+tint = Color(0.5765, 0.6745, 0.8549, 1.0)
+fog_color = Color(0.5451, 0.6471, 0.8078, 1.0)

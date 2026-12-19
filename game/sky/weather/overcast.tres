@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sky/weather_preset.gd" id="1"]
+[ext_resource type="Texture2D" path="res://ui/photo/icons/overcast.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = "overcast"
+title = "Overcast"
+description = "A blanket of gray"
+weight = 15
+minimum = 180
+maximum = 360
+allowed = PackedStringArray("partly", "rain", "fog", "windy")
+coverage = 0.79
+density = 0.99
+sunlight = 0.47
+ambient = 1.05
+fog = 0.08
+wind = 1.0
+variation = 30
+gust = 0.24
+rain = 0.0
+wetness = 0.0
+lightning = 0.0
+particles = 0.4
+roughness = 1.1
+tint = Color(0.7804, 0.8314, 0.9294, 1.0)
+fog_color = Color(0.6784, 0.7294, 0.8157, 1.0)

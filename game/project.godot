@@ -35,6 +35,18 @@ anti_aliasing/quality/use_taa=true
 
 [shader_globals]
 
+highland_wind={
+"type": "vec4",
+"value": Vector4(1, 0.28, -1, 2)
+}
+highland_veil={
+"type": "float",
+"value": 0.0
+}
+highland_rain={
+"type": "float",
+"value": 0.0
+}
 forest_walker={
 "type": "vec4",
 "value": Vector4(0, -1000, 0, 0)

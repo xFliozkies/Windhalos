@@ -1,0 +1,31 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sky/weather_preset.gd" id="1"]
+[ext_resource type="Texture2D" path="res://ui/photo/icons/celestial.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+preferred = PackedStringArray("Night", "Midnight", "Sunset")
+id = "celestial"
+title = "Celestial Mist"
+description = "A luminous veil"
+weight = 3
+minimum = 120
+maximum = 240
+allowed = PackedStringArray("fog", "clear")
+coverage = 0.26
+density = 0.74
+sunlight = 0.65
+ambient = 1.3
+fog = 0.74
+wind = 0.47
+variation = 41
+gust = 0.22
+rain = 0.0
+wetness = 0.18
+lightning = 0.0
+particles = 1.0
+roughness = 0.8
+tint = Color(0.5882, 1.0, 0.9098, 1.0)
+fog_color = Color(0.3451, 0.9373, 0.8392, 1.0)

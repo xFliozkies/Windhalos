@@ -9,7 +9,7 @@ func _initialize():
 
 func frame():
 	# In play the clock advances by one fixed 30 Hz step before drawing.
-	game.sky.phase = phase - (1.0 / 40800.0 if game.ui.state == "play" else 0.0)
+	game.climate.clock.set_time(phase*24. - (game.climate.clock.scale/108000. if game.ui.state=="play" else 0.))
 	await RenderingServer.frame_post_draw
 
 func capture(label, measure = false):
@@ -62,8 +62,8 @@ func run():
 	]:
 		game.pose(view[1], view[2], view[3], view[4])
 		phase = view[5]
-		game.sky.phase = phase
-		game.sky.refresh()
+		game.climate.clock.set_time(phase*24.)
+		game.sky.present(game.climate,true)
 		await settle()
 		await capture(view[0], view[0] in ["grove", "forest", "spring"])
 		if view[0] == "stream":

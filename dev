@@ -12,7 +12,7 @@ Windhalos · Linux x86-64 · Godot 4.8 stable
   ./dev editor [Godot flags]           Open the project
   ./dev test                           All headless checks
   ./dev test world | gameplay | physics | biome emerald
-  ./dev test integration [journey|safety|proof|outing|alt|orchid|landing|highlands|lan|rtc]
+  ./dev test integration [journey|photo|safety|proof|outing|alt|orchid|landing|highlands|lan|rtc]
   ./dev benchmark [profile|presets|garden|flora]
   ./dev showroom [catalog|plates|emerald|studio|previews]
   ./dev capture [views|shoot|survey|rocks|menu|still|cross|flightpass|soar|tracking]

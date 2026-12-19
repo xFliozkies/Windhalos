@@ -1,0 +1,30 @@
+[gd_resource type="Resource" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://sky/weather_preset.gd" id="1"]
+[ext_resource type="Texture2D" path="res://ui/photo/icons/windy.svg" id="2"]
+
+[resource]
+script = ExtResource("1")
+icon = ExtResource("2")
+id = "windy"
+title = "Windy"
+description = "Leaves on the gale"
+weight = 7
+minimum = 180
+maximum = 360
+allowed = PackedStringArray("clear", "partly", "overcast")
+coverage = 0.32
+density = 0.89
+sunlight = 0.94
+ambient = 1.0
+fog = 0.0
+wind = 1.68
+variation = 68
+gust = 0.62
+rain = 0.0
+wetness = 0.0
+lightning = 0.0
+particles = 1.0
+roughness = 1.68
+tint = Color(1.0, 1.0, 1.0, 1.0)
+fog_color = Color(0.6667, 0.8392, 1.0, 1.0)

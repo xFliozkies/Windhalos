@@ -57,17 +57,15 @@ func make(variant_id:int,detail:int)->Mesh:
 	bark.resource_name="Umber • fluted maple"
 	_finish(bark)
 	if family==13:return mesh
-	# Approximate contact with the upper crown. Low fronds and willow trails can bend.
-	var limits=Vector2(1.4,1.4)
+	# Upper leaf clusters can meet the ground from any direction. Low fronds bend.
+	var crown=PackedVector4Array()
 	for i in clouds.size():
-		var center=Vector2(clouds[i].x,clouds[i].y)
+		var center=clouds[i]
 		if center.y>tall*4.:
-			var spread=asin(clampf(radii[i]*.8/center.length(),0.,1.))
-			limits.x=minf(limits.x,atan2(center.y,-center.x)-spread)
-			limits.y=minf(limits.y,atan2(center.y,center.x)-spread)
+			crown.append(Vector4(center.x,center.y,center.z,radii[i]*.8))
 		rng.seed=321947+i*43+id*517
 		_cluster(clouds[i],radii[i])
-	mesh.set_meta("fall_angles",limits)
+	mesh.set_meta("fall_crown",crown)
 	var leaf := ShaderMaterial.new()
 	leaf.shader=LEAF_SHADER
 	leaf.set_shader_parameter("sprays",ACER)
