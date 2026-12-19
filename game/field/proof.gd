@@ -502,6 +502,7 @@ func journey():
 	await delay(14)
 	check("photo freezes motion",pos==p.position and speed==p.velocity and phase==p.model.stroke)
 	var shelter=g.shelter
+	shelter.update(g,0.)
 	var maple=Vector2(-6.8,2.)-shelter.center
 	var pixel=Vector2i(maple*shelter.SCALE)+Vector2i.ONE*(shelter.RESOLUTION/2)
 	check("maple shelters ground",shelter.image.get_pixelv(pixel).g>0.)
@@ -645,7 +646,9 @@ func safety():
 
 func orchid():
 	g.weather=0
-	g.climate.clock.set_time(.49*24.)
+	g.sky.phase=.49
+	g.sky_world_phase=.49
+	g.sky.refresh()
 	for id in ["shears","bucket","planter"]:b.add(b.stack(id))
 	await ready_at(141,-23)
 	await delay(80)
@@ -672,7 +675,9 @@ func orchid():
 	g.ui.hide()
 	var daytime_width=0.
 	for phase in [.49,.75]:
-		g.climate.clock.set_time(phase*24.)
+		g.sky.phase=phase
+		g.sky_world_phase=phase
+		g.sky.refresh()
 		await delay(40)
 		# Verify the live plant as well as the serialized record.
 		var visible=false
