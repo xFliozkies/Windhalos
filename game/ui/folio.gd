@@ -7,7 +7,15 @@ var index=0
 var state="loading"
 var previous="title"
 var draft=""
+var merge_seeds=[]
+var handoff_guests=[]
+var meadow=preload("meadow_panel.gd").new()
 var chat=LineEdit.new()
+var identity_name=LineEdit.new()
+var identity_tag=LineEdit.new()
+var identity_error=""
+const MIC_OUTLINE=preload("mic-outline.svg")
+const MIC_FILL=preload("mic-fill.svg")
 var messages=[]
 var chat_time=0.
 var lan_seed=74
@@ -37,6 +45,7 @@ const DEV_WEATHERS=[-1,0,1,2,3]
 var dev_guest_ids=[]
 
 func _ready():
+	add_child(meadow)
 	add_child(chat)
 	chat.hide()
 	chat.max_length=game.voice.MAX_TEXT
@@ -67,6 +76,40 @@ func _ready():
 	lan_address.text_submitted.connect(game.lan.join)
 	add_child(lan_address)
 	lan_address.hide()
+	for field in [identity_name,identity_tag]:
+		field.add_theme_font_override("font",body)
+		field.add_theme_color_override("font_color",cream)
+		field.add_theme_color_override("caret_color",gold)
+		add_child(field)
+		field.hide()
+	identity_name.placeholder_text="Name"
+	identity_name.max_length=game.voice.MAX_NAME
+	identity_tag.placeholder_text="Tag"
+	identity_tag.text_changed.connect(format_identity_tag)
+
+func format_identity_tag(value: String):
+	# Filter before truncating so pasted punctuation does not consume a slot.
+	var caret=game.voice.clean_tag(value.left(identity_tag.caret_column)).length()
+	var tag=game.voice.clean_tag(value)
+	if value!=tag:
+		identity_tag.text=tag
+		identity_tag.caret_column=caret
+
+func confirm_identity():
+	var username=game.voice.clean_name(identity_name.text)
+	var tag=game.voice.clean_tag(identity_tag.text)
+	if username.is_empty() or tag.is_empty():
+		identity_error="Enter a name and a tag."
+		(identity_name if username.is_empty() else identity_tag).grab_focus()
+		return
+	game.voice.username=username
+	game.voice.user_tag=tag
+	if not game.save_options():
+		identity_error="Could not save your player name. Try again."
+		return
+	game.needs_identity=false
+	page("title")
+
 func say(t,d=3.6):
 	message=t
 	life=d
@@ -115,9 +158,13 @@ func refresh_pause_rows():
 		rows.append("Nearby voice")
 	if game.can_use_devtool():
 		rows.append("Sky & weather")
-		if rows.size()>8:
-			top=372.
-			gap=45.
+	if game.lan.visiting or game.lan.hosting:
+		rows.append("World merge")
+		if game.lan.hosting and game.lan.invite and game.lan.invite.supports_handoff and not game.lan.guests.is_empty():
+			rows.append("Hand over & leave")
+	if rows.size()>8:
+		top=372.
+		gap=minf(45.,372./(rows.size()-1))
 	index=clampi(index,0,rows.size()-1)
 	highlight=minf(highlight,float(rows.size()-1))
 	queue_redraw()
@@ -143,6 +190,7 @@ func refresh_devtool_guests():
 
 func page(p):
 	if state=="pause" and p!="pause":game.remap=-1
+	if p!="photo":meadow.hide()
 	if p!="play":close_chat()
 	if p in ["loading","title"]:messages.clear()
 	if p in ["play","photo","devtool","devtool_guests"]:
@@ -153,6 +201,8 @@ func page(p):
 	elif p=="devtool" and state in ["play","pause","photo"]:previous=state
 	if state=="join" and p!="join" and game.lan.joining and p!="loading":game.lan.close()
 	lan_address.visible=p=="join"
+	identity_name.visible=p=="identity"
+	identity_tag.visible=p=="identity"
 	state=p
 	if game.studio:game.studio.visible=p=="photo"
 	index=0
@@ -161,6 +211,10 @@ func page(p):
 	game.pointer_free=false
 	game.sync_mouse_mode()
 	match state:
+		"identity":
+			top=488.
+			rows=["Continue"]
+			identity_name.grab_focus.call_deferred()
 		"title":
 			rows=["Continue" if game.has_save() else "Begin journey","Worlds","Settings","Asset showroom","Visual benchmark","Quit","Join world"]
 		"seed":
@@ -172,6 +226,25 @@ func page(p):
 			gap=51.
 		"pause":
 			refresh_pause_rows()
+		"handoff":
+			var transfer=game.lan.handoff
+			handoff_guests=game.lan.guests.keys()
+			if not transfer.outgoing.is_empty():rows=["Cancel handoff"] if not transfer.outgoing.has("code") else []
+			elif not transfer.incoming.is_empty():rows=["Accept world","Decline"] if not transfer.incoming.get("accepted",false) else []
+			else:
+				rows=["Back"]
+				for i in handoff_guests.size():rows.append("Offer world to guest %d"%(i+1))
+		"merge":
+			merge_seeds=game.lan.merge_session.source_seeds()
+			rows=["Back"]
+			if game.lan.visiting:
+				rows.append("Claim merge recovery")
+				for seed in merge_seeds:rows.append("Request merge of seed %d"%seed)
+				if not game.lan.merge_session.outgoing.is_empty():rows.append("Cancel merge request")
+			else:
+				if not game.lan.merge_session.offer.is_empty() and not game.lan.merge_session.offer.accepted:
+					rows.append_array(["Accept request","Decline request"])
+				rows.append("Claim my merge recovery")
 		"voice":
 			top=420.
 			rows=["Disable nearby voice" if game.voice.enabled else "Enable nearby voice","Back"]
@@ -187,8 +260,8 @@ func page(p):
 			rows=NATURE.keys()+["Back"]
 		"settings":
 			top=245.
-			gap=50.
-			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Reduce flashes","Nature sounds","Back"]
+			gap=44.
+			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Render distance","Sunlight strength","Reduce flashes","Nature sounds","Back"]
 		"journal":
 			top=764.
 			rows=["Back"]
@@ -204,6 +277,7 @@ func page(p):
 
 func activate(dir=1,adjust_only=false):
 	match state:
+		"identity":confirm_identity()
 		"title":
 			match index:
 				0:game.enter(game.code)
@@ -214,6 +288,12 @@ func activate(dir=1,adjust_only=false):
 				5:game.shutdown()
 				6:page("join")
 		"pause":
+			if rows[index]=="World merge":
+				page("merge")
+				return
+			if rows[index]=="Hand over & leave":
+				page("handoff")
+				return
 			match index:
 				0:page("play")
 				1:page("journal")
@@ -234,6 +314,24 @@ func activate(dir=1,adjust_only=false):
 				7:page("voice")
 				8:
 					if game.can_use_devtool():page("devtool")
+		"handoff":
+			var transfer=game.lan.handoff
+			if not transfer.outgoing.is_empty():transfer.cancel("Handoff cancelled")
+			elif not transfer.incoming.is_empty():transfer.reply_proposal(index==0)
+			elif index==0:page("pause")
+			elif index-1<handoff_guests.size():transfer.start(handoff_guests[index-1])
+		"merge":
+			if index==0:
+				page("pause")
+			elif game.lan.visiting:
+				if index==1:game.lan.merge_session.claim_recovery.rpc_id(1)
+				elif index-2<merge_seeds.size():game.lan.merge_session.request(merge_seeds[index-2])
+				else:game.lan.merge_session.cancel_request()
+			elif rows[index]=="Claim my merge recovery":
+				game.lan.merge_session.claim_as_host()
+			else:
+				game.lan.merge_session.answer_offer(index==1)
+			if index!=0:page("merge")
 		"voice":
 			if index==1:page("pause")
 			else:
@@ -271,9 +369,11 @@ func activate(dir=1,adjust_only=false):
 				5:p.music=clampi(p.music+dir*5,0,100)
 				6:p.still=not p.still
 				7:p.large=not p.large
-				8:p.flashes=not p.flashes
-				9:page("nature")
-				10:page(previous)
+				8:p.view_distance=clampi(p.view_distance+dir*100,1100,1900)
+				9:p.sunlight=clampi(p.sunlight+dir*5,0,150)
+				10:p.flashes=not p.flashes
+				11:page("nature")
+				12:page(previous)
 			game.apply_prefs()
 		"seed":
 			match index:
@@ -350,8 +450,10 @@ func handle(e):
 			KEY_ESCAPE:
 				if state=="pause":page("play")
 				elif state=="nature":page("settings")
-				elif state=="voice":page("pause")
+				elif state in ["voice","merge"]:page("pause")
 				elif state=="devtool_guests":page("devtool")
+				elif state=="handoff":
+					if game.lan.handoff.incoming.is_empty() and game.lan.handoff.outgoing.is_empty():page("pause")
 				elif state!="title":page(previous)
 			_:
 				if state=="seed":
@@ -422,36 +524,80 @@ func toggle_chat():
 		chat.grab_focus()
 
 func add_message(sender,text):
-	messages.push_front({"text":sender+"   ·   "+text,"size":0,"layout":null})
+	push_chat(sender+": "+text,cream)
+
+func player_joined(author: String):
+	push_chat(author+" joined the world.",gold)
+
+func push_chat(text: String,color: Color):
+	messages.push_front({"text":text,"color":color,"size":0,"layout":null})
 	if messages.size()>20:messages.pop_back()
 	chat_time=9.
 
 func draw_chat():
-	if not chat.visible and (chat_time<=0 or messages.is_empty()):return
-	var bottom=784.
+	var expanded=chat.visible
+	var alpha=1. if expanded else minf(chat_time,1.)
+	var width=minf(570.,wide*.46)
+	var bottom=722. if expanded else 758.
 	var pt=21 if game.prefs.large else 18
-	if chat.visible:
-		draw_string_outline(body,Vector2(62,766),"Global",HORIZONTAL_ALIGNMENT_LEFT,-1,pt,4,Color("06111dec"))
-		draw_string(body,Vector2(62,766),"Global",HORIZONTAL_ALIGNMENT_LEFT,-1,pt,gold)
+	var visible_messages=[]
+	if alpha>0.:
+		for entry in messages:
+			if entry.size!=pt or entry.get("width",0.)!=width:
+				entry.size=pt
+				entry.width=width
+				entry.layout=TextParagraph.new()
+				entry.layout.width=width-45.
+				entry.layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
+				entry.layout.add_string(entry.text,body,pt)
+			var paragraph=entry.layout
+			var height=paragraph.get_size().y+9.
+			if bottom-height<(410. if expanded else 625.):break
+			bottom-=height
+			visible_messages.append([paragraph,bottom,entry.color])
+	if expanded or not visible_messages.is_empty():
+		var bounds=Rect2(46,bottom-16,width+46.,(792. if expanded else 770.)-bottom+16.)
+		draw_texture_rect(fade,bounds,false,Color(1,1,1,alpha))
+	for entry in visible_messages:
+		entry[0].draw_outline(get_canvas_item(),Vector2(62,entry[1]),4,Color("06111d",.93*alpha))
+		entry[0].draw(get_canvas_item(),Vector2(62,entry[1]),Color(entry[2],alpha))
+	if expanded:
+		var input_box=Rect2(58,727,width,38)
+		draw_rect(input_box,Color("081d2be6"))
+		draw_rect(input_box,Color(gold,.62),false,1.)
 		chat.scale=Vector2.ONE*zoom
-		chat.position=(margin+Vector2(145,739))*zoom
-		chat.size=Vector2(402,40)
-		bottom=728.
-	var alpha=1. if chat.visible else minf(chat_time,1.)
-	for entry in messages:
-		if entry.size!=pt:
-			entry.size=pt
-			entry.layout=TextParagraph.new()
-			entry.layout.width=484.
-			entry.layout.break_flags=TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE
-			entry.layout.add_string(entry.text,body,pt)
-		var paragraph=entry.layout
-		var h=paragraph.get_size().y+12.
-		if bottom< (728. if chat.visible else 784.) and bottom-h<(430 if chat.visible else 596):break
-		bottom-=h
-		paragraph.draw_outline(get_canvas_item(),Vector2(62,bottom+6),4,Color("06111d",.93*alpha))
-		paragraph.draw(get_canvas_item(),Vector2(62,bottom+6),Color(cream,alpha))
-		bottom-=2.
+		chat.position=(margin+input_box.position+Vector2(10,0))*zoom
+		chat.size=Vector2(width-20.,38)
+		txt("Global    ·    Enter Send    ·    Esc Collapse",62,786,14,gold)
+	elif show_hud:
+		txt("Enter   Chat",62,785,15,quiet)
+
+func draw_traveler_names():
+	for id in game.lan.avatars:
+		var avatar=game.lan.avatars[id]
+		if not avatar.visible or not game.lan.player_position(id).is_finite():continue
+		var rig=avatar.rig
+		var face=rig.get_bone_pose(rig.find_bone("face"))
+		var head=avatar.to_global(face*Vector3(0,1.96,0))
+		if game.cam.is_position_behind(head) or head.distance_squared_to(game.cam.global_position)>6400.:continue
+		var screen=game.cam.unproject_position(head)
+		if not Rect2(Vector2.ZERO,size).has_point(screen):continue
+		if game.pilot.ray(game.cam.global_position,head,1):continue
+		var point=screen/zoom-margin
+		var username=game.lan.player_name(id)
+		var level=game.voice.speech_level(id)
+		var pt=22 if game.prefs.large else 18
+		var width=body.get_string_size(username,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
+		var left=point.x-(width+(26. if level>.01 else 0.))*.5
+		if level>.01:
+			var icon_pos=Vector2(left,point.y-18.)
+			var fill_top=31.5-28.5*level
+			draw_texture_rect_region(MIC_FILL,Rect2(icon_pos+Vector2(0,fill_top*.5),Vector2(24,(48.-fill_top)*.5)),
+				Rect2(0,fill_top,48,48.-fill_top))
+			draw_texture_rect(MIC_OUTLINE,Rect2(icon_pos,Vector2(24,24)),false)
+			left+=26.
+		draw_string_outline(body,Vector2(left,point.y),username,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,5,Color("06111d"))
+		draw_string(body,Vector2(left,point.y),username,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,cream)
 
 func mic_badge():
 	var muted=not game.voice.open_mic
@@ -538,10 +684,9 @@ func _draw():
 		if not show_hud:
 			if chat.visible:draw_chat()
 			return
-		if state=="photo":
-			if life>0:txt(message,mid,785,20,gold,false,true)
-			txt(photo_hud_text(),mid,842,18,cream,false,true)
-			return
+		var fps_top=-margin.y+16.
+		draw_rect(Rect2(16.,fps_top,100.,32.),Color("081d2bbf"))
+		txt("%d FPS"%Engine.get_frames_per_second(),66.,fps_top+22.,17,cream,false,true)
 		var loc=game.pilot.position
 		var target=game.work.tracked
 		var distance=Vector2(loc.x-target.x,loc.z-target.z).length()
@@ -549,13 +694,9 @@ func _draw():
 		belt(mid)
 		if not game.benchmark:draw_chat()
 		txt(game.area,50,827,28,cream,true)
-		txt("SEED   %d      /      %02d   BELLS"%[game.code,game.record.bells.size()],52,857,15,gold)
-		var controls="%s   Journal     %s   Photo     Esc   Pause"%[game.key_label(KEY_J),game.key_label(KEY_P)]
-		if not game.lan.visiting:controls=game.key_label(KEY_I)+"   Pack     "+controls
-		if game.lan.active():controls="Tab   Players     "+controls
-		var controls_width=body.get_string_size(controls,HORIZONTAL_ALIGNMENT_LEFT,-1,21 if game.prefs.large else 17).x
-		txt(controls,wide-maxf(controls_width+36,515 if game.lan.active() else 398),850,17,cream)
-		if game.lan.active():draw_multiplayer(mid)
+		if game.lan.active():
+			draw_traveler_names()
+			draw_multiplayer(mid)
 		if target!=Vector3.INF:
 			var turn=wrapf(atan2(loc.x-target.x,loc.z-target.z)-game.cam.rotation.y,-PI,PI)
 			var u=mid-clampf(turn*175,-255.,255.)
@@ -578,7 +719,22 @@ func _draw():
 		elif game.remap>0:key_help="New key for "+OS.get_keycode_string(game.remap)+"    ·    Esc cancels"
 		if game.remap>=0:key_help+="    ·    Enter and F11 reserved"
 		txt(key_help,96,800,18,gold)
-	if state=="title" or state=="pause":
+	if state=="identity":
+		crest(119,97,19)
+		txt("Choose your player name",90,185,50,cream,true)
+		txt("Your name appears in chat and above your traveler.",96,246,20,quiet)
+		txt("Name",96,309,18,gold)
+		txt("Tag",423,309,18,gold)
+		txt("#",397,354,24,cream)
+		txt("Use 1–5 letters or numbers for your tag.",96,403,18,quiet)
+		if not identity_error.is_empty():txt(identity_error,96,447,18,gold)
+		identity_name.scale=Vector2.ONE*zoom
+		identity_name.position=(margin+Vector2(96,322))*zoom
+		identity_name.size=Vector2(280,48)
+		identity_tag.scale=Vector2.ONE*zoom
+		identity_tag.position=(margin+Vector2(423,322))*zoom
+		identity_tag.size=Vector2(132,48)
+	elif state=="title" or state=="pause":
 		crest(143,157,33)
 		line(209,157,346,157,Color(gold,.72))
 		diamond(352,157,3,gold,true)
@@ -599,7 +755,25 @@ func _draw():
 	else:
 		crest(119,97,19)
 		txt("W I N D H A L O S",172,103,17,gold)
-		txt({"voice":"Nearby voice","seed":"Worlds","journal":"Field journal","nature":"Nature sounds","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
+		txt({"nature":"Nature sounds","handoff":"Hand over world","merge":"World merge","voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
+	if state=="handoff":
+		txt("The new host will keep the playable save.",99,245,22,quiet)
+		if life>0:txt(message,99,303,19,gold)
+	if state=="merge":
+		if game.lan.visiting:
+			txt("Recovery items waiting   %d"%game.lan.merge_session.recovery_count,99,247,23,gold)
+			txt("A successful merge retires the selected local save.",99,303,19,quiet)
+			var items=game.lan.merge_session.recovery_preview
+			if not items.is_empty():
+				draw_rect(Rect2(665,205,400,360),Color("061521e8"))
+				txt("MERGE RECOVERY",700,249,20,gold)
+				for i in items.size():
+					var item=items[i]
+					txt("%d × %s"%[item.n,item.id.capitalize()],700,288+29*i,19,cream)
+		else:
+			var proposal=game.lan.merge_session.offer
+			txt("No pending request" if proposal.is_empty() else "Receiving guest world…" if proposal.accepted else "A guest wants to contribute their world.",99,245,22,gold)
+		if life>0:txt(message,99,648,19,gold)
 	if state=="voice":
 		var mode="Hosted world" if game.lan.active() else "Automatic discovery"
 		txt(mode if game.voice.enabled else "Voice disabled",99,252,26,gold)
@@ -656,7 +830,7 @@ func _draw():
 	var dev_page=state in ["devtool","devtool_guests"]
 	var sky_st=game.dev_sky_state() if state=="devtool" else {}
 	var p=game.prefs
-	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off","On" if p.flashes else "Off"]
+	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off","%.1f km"%(p.view_distance*.001),str(p.sunlight)+"%","On" if p.flashes else "Off"]
 	var y=top+gap*highlight
 	line(57,y,94,y,gold,1.2)
 	diamond(109,y,6.3,gold,true)
@@ -666,7 +840,7 @@ func _draw():
 		var row=top+i*gap
 		txt(rows[i],138 if sel else 132,row+8,22 if dev_page else (24 if settings else 26),c)
 		if state=="nature" and i<NATURE.size():txt("‹    "+str(p.mix[NATURE[rows[i]]])+"%    ›",482,row+8,21,c,false,true)
-		elif settings and i<9:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
+		elif settings and i<vals.size():txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
 		elif state=="devtool":
 			var val=""
 			var arrows=true
@@ -694,11 +868,12 @@ func _draw():
 		elif state=="devtool_guests" and i<dev_guest_ids.size():
 			var granted=game.lan.guest_has_dev_access(dev_guest_ids[i])
 			txt("‹    "+("Temporary" if granted else "Off")+"    ›",505,row+8,19,c,false,true)
-	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
+	if settings:txt("Graphics preset streaming and grass density apply on world entry.",94,810,17,quiet)
 	if state=="nature" and p.sound==0:txt("Ambience is muted. Raise it in Settings to hear nature sounds.",94,772,17,gold)
 	if dev_page and life>0:txt(message,92,812,17,Color(gold,minf(life*1.7,1.)))
 	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings or state=="nature" else "")
-	if state=="join":help="Enter    Join         Esc    Back"
+	if state=="identity":help="Enter    Continue"
+	elif state=="join":help="Enter    Join         Esc    Back"
 	elif state=="devtool":help="↑ ↓    Select         ← →    Adjust         Enter    Trigger         F8 / Esc    Close"
 	elif state=="devtool_guests":help="↑ ↓    Select         ← → / Enter    Toggle         Esc    Back"
 	txt(help,97,850,17,quiet)
@@ -725,11 +900,13 @@ func draw_multiplayer(mid):
 	line(left+22,top_row+49,left+406,top_row+49,Color(gold,.42))
 	for i in ids.size():
 		var id=ids[i]
-		var label="Host" if id==1 else "Guest %d"%i
+		var label=game.lan.player_name(id)
 		if id==self_id:label+="  ·  You"
 		var ping=game.lan.roster_ping(id)
 		var y=top_row+80+42*i
-		txt(label,left+22,y,20,cream)
+		var pt=24 if game.prefs.large else 20
+		var end=Vector2(left+22,y)
+		draw_string(body,end,label,HORIZONTAL_ALIGNMENT_LEFT,295,pt,cream)
 		txt("%d ms"%ping if ping>=0 else "—",left+337,y,18,quiet)
 
 var searching=false
@@ -1008,6 +1185,9 @@ func desk():
 	txt(b.status,948,798,19,gold)
 	txt("Esc   Back       Tab   Change panel       Arrows   Browse       Enter   Move       Shift   Transfer       X   Split       G   Drop",112,866,17,cream)
 func pack_input(e):
+	if game.lan.visiting:
+		if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_I,KEY_TAB]:page("play")
+		return
 	var b=game.work.pack
 	var m=matches()
 	if e is InputEventMouseMotion or e is InputEventMouseButton:

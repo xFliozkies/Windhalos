@@ -8,7 +8,26 @@
 
 - Restored the photo wheels and camera controls alongside F8 Sky & Weather. Photo previews stay private, tree shelter follows the photo camera, and LAN visitors see the host's weather and lightning. Mistbell orchids respond to the restored clock.
 
-- Host-only Sky & Weather dev-tool (F8) with temporary session-only guest grants, live At Rest UI, local Photo Mode time/weather preview, Shooting Star, Lightning Strike, Meteor Shower, Aurora Veil, Firefly Drift, and physically-grounded post-rain Rainbow events.
+- Hosts can grant guests temporary access to F8 Sky & Weather controls. Use matching protocol 9 builds to play together.
+
+- New worlds arrange 1,024 m terrain groups from Hesiod. Open grasslands have sparse honey and crimson maples, flower patches and small rocks. Mountain slopes have green trees and understory plants.
+
+- Global chat announces guests by name when they join. Felled trees hinge and bounce against terrain and solid obstacles. Storm lightning strikes moving cells, and mature Mistbell Orchids follow the visible time in Photo Mode.
+
+- Shooting stars and meteor showers launched from Sky & Weather now cross the current view. Sola’s neck is hidden with her head in first person to prevent camera clipping.
+
+- Heavy showers can leave a rainbow when the sun returns. Storms bring darker clouds and gusting rain. Reduce flashes in Settings hides lightning flashes and bolts while preserving thunder.
+
+- The play HUD shows FPS in the upper-left corner. New profiles use the updated grass shading and wind defaults.
+
+- Set render distance and direct sunlight strength in Settings. The view defaults to 1.5 km, with distant haze starting at 1 km.
+- Sea-level water follows submerged terrain.
+
+- Press Shift+G in Photo Mode to adjust grass shading, patch size and wind live. Use Save to keep the settings locally.
+
+- Curved tufts bend in the wind around the existing wildflowers. Softer patches of light continue across the grass and ground, reducing dark bands when viewed from above.
+
+- Guests can contribute a compatible saved world after joining. Host placements win conflicts, and the requester can claim the displaced items from Merge Recovery. Invite hosts can hand the world over to a willing guest.
 
 - Tree canopies shelter the ground and water beneath them during rain and thunderstorms. Falling drops catch nearby lights.
 
@@ -35,7 +54,9 @@
 
 - Explore four new lowland regions beyond the starting valley. Windgrass Plains, Amber Savanna, Redglass Desert and Moonbloom Reach each have a distinctive ground palette and a discovery entry in the journal.
 - Host up to three guests with a reusable invite code or direct IP. The player list and remote travelers include everyone in the world.
-- Press Enter for Global chat. Hosted worlds use the game connection for chat and nearby voice, including WebRTC invites. Outside a session, discovery uses the same LAN and seed. Messages appear over the scenery, and typing leaves flight and world time running.
+- Press Enter for Global chat. Hosted worlds use the game connection for chat and nearby voice, including WebRTC invites. Outside a session, discovery uses the same LAN and seed. The collapsible chat has a dark left-to-right fade and displays messages as `name: message`. Typing leaves flight and world time running.
+- Choose an in-game name and tag on first launch. Hosted worlds show names in the player list and above travelers, with a green microphone level beside active speakers.
+- Removed the in-play shortcut strips and the seed and bell-count line from the HUD.
 - Nearby voice connects automatically within the same seed. T controls the microphone and Y controls incoming speech. The two controls work independently, and disabling voice keeps Global chat available.
 - The mic fills blue as you speak louder. The speaker turns blue when you hear another player.
 - Mist thins as you climb above the lake, keeping hills and trees visible in flight.

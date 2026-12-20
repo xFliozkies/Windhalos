@@ -25,10 +25,11 @@ var vel=Vector3.ZERO
 var grounded=true
 var glide=false
 var testing=false
+var needs_identity=false
 var filming=false
 var benchmark=false
 var code=74
-var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"flashes":false,"large":false,"mix":{}}
+var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"flashes":false,"large":false,"view_distance":1500,"sunlight":100,"mix":{}}
 var record={}
 var nearest=Vector3.INF
 var area="Sunlake Grove"
@@ -41,6 +42,7 @@ var climate = Climate.new()
 var studio
 var light_timer=0.
 var climate_clock=0.
+var sky_random=RandomNumberGenerator.new()
 var weather=-1
 var time_speed=1.
 var lan_clock_running=true
@@ -69,22 +71,23 @@ var warm=0
 var frames=0
 
 func _ready():
+	get_tree().auto_accept_quit=false
+	testing=not args.is_empty()
+	if testing:
+		shelf="user://qa-II/"
+		voice.user_tag="QA"
+	DirAccess.make_dir_recursive_absolute(shelf)
 	lan.game=self
 	add_child(lan)
-	# Standalone showroom runs return early and still need both nodes freed.
 	voice.session=lan
 	voice.sky_state_received.connect(_on_voice_sky_state)
 	voice.sky_event_received.connect(_on_voice_sky_event)
 	voice.peer_joined.connect(_on_voice_peer_joined)
 	add_child(voice)
-	get_tree().auto_accept_quit=false
-	testing=not args.is_empty()
-	if testing:shelf="user://qa-II/"
-	DirAccess.make_dir_recursive_absolute(shelf)
 	if not testing:
 		for filename in DirAccess.get_files_at("user://"):
 			if filename=="options.dat" or (filename.begins_with("valley-") and filename.ends_with(".dat")):
-				if not FileAccess.file_exists(shelf+filename):
+				if not FileAccess.file_exists(shelf+filename) and not FileAccess.file_exists(shelf+"retired-"+filename):
 					DirAccess.copy_absolute("user://"+filename,shelf+filename)
 	if "plates" in args or "gallery" in args:
 		pilot.model.rig.free()
@@ -94,16 +97,21 @@ func _ready():
 		cam.free()
 		showroom()
 		return
-	if FileAccess.file_exists(shelf+"options.dat"):
-		var options=FileAccess.open(shelf+"options.dat",FileAccess.READ).get_var()
-		if options is Dictionary:
-			prefs.merge(options.prefs,true)
-			code=options.code
+	var options=lan.Worlds.read(shelf+"options.dat")
+	if options is Dictionary:
+		prefs.merge(options.get("prefs",{}),true)
+		code=options.get("code",code)
+		var saved_name=voice.clean_name(str(options.get("username","")))
+		var saved_tag=voice.clean_tag(str(options.get("user_tag","")))
+		if not saved_name.is_empty() and not saved_tag.is_empty():
+			voice.username=saved_name
+			voice.user_tag=saved_tag
+	needs_identity=not testing and voice.user_tag.is_empty()
 	prefs.mix=Score.nature_levels(prefs.mix)
 	pilot.game=self
 	add_child(pilot)
 	add_child(cam)
-	cam.far=1650.
+	cam.far=1500.
 	cam.near=.06
 	sky=Surface.new()
 	add_child(sky)
@@ -120,6 +128,7 @@ func _ready():
 	layer.add_child(ui)
 	studio=preload("ui/photo/photo.tscn").instantiate()
 	layer.add_child(studio)
+	lan.handoff.restore_pending()
 	if "audit" in args:
 		enter(74,false,true)
 		audit()
@@ -151,19 +160,25 @@ func mx():return pilot.position.x if benchmark else world.map_x(pilot.position)
 func mz():return pilot.position.z if benchmark else world.map_z(pilot.position)
 func save():
 	if lan.visiting or title_after_load or benchmark or not world or ui.state=="loading" or (studio and studio.preview):return
-	record.location=[mx(),mz(),cam.rotation.x,cam.rotation.y]
-	record.time=climate.clock.hours()/24.
-	record.environment=climate.snapshot()
-	record.altitude=pilot.position.y
-	record.flying=glide
-	record.momentum=pilot.velocity
-	var file=FileAccess.open(shelf+"valley-%d.tmp"%code,FileAccess.WRITE)
-	if not file:return
-	file.store_var(record)
-	file.flush()
-	file.close()
-	DirAccess.rename_absolute(shelf+"valley-%d.tmp"%code,shelf+"valley-%d.dat"%code)
+	persist_world(record)
+
+func persist_world(data: Dictionary) -> bool:
+	if lan.visiting or title_after_load or benchmark or not world or lan.handoff.finishing or lan.handoff.blocks_slot(code):return false
+	var rotation=studio.camera.start.basis.get_euler() if studio and studio.preview else cam.rotation
+	data.location=[mx(),mz(),rotation.x,rotation.y]
+	data.time=climate.clock.hours()/24.
+	data.environment=climate.snapshot()
+	data.altitude=pilot.position.y
+	data.flying=glide
+	data.momentum=pilot.velocity
+	if lan.Worlds.write(shelf+"valley-%d.dat"%code,data)!=OK:return false
 	last_saved=0.
+	return true
+
+func apply_host_merge(data: Dictionary):
+	# Field tools keep a reference to the current pack array.
+	data.bag=record.bag
+	apply_lan_world(data,data.elapsed)
 
 func apply_prefs():
 	var q=prefs.quality
@@ -175,12 +190,21 @@ func apply_prefs():
 	get_viewport().scaling_3d_scale=[.63,.81,1.,1.,1.16][q]
 	get_viewport().use_taa=true
 	RenderingServer.directional_shadow_atlas_set_size([1024,2048,4096,4096,6144][q],true)
+	prefs.view_distance=clampi(int(prefs.view_distance),1100,1900)
+	prefs.sunlight=clampi(int(prefs.sunlight),0,150)
+	cam.far=float(prefs.view_distance)
+	sky.view_distance=cam.far
+	sky.sunlight=prefs.sunlight*.01
 	sky.refresh()
 	cam.fov=prefs.fov
 	music.apply_mix(prefs)
-	if not testing:
-		var selected_seed=ui.lan_seed if lan.visiting or lan.joining else code
-		FileAccess.open(shelf+"options.dat",FileAccess.WRITE).store_var({"code":selected_seed,"prefs":prefs})
+	save_options()
+
+func save_options() -> bool:
+	if testing:return true
+	var selected_seed=ui.lan_seed if lan.visiting or lan.joining else code
+	return lan.Worlds.write(shelf+"options.dat",{"code":selected_seed,"prefs":prefs,
+		"username":voice.username,"user_tag":voice.user_tag})==OK
 
 func enter(s,bench=false,menu=false,visit={}):
 	# Resolve the generator before dismantling the current scene. Never
@@ -188,10 +212,13 @@ func enter(s,bench=false,menu=false,visit={}):
 	var saved=visit
 	if visit.is_empty() and !bench and !menu and (!testing or "reload" in args):
 		var path=shelf+"valley-%d.dat"%s
+		if FileAccess.file_exists(shelf+"merge-pending-%d.dat"%s) or lan.handoff.blocks_slot(s):
+			ui.say("Transfer pending. Rejoin the destination world to confirm.",8.)
+			return
 		if FileAccess.file_exists(path):
 			var file=FileAccess.open(path,FileAccess.READ)
 			var data=file.get_var() if file else null
-			if !(data is Dictionary) or data.get("version") not in [1,2] or data.get("generator","atlas") not in ["atlas",Stream.Highlands.GENERATOR]:
+			if !(data is Dictionary) or data.get("version") not in [1,2] or data.get("generator","atlas") not in ["atlas",Stream.Highlands.GENERATOR,Stream.Geology.GEOLOGY_ID]:
 				ui.say("Unable to open this world version")
 				return
 			saved=data
@@ -208,13 +235,15 @@ func enter(s,bench=false,menu=false,visit={}):
 	if !saved.is_empty():
 		record=saved
 	elif !bench and !menu and !testing:
-		record.generator=Stream.Highlands.GENERATOR
-	var mountains=record.get("generator","atlas")==Stream.Highlands.GENERATOR
-	cam.far=95000. if mountains else 1650.
+		record.generator=Stream.Geology.GEOLOGY_ID
+	var geology=record.get("generator","atlas")==Stream.Geology.GEOLOGY_ID
+	var mountains=geology or record.get("generator","atlas")==Stream.Highlands.GENERATOR
 	sky.mountains=mountains
-	catalog.sources.Stone.stone.set_shader_parameter("snow_band",Vector2(2664,3024) if mountains else Vector2(58,72))
+	catalog.sources.Stone.stone.set_shader_parameter("snow_band",Vector2(10000,11000) if geology else Vector2(2664,3024) if mountains else Vector2(58,72))
 	record.version=2
 	record.merge({"changes":{},"elapsed":0.})
+	if not menu and not bench and not record.has("transfer_world_id"):
+		record.transfer_world_id=lan.Worlds.id()
 	pilot.first=true
 	pilot.visible=not menu and not filming
 	ui.life=0.
@@ -253,13 +282,14 @@ func enter(s,bench=false,menu=false,visit={}):
 	bird_center=Vector3.ZERO
 	var start=record.location
 	if not bench:
-		world.field=Stream.Highlands.new(code) if mountains else Stream.Atlas.new(74 if menu else code,record.get("generation",0))
+		world.field=Stream.Geology.new(code) if geology else Stream.Highlands.new(code) if mountains else Stream.Atlas.new(74 if menu else code,record.get("generation",0))
 		world.anchor=Vector2i(roundi(start[0]/48.),roundi(start[1]/48.))
 		world.quality=prefs.quality
 		world.changes=record.changes
 		world.pins=record.pins
 		world.elapsed=record.elapsed
 	world.lib=catalog
+	world.water=sky.water
 	catalog.sources.Stone.meadow.set_shader_parameter("origin_offset",Vector2.ZERO if bench else Vector2(world.anchor)*48.)
 	add_child(world)
 	shelter=preload("sky/shelter.gd").new()
@@ -294,6 +324,7 @@ func is_devtool_host() -> bool:
 	return world != null and not lan.visiting and not benchmark and not title_after_load
 
 func can_use_devtool() -> bool:
+	if lan.joining or lan.leaving or lan.session_closing:return false
 	return is_devtool_host() or (world != null and lan.visiting and lan.dev_granted and not benchmark and not title_after_load)
 
 func _world_weather_values(phase: float, w: int) -> Vector3:
@@ -362,7 +393,7 @@ func apply_lan_sky_state(state: Dictionary):
 func apply_lan_sky_event(event_name: String, payload: Dictionary = {}):
 	if event_name=="shooting_star" and life:
 		var seed_val=int(payload.get("seed",0))
-		life.trigger_shooting_star(cam.position,seed_val)
+		life.trigger_shooting_star(cam,seed_val)
 	elif event_name=="lightning_strike" and storm:
 		var seed_val=int(payload.get("seed",0))
 		storm.trigger_strike(self,seed_val)
@@ -375,9 +406,9 @@ func try_spawn_natural_rainbow(was_thunder: bool, roll: float = -1.0) -> bool:
 	var sun_elev=sin(sun_a)
 	var sun_day=smoothstep(-.12,.2,sun_elev)
 	if sun_elev<=.02 or sun_day<=.25 or rainbow_enabled or rainbow_natural_timer>0.:return false
-	var r=randf() if roll<0. else roll
+	var r=sky_random.randf() if roll<0. else roll
 	if r<(0.60 if was_thunder else 0.45):
-		rainbow_natural_timer=randf_range(55.,90.)
+		rainbow_natural_timer=sky_random.randf_range(55.,90.)
 		_broadcast_sky_state()
 		return true
 	return false
@@ -473,7 +504,7 @@ func dev_trigger_shooting_star() -> bool:
 		lan.send_dev_action("shooting_star",{})
 		return true
 	var seed_val=randi()|1
-	life.trigger_shooting_star(cam.position,seed_val)
+	if not life.trigger_shooting_star(cam,seed_val):return false
 	_broadcast_sky_event("shooting_star",{"seed":seed_val})
 	return true
 
@@ -566,7 +597,7 @@ func dev_weather_name(w = null) -> String:
 	return "Auto"
 
 func enter_visit(seed, snapshot):
-	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR]:return false
+	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR,Stream.Geology.GEOLOGY_ID]:return false
 	enter(seed,false,false,snapshot)
 	return true
 
@@ -600,11 +631,12 @@ func home():
 		pose(0.,9.,-.113,0.)
 		ui.page("play")
 func leave(notify_host=true):
-	if lan.leaving:return
+	if lan.leaving or (lan.hosting and lan.session_closing):return
 	if studio.preview:studio.leave(true)
 	var previous_seed=ui.lan_seed if lan.visiting else code
 	save()
 	if notify_host and lan.visiting and lan.invite:await lan.prepare_departure()
+	if lan.hosting and lan.invite and not lan.guests.is_empty():await lan.prepare_host_close()
 	lan.close()
 	enter(previous_seed,false,true)
 func pose(x,z,pitch,yaw,h=1.68):
@@ -660,6 +692,8 @@ func shutdown():
 	shutting=true
 	voice.leave()
 	if ui and not testing:save()
+	if lan.hosting and lan.invite and not lan.guests.is_empty() and not lan.handoff.draining():
+		await lan.prepare_host_close()
 	lan.close()
 	if world and is_instance_valid(world):
 		for stream_player in world.find_children("*","AudioStreamPlayer3D",true,false):
@@ -682,14 +716,20 @@ func _notification(what):
 		save()
 
 func want_mouse_captured():
-	if studio and ui and ui.state=="photo":return not studio.cursor and studio.panel==""
+	if studio and ui and ui.state=="photo":return not ui.meadow.visible and not studio.cursor and studio.panel==""
 	return ui!=null and ui.state=="play" and not pointer_free
 
 func sync_mouse_mode():
-	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if want_mouse_captured() and not testing else Input.MOUSE_MODE_VISIBLE
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if want_mouse_captured() and capture_play_mouse() else Input.MOUSE_MODE_VISIBLE
 
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
+	if ui.state=="identity":
+		if e is InputEventKey and e.pressed and e.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+			if not e.echo:ui.confirm_identity()
+			get_viewport().set_input_as_handled()
+		elif e is InputEventMouseButton or e is InputEventMouseMotion:ui.handle(e)
+		return
 	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
 	# Leave system and text-editing shortcuts to the OS and focused text fields.
 	if e is InputEventKey and (e.ctrl_pressed or e.alt_pressed or e.meta_pressed):
@@ -706,6 +746,7 @@ func _input(e):
 				return
 			if ui.chat.visible and e.keycode==KEY_ESCAPE:
 				ui.close_chat()
+				ui.chat_time=0.
 				get_viewport().set_input_as_handled()
 				return
 		if ui.chat.visible:return
@@ -728,6 +769,13 @@ func _input(e):
 		if e is InputEventKey and prefs.bindings.has(e.keycode):
 			e=e.duplicate()
 			e.keycode=prefs.bindings.find_key(e.keycode)
+		if e is InputEventKey and e.pressed and not e.echo and not studio.busy:
+			if (e.keycode==KEY_G and e.shift_pressed and studio.panel=="") or (ui.meadow.visible and e.keycode==KEY_ESCAPE):
+				ui.meadow.visible=not ui.meadow.visible
+				sync_mouse_mode()
+				get_viewport().set_input_as_handled()
+				return
+		if ui.meadow.visible:return
 		studio.handle(e)
 		if is_inside_tree():get_viewport().set_input_as_handled()
 		return
@@ -779,7 +827,7 @@ func _input(e):
 			elif not benchmark:voice.open_mic=true
 		KEY_I,KEY_TAB:
 			if e.keycode==KEY_TAB and lan.active():return
-			if lan.visiting:ui.say("The host handles gathering and crafting during visits")
+			if lan.visiting:ui.page("pack")
 			elif work.timer<=0:
 				work.cancel()
 				ui.page("pack")
@@ -932,6 +980,9 @@ func _physics_process(dt):
 		work.tick(dt)
 		record.elapsed+=dt
 		world.elapsed=record.elapsed
+func capture_play_mouse():
+	return not testing
+
 func voice_has_focus():
 	return get_window().has_focus() or DisplayServer.get_name()=="headless"
 
@@ -963,11 +1014,9 @@ func _process(dt):
 		if not title_after_load and not glide:
 			var v=pilot.position
 			var hit=pilot.ray(v+Vector3.UP*26.,v-Vector3.UP*.29,1)
-			if hit and hit.position.y>v.y-.02:
+			if hit and hit.position.y>v.y-.02 and (not record.has("altitude") or hit.position.y<v.y+5.):
 				pilot.position.y=hit.position.y+.048
-		ui.page("title" if title_after_load else "play")
-		if lan.visiting:ui.say("Visiting world   ·   F Fly   ·   Tab Players   ·   Esc Pause",5.)
-		elif not title_after_load:ui.say("F   Fly     ·     I   Craft     ·     F5   View     ·     J   Journal",5.)
+		ui.page(("identity" if needs_identity else "title") if title_after_load else "play")
 	var awake=ui.state=="play"
 	var photo=ui.state=="photo"
 	var devtool=ui.state in ["devtool","devtool_guests"]
@@ -1004,6 +1053,7 @@ func _process(dt):
 					try_spawn_natural_rainbow(was_thunder)
 			climate_clock=0.
 			if awake or photo:
+				work.update_orchid_lighting()
 				markers()
 				if not benchmark:
 					var next_area=world.field.region(mx(),mz())
@@ -1038,7 +1088,7 @@ func _process(dt):
 	bird_center=bird_center.lerp(cam.position,1.-exp(-effect_dt*.085))
 	life.flock=bird_center
 	if storm:storm.update(effect_dt,self,not prefs.flashes)
-	life.update(effect_dt,cam.position,sky,sky.storm)
+	life.update(effect_dt,cam,sky,sky.storm)
 	RenderingServer.global_shader_parameter_set("forest_walker",Vector4(pilot.position.x,pilot.position.y+.64,pilot.position.z,1.85 if glide else 1.02))
 	var shore=music.shore_gain(dt,world.field,Vector2(mx(),mz()),pilot.position.y)
 	var airspeed=pilot.get_real_velocity().length() if glide else 0.
@@ -1054,7 +1104,7 @@ func shoot():
 		sky.mist=float(item[0]=="fog")
 		sky.refresh()
 		for n in 16:
-			life.update(.033,cam.position,sky)
+			life.update(.033,cam,sky)
 			await RenderingServer.frame_post_draw
 		preload("output.gd").png(get_viewport(), "benchmark/"+item[0]+".png")
 		print(item[0]," ",Engine.get_frames_per_second())

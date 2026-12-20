@@ -1,10 +1,14 @@
 # A field guide to Windhalos
 
+In **Settings**, adjust **Render distance** from 1.1 to 1.9 km. It defaults to 1.5 km, with clear-weather haze starting at 1 km. **Sunlight strength** adjusts direct sunlight from 0% to 150% and defaults to 100%. Both settings take effect immediately and are saved locally.
+
+The top-left FPS counter is part of the play HUD.
+
 On Linux x86-64 with a Vulkan display, run `./Play.sh` from the extracted package. You can verify the files first with `sha256sum -c SHA256SUMS`. If the script lost its permissions, run `chmod +x Play.sh Windhalos.x86_64`. The executable contains the game. Keep the credits and licenses with it.
 
 Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 999999999. Entering the same number resumes that slot. All seeds begin in Sunlake Grove. The title looks out over seed 74.
 
-**To explore the new highlands**, enter an unused seed. Your first 768 metres around the grove follow the familiar terrain. Beyond the grove, the relief changes gradually over several kilometres. From 6 km out you are in the full mountain landscape. Fly above the tree line in clear weather to see the next range. The climb limit follows the ground, so approach steep faces along their slopes. Existing slots continue on their original terrain, even after returning to the grove.
+**To explore the new terrain**, enter an unused seed. The starting hollow blends into open grassland, with Shattered Peaks, Stump Badlands, and Tibesti Massif beyond. The climb limit follows the ground, so approach steep faces along their slopes. Existing slots keep their original terrain when you reload or return to the grove.
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 
@@ -14,11 +18,15 @@ In **Settings**, Ambience controls environmental sounds and effects. Music contr
 
 Waves fade out about 15 metres inland. Flight wind rises in pitch and volume as you speed up. Rain hitting land or water falls quiet once you fly 14 metres above the surface.
 
+## Player names
+
+On first launch, enter a name and a tag of one to five ASCII letters or digits. Windhalos uppercases the tag and saves both on this device. Nearby avatars and the **Tab** player list use the name. A hosted world distinguishes matching name-and-tag pairs with temporary numbers in join order, starting with 1 and 2. Names are self-chosen.
+
 ## Global chat
 
-Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels. Open chat again to see recent messages. Chat clears when you leave the world.
+Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels and collapses chat. Open chat again to see recent messages. Chat clears when you leave the world. Global chat announces guests by name when they finish loading.
 
-In a hosted world, Global reaches all connected players at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Your computer account name accompanies each message and cannot be edited in the game. Names are unverified. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.
+In a hosted world, Global reaches all connected players at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Messages use the format `name: message`. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.
 
 ## Nearby voice
 
@@ -28,7 +36,7 @@ In a hosted world, voice uses the same connection as the game. LAN discovery sto
 
 Press **T** to toggle the microphone. The mic is red when muted and white when quiet. Blue rises inside the mic as your voice gets louder, even while playing alone. You can listen while muted. Voices fade with distance and stop at 30 metres, including vertical distance. Opening menus or switching windows mutes you. Press T again after returning to play.
 
-**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat available. Outside a hosted world, discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. LAN discovery and direct IP play send unencrypted audio. WebRTC carries speech over the game connection. The host relays guest audio to nearby listeners.
+**Esc → Nearby voice** shows the last player count and lets you disable voice for this session while keeping chat available. Outside a hosted world, discovery broadcasts the seed, even when muted. Players with voice enabled send positions directly to discovered peers. Only nearby players receive your enabled microphone audio. LAN discovery and direct IP play send unencrypted audio. WebRTC carries speech over the game connection. The host relays guest audio to nearby listeners. An outlined mic appears beside a speaking traveler’s name, and its green fill rises with their volume.
 
 ## Play with friends
 
@@ -45,6 +53,16 @@ If the connection fails, check that the host is still listening, the address is 
 ### Join with an invite code
 
 In an online-enabled build, choose **Host world → Host by code** from the pause menu. Share the same code with up to three friends. They paste it into **Join world** from the title screen. When a guest leaves, another can use the same code. The release operator configures the service and bundles the WebRTC extension before distributing the build.
+
+### Contribute a world after joining
+
+After joining as a guest, open **Esc → World merge** and select your saved world for this seed. Both worlds need the same generator. Atlas worlds also need the same terrain generation. The host accepts or declines the request. On acceptance the game downloads the entire contribution before preparing the merge. The host's placements win overlaps. Your conflicting placeable items, chest contents, and the selected save's backpack go into **Merge Recovery**. Items that do not fit in your backpack stay available there. Press **I** to inspect your guest pack.
+
+A confirmed merge retires the contributing save from the playable list. If confirmation is interrupted, rejoin the destination world to resolve the pending transfer. Recovery follows your profile on this device.
+
+### Hand over hosting
+
+In an invite-code session, the host can choose **Esc → Hand over & leave** and pick a connected guest. That guest must accept and have a free save slot for the seed. Once the guest has staged the checkpoint and the invite service confirms the switch, the former host leaves and the other guests reconnect. Anyone who misses the reconnect can enter the original code while its redirect is active or get the new host's code. The former host can join as a guest. An interrupted handoff can leave a slot locked while its result is being checked.
 
 ## Moving and looking
 
@@ -66,6 +84,13 @@ In an online-enabled build, choose **Host world → Host by code** from the paus
 | Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. Both Enter keys and F11 are reserved. Esc cancels and F3 restores defaults. The photo and wheel prompts follow your bindings. |
 
 Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Press **T** for the time dial or **V** for the weather wheel. Repeat the key to cycle presets, or hold **T** to scrub time. These [photo previews](photo-mode.md) are private. **F8** opens live Sky & Weather controls for the host or a guest with permission. Enter confirms a panel and Esc cancels it. With panels closed, Enter saves a photograph to Pictures with a user-data fallback. P or Esc returns to play.
+
+In Photo Mode press **G** for composition guides or **Shift+G** for the Meadow panel. The camera stays still while you drag the sliders. Close the panel with **Shift+G** or **Esc** before using **T** and **V** or capturing a photo.
+
+- Lower **Ground pattern** to soften the grass color on the terrain. Zero removes the meadow pattern from the ground. **Patch contrast** affects both blades and ground. **Patch size** changes the spacing of the color patches.
+- Lower **Blade relief** for softer lighting, **Root shade** for lighter roots or **Brightness** for a darker meadow.
+- **Wind strength** changes how far grass bends. **Wind shimmer** changes how the tips brighten and darken in a gust.
+- Changes carry into play. **Save** keeps them on this device across sessions and worlds. **Revert** reloads the last saved settings. **Defaults** previews the original settings. Press Save afterwards to keep them.
 
 Leafy trees shelter the ground and water below their crowns in rain and thunderstorms. Rain still falls through gaps and returns when you fell the tree.
 

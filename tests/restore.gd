@@ -31,7 +31,16 @@ func run():
 	root.add_child(game)
 	while game.ui.state == "loading":
 		await process_frame
-	check(game.ui.state == "title" and game.shelf == "user://Living/", "normal title and Living directory")
+	check(game.ui.state == "identity" and game.shelf == "user://Living/", "existing slots open the first-run name prompt")
+	game.ui.confirm_identity()
+	check(game.ui.state == "identity", "empty identity stays on the prompt")
+	game.ui.identity_name.text = "Rowan"
+	game.ui.identity_tag.text = "a!b12c6"
+	game.ui.format_identity_tag(game.ui.identity_tag.text)
+	game.ui.confirm_identity()
+	var options = FileAccess.open("user://Living/options.dat", FileAccess.READ).get_var()
+	check(game.ui.state == "title" and options.username == "Rowan" and options.user_tag == "AB12C",
+		"player name and uppercase five-character tag are saved")
 	check(FileAccess.open(SLOT, FileAccess.READ).get_var() == expected, "copy only missing slot")
 	game.ui.activate()
 	while game.ui.state == "loading":
@@ -76,11 +85,24 @@ func run():
 		game.enter(616)
 		while game.ui.state == "loading":
 			await process_frame
-		var highlands = preload("res://world/highlands.gd")
-		check(game.world.field.get_script() == highlands, "new slot uses Highlands")
-		var mountain_height = game.world.field.height(850., -1720.)
+		var geology = preload("res://world/geology.gd")
+		check(game.world.field.get_script() == geology, "new slot uses Geology")
+		var new_height = game.world.field.height(850., -1720.)
 		game.save()
 		game.enter(616)
+		while game.ui.state == "loading":
+			await process_frame
+		check(game.world.field.get_script() == geology and game.world.field.height(850., -1720.) == new_height, "Geology survives reload")
+		var highlands = preload("res://world/highlands.gd")
+		var mountain_slot = legacy.duplicate(true)
+		mountain_slot.generator = highlands.GENERATOR
+		game.enter(615, false, false, mountain_slot)
+		while game.ui.state == "loading":
+			await process_frame
+		check(game.world.field.get_script() == highlands, "existing Highlands slot keeps Highlands")
+		var mountain_height = game.world.field.height(850., -1720.)
+		game.save()
+		game.enter(615)
 		while game.ui.state == "loading":
 			await process_frame
 		check(game.world.field.get_script() == highlands and game.world.field.height(850., -1720.) == mountain_height, "Highlands survives reload")

@@ -141,8 +141,6 @@ func sync():
 			node.get_node("Bloom").scale=Vector3.ONE*(.27+.85*growth if a.plant.ends_with("cutting") else .87)
 			if a.plant=="mistbell orchid cutting" and growth>=1.:
 				var flower=node.get_node("Bloom")
-				var dusk=smoothstep(.66,.735,game.sky.phase)*(1.-smoothstep(.88,.99,game.sky.phase))
-				flower.scale*=Vector3(.42+.58*dusk,1.,.42+.58*dusk)
 				if not flower.has_node("Pearl"):
 					var glow=OmniLight3D.new()
 					glow.name="Pearl"
@@ -150,7 +148,7 @@ func sync():
 					glow.omni_range=1.65
 					glow.light_color=Color("fff2ce")
 					flower.add_child(glow)
-				flower.get_node("Pearl").light_energy=dusk*1.4
+				light_orchid(flower)
 		if kind.ends_with("sapling"):
 			grow_tree(node,Pack.species(a),clampf((r.elapsed-a.since)/220.,0.,1.))
 		objects[key]={"key":key,"kind":kind,"v":node.position,"size":1.,"site":a}
@@ -178,6 +176,16 @@ func grow_tree(node,tree,age):
 	var size=lerpf(.16,.96,age)
 	hull.shape.size=Vector3(size,minf(target,.85+4.25*age),size)
 	hull.position.y=hull.shape.size.y*.5
+func light_orchid(flower: Node3D):
+	var dusk=smoothstep(.66,.735,game.sky.phase)*(1.-smoothstep(.88,.99,game.sky.phase))
+	var width=flower.scale.y*(.42+.58*dusk)
+	flower.scale=Vector3(width,flower.scale.y,width)
+	flower.get_node("Pearl").light_energy=dusk*1.4
+
+func update_orchid_lighting():
+	for node in placed.values():
+		var flower=node.get_node_or_null("Bloom")
+		if flower and flower.has_node("Pearl"):light_orchid(flower)
 
 func gather_near():
 	objects.clear()

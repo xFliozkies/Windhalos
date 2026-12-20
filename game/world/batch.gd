@@ -8,6 +8,12 @@ var original={}
 var footprints=[]
 var roles={}
 var blades={}
+# Reference the worker's existing terrain samples for visual tuft alignment.
+var surface_points=PackedVector3Array()
+var surface_normals=PackedVector3Array()
+var surface_colors=PackedColorArray()
+var grid_step=0.
+var grid_stride=0
 var boundary=Vector3(0,0,4)
 var field
 var objects={}
@@ -64,6 +70,7 @@ func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 		var cover=key[0]=="Meadow"
 		var mm=MultiMesh.new()
 		mm.transform_format=MultiMesh.TRANSFORM_3D
+		mm.use_colors=cover
 		mm.use_custom_data=cover or category=="Trees"
 		mm.mesh=lib.mesh(key[0],key[1],key[2])
 		mm.instance_count=transforms.size()
@@ -129,7 +136,7 @@ func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 			root.add_child(distant)
 		if cover or key[2]>1 or (key[0]=="Wildflowers" and key[2]):mi.cast_shadow=0
 		root.add_child(mi)
-func ground(half:float,n:int,skirt=false):
+func ground(half:float,n:int,skirt=false,skirt_floor=INF):
 	var pos=PackedVector3Array()
 	var norms=PackedVector3Array()
 	var colors=PackedColorArray()
@@ -143,7 +150,9 @@ func ground(half:float,n:int,skirt=false):
 			var z=cz-half+clampi(j,0,n)*2.*half/n
 			var edge=i<0 or j<0 or i>n or j>n
 			var height:float=field.height(x,z)
-			pos.append(Vector3(x-cx,height-(maxf(.4,half*3./n) if edge else 0.),z-cz))
+			var elevation=height
+			if edge:elevation=minf(elevation-maxf(.4,half*3./n),skirt_floor)
+			pos.append(Vector3(x-cx,elevation,z-cz))
 			norms.append(field.slope(x,z) if i<=0 or j<=0 or i>=n or j>=n else Vector3.UP)
 			var rain:float=field.emerald(x,z,pos[-1].y) if has_emerald else 0.
 			var profile=Vector3.ZERO
@@ -169,15 +178,109 @@ func ground(half:float,n:int,skirt=false):
 	arr[Mesh.ARRAY_COLOR]=colors
 	arr[Mesh.ARRAY_TEX_UV2]=climate
 	arr[Mesh.ARRAY_INDEX]=inds
+	surface_points=pos
+	surface_normals=norms
+	surface_colors=colors
+	grid_step=2.*half/n
+	grid_stride=stride
 	return arr
-func add_ground(root,arr,mat,walk=false):
+
+# Project only submerged parts of the actual ground triangles onto sea level.
+# Exclude the lowered skirts, which seal LOD seams and are not part of the bed.
+func water_surface(terrain:Array) -> PackedVector3Array:
+	var vertices:PackedVector3Array=terrain[Mesh.ARRAY_VERTEX]
+	var indices:PackedInt32Array=terrain[Mesh.ARRAY_INDEX]
+	var surface=PackedVector3Array()
+	for i in range(0,indices.size(),3):
+		var a=vertices[indices[i]]
+		var b=vertices[indices[i+1]]
+		var c=vertices[indices[i+2]]
+		if minf(a.y,minf(b.y,c.y))>=0.:continue
+		if is_zero_approx((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)):continue
+		append_water_triangle(surface,a,b,c)
+	return surface
+
+func append_water_triangle(surface:PackedVector3Array,a:Vector3,b:Vector3,c:Vector3):
+	var polygon: Array[Vector3]=[]
+	var previous=c
+	for point in [a,b,c]:
+		if (point.y<0.)!=(previous.y<0.):
+			var edge=previous.lerp(point,previous.y/(previous.y-point.y))
+			polygon.append(Vector3(edge.x,0.,edge.z))
+		if point.y<0.:polygon.append(Vector3(point.x,0.,point.z))
+		previous=point
+	for i in range(1,polygon.size()-1):
+		surface.append(polygon[0])
+		surface.append(polygon[i])
+		surface.append(polygon[i+1])
+
+func add_water(root:Node3D,vertices:PackedVector3Array,material:ShaderMaterial,shell=false):
+	if vertices.is_empty():return
+	var data=[]
+	data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX]=vertices
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	mesh.surface_set_material(0,material)
+	var water=MeshInstance3D.new()
+	water.mesh=mesh
+	water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.set_instance_shader_parameter("shell",shell)
+	root.add_child(water)
+
+func append_meadow(buffer:PackedFloat32Array,t:Transform3D):
+	# Only the render buffer follows the slope. Candidate transforms, keys
+	# and collision are unchanged. COLOR.r carries coverage at the path edge.
+	var p=t.origin
+	var b=t.basis
+	var coverage=1.
+	if grid_step>0.:
+		# Use the same diagonal as ground(). Interpolate within the actual
+		# triangle so neither path coverage nor slope jumps at sample centres.
+		var pos=Vector2(p.x,p.z)/grid_step+Vector2.ONE*((grid_stride-1)*.5)
+		var cell=Vector2i(pos.floor()).clampi(0,grid_stride-2)
+		var uv=pos-Vector2(cell)
+		var k=cell.y*grid_stride+cell.x
+		var step=1
+		if uv.x+uv.y>1.:
+			k+=grid_stride+1
+			uv=Vector2.ONE-uv
+			step=-1
+		var i=k+step
+		var j=k+step*grid_stride
+		var w=1.-uv.x-uv.y
+		p.y=surface_points[k].y*w+surface_points[i].y*uv.x+surface_points[j].y*uv.y
+		var up=surface_normals[k]*w+surface_normals[i]*uv.x+surface_normals[j]*uv.y
+		b=Basis(Quaternion(Vector3.UP,up.normalized()))*b
+		coverage=1.-(surface_colors[k].r*w+surface_colors[i].r*uv.x+surface_colors[j].r*uv.y)
+	buffer.append_array(PackedFloat32Array([
+		b.x.x,b.y.x,b.z.x,p.x,b.x.y,b.y.y,b.z.y,p.y,b.x.z,b.y.z,b.z.z,p.z,
+		coverage,1.,1.,1.,field.hue(p.x+cx,p.z+cz),boundary.x,boundary.y,boundary.z
+	]))
+
+func add_ground(root,arr,mat,walk=false,skirted_subdivisions=0):
 	var m=ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 	m.surface_set_material(0,mat)
 	var mi=MeshInstance3D.new()
 	mi.mesh=m
 	root.add_child(mi)
-	if walk:Solid.attach(root,m,Transform3D.IDENTITY,"ground",2)
+	if not walk:return
+	var collision_mesh=m
+	if skirted_subdivisions>0:
+		# The deep visual seam walls are outside the walkable surface.
+		var n:int=skirted_subdivisions
+		var stride=n+2
+		var source:PackedInt32Array=arr[Mesh.ARRAY_INDEX]
+		var indices=PackedInt32Array()
+		for row in range(1,n+1):
+			var start=(row*stride+1)*6
+			indices.append_array(source.slice(start,start+n*6))
+		var collision=arr.duplicate()
+		collision[Mesh.ARRAY_INDEX]=indices
+		collision_mesh=ArrayMesh.new()
+		collision_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,collision)
+	Solid.attach(root,collision_mesh,Transform3D.IDENTITY,"ground",2)
 func trees_clear():
 	for key in objects.keys():
 		if key[0]!="Trees":continue
@@ -196,10 +299,7 @@ func trim():
 			if (key[0]=="Meadow" or key[0]=="Wildflowers" and key[1]!=7) and in_channel(t.origin):continue
 			if (key[0]=="Stone" and t.basis.x.length()>.34) or clear_of(t.origin,allowance):
 				out.append(t)
-				if key[0]=="Meadow":
-					var b=t.basis
-					var p=t.origin
-					buffer.append_array(PackedFloat32Array([b.x.x,b.y.x,b.z.x,p.x,b.x.y,b.y.y,b.z.y,p.y,b.x.z,b.y.z,b.z.z,p.z,field.hue(p.x+cx,p.z+cz),boundary.x,boundary.y,boundary.z]))
+				if key[0]=="Meadow":append_meadow(buffer,t)
 		if not buffer.is_empty():blades[key]=buffer
 		if out.is_empty():objects.erase(key)
 		else:objects[key]=out

@@ -13,7 +13,8 @@ var sun=DirectionalLight3D.new()
 var env=Environment.new()
 var sky=ShaderMaterial.new()
 var water=ShaderMaterial.new()
-var lake=MeshInstance3D.new()
+var view_distance=0.
+var sunlight=1.
 var phase=.37
 var storm=0.
 var rainbow=0.
@@ -72,11 +73,6 @@ func _ready():
 	env.fog_sun_scatter=.12
 	water.shader=preload("water.gdshader")
 	water.set_shader_parameter("gesso",preload("../stone/gesso.png"))
-	lake.mesh=PlaneMesh.new()
-	lake.mesh.size=Vector2(3600,3600)
-	lake.material_override=water
-	lake.cast_shadow=0
-	add_child(lake)
 	refresh()
 
 func refresh():
@@ -94,7 +90,7 @@ func refresh():
 	moon.look_at(light,up)
 	sun.light_color = profile.sun.sample(solar).lerp(Color("ffbc6a"),golden*.55)
 	moon.light_color = profile.moon.sample(solar)
-	sun.light_energy = profile.sun_energy.sample(solar)*shade*smoothstep(0,.055,light.y)
+	sun.light_energy = profile.sun_energy.sample(solar)*shade*smoothstep(0,.055,light.y)*sunlight
 	moon.light_energy = profile.moon_energy.sample(solar)*profile.moon_brightness*shade*smoothstep(0,.055,-light.y)
 	if sun.shadow_enabled != (light.y >= 0):
 		sun.shadow_enabled = light.y >= 0
@@ -110,7 +106,16 @@ func refresh():
 	var altitude: float = camera.global_position.y if camera else 0.
 	var above := smoothstep(12.,80.,altitude)
 	var valley: float = mist*lerpf(1.,.10,above)
-	env.fog_density = (.000034 if mountains else lerpf(.0037,.0022,above))*profile.fog_density.sample(solar)+valley*.018+rain*.004
+	if view_distance>0.:
+		env.fog_mode=Environment.FOG_MODE_DEPTH
+		env.fog_density=1.
+		env.fog_depth_begin=lerpf(1000.,0.,maxf(rain*.9,valley))
+		env.fog_depth_end=view_distance
+		env.fog_aerial_perspective=1.
+		env.fog_sun_scatter=0.
+	else:
+		env.fog_mode=Environment.FOG_MODE_EXPONENTIAL
+		env.fog_density = (.000034 if mountains else lerpf(.0037,.0022,above))*profile.fog_density.sample(solar)+valley*.018+rain*.004
 	env.fog_light_color = profile.fog.sample(solar)
 	if mountains: env.fog_light_color = env.fog_light_color.lerp(Color("939fd9"),day*.74)
 	env.fog_light_color = env.fog_light_color.lerp(conditions.get("fog_color",env.fog_light_color),mist*.8)

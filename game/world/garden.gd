@@ -4,14 +4,18 @@ var active={}
 var elapsed=0.
 var field=preload("bench.gd").new()
 var lib
+var water:ShaderMaterial
 var rings=[]
 var mat=ShaderMaterial.new()
 func _ready():
 	mat.shader=preload("land.gdshader")
 	mat.set_shader_parameter("gesso",preload("../stone/gesso.png"))
+	mat.set_shader_parameter("meadow_map",preload("../stone/meadow.png"))
 	var batch=Batch.new(field)
 	field.garden(batch)
-	batch.add_ground(self,batch.ground(64.,256),mat,true)
+	var terrain=batch.ground(64.,256)
+	batch.add_ground(self,terrain,mat,true)
+	if water:batch.add_water(self,batch.water_surface(terrain),water)
 	for w in [1,3,5,7,9]:
 		for j in range(-w,w+1):
 			for i in range(-w,w+1):
@@ -20,7 +24,9 @@ func _ready():
 				var root=Node3D.new()
 				add_child(root)
 				root.position=Vector3(i*128,0,j*128)
-				land.add_ground(root,land.ground(64.,48 if w<4 else 12,true),mat)
+				terrain=land.ground(64.,48 if w<4 else 12,true)
+				land.add_ground(root,terrain,mat)
+				if water:land.add_water(root,land.water_surface(terrain),water)
 	var rng=RandomNumberGenerator.new()
 	rng.seed=888
 	for i in 1520:

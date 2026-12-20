@@ -25,6 +25,7 @@ class LoopbackVoice extends "res://sound/voice.gd":
 			super.send_to(ip, packet)
 
 class DummyUI extends Node:
+	var meadow = {"visible": false}
 	var state = "play"
 	var previous = "title"
 	var last_msg = ""
@@ -49,12 +50,14 @@ class DummyWorld extends Node3D:
 	func refresh_lan_changes(_a, _b, _c, _d, _e, _f): pass
 
 class DummyMusic extends Node:
+	func shore_gain(_dt, _field, _point, _altitude): return 0.
 	var played = []
 	func update(_dt, _pos, _sky, _spd, _surf, _under, _em, _storm = false): pass
 	func play(name, _vol = 1.0, _pitch = 1.0): played.append(name)
 
 class DummyVoice extends Node:
 	signal message_received(sender, text)
+	const MAX_NAME = preload("res://sound/voice.gd").MAX_NAME
 	const MAX_TEXT = 120
 	var session_rate = {}
 	var link = false
@@ -72,7 +75,9 @@ func attach_photo(main):
 	main.world.add_child(main.studio)
 	main.pilot.game = main
 	main.world.add_child(main.pilot)
-	main.work = {"highlight": Node3D.new(), "preview": null, "falls": []}
+	main.work = preload("res://field/work.gd").new()
+	main.world.add_child(main.work)
+	main.work.highlight = Node3D.new()
 	main.world.add_child(main.work.highlight)
 
 func _initialize():
@@ -85,7 +90,7 @@ func _run_tests():
 	var Life = load("res://sky/life.gd")
 	var Storm = load("res://sky/storm.gd")
 
-	check(Lan.PROTOCOL == 7, "lan PROTOCOL incremented to 7")
+	check(Lan.PROTOCOL == 9, "sky controls use LAN protocol 9")
 
 	var main = Main.new()
 	var lan = main.lan
@@ -226,18 +231,18 @@ func _run_tests():
 	# Shooting star & meteor shower
 	check(main.dev_trigger_shooting_star() and life.meteors.size() == 1, "shooting star spawns 3D streak")
 	for i in 40:
-		life.update(0.1, Vector3.ZERO, sky)
+		life.update(0.1, main.cam, sky)
 	check(life.meteors.is_empty(), "shooting star expires and frees cleanly")
 
 	check(main.dev_toggle_event("meteor_shower", true) and life.meteor_shower, "meteor shower enabled")
 	for i in 20:
-		life.update(0.1, Vector3.ZERO, sky)
+		life.update(0.1, main.cam, sky)
 	check(life.meteors.size() >= 1, "meteor shower spawns streaks over time")
 
 	# Firefly surge & rainbow before reset
 	check(main.dev_toggle_event("firefly_surge", true) and life.firefly_surge, "firefly surge enabled")
 	check(main.dev_toggle_event("rainbow", true) and main.get("rainbow_enabled") == true, "rainbow enabled before reset")
-	life.update(0.05, Vector3.ZERO, sky)
+	life.update(0.05, main.cam, sky)
 	check(life.fireflies.visible and life.fireflies.emitting, "firefly surge shows fireflies")
 
 	# Reset sky restores exact baseline
@@ -246,7 +251,7 @@ func _run_tests():
 	sky.mist = 0.0
 	sky.phase = 0.37
 	sky.refresh()
-	life.update(0.05, Vector3.ZERO, sky)
+	life.update(0.05, main.cam, sky)
 	check(main.weather == -1 and is_equal_approx(main.time_speed, 1.0) and is_equal_approx(sky.storm, 0.0), "reset restores weather/speed/storm")
 	check(is_equal_approx(sky.aurora, 0.0) and not main.aurora_enabled and not life.meteor_shower and not life.firefly_surge, "reset clears all events")
 	check(is_equal_approx(sky.get("rainbow") if sky.get("rainbow") != null else -1.0, 0.0) and main.get("rainbow_enabled") == false and is_equal_approx(main.get("rainbow_natural_timer") if main.get("rainbow_natural_timer") != null else -1.0, 0.0), "reset clears rainbow state")
@@ -349,12 +354,12 @@ func _run_tests():
 	lan.visiting = true
 	lan.dev_granted = false
 	ui.page("pause")
-	check(ui.rows.size() == 6 and not ("Sky & weather" in ui.rows), "unauthorized guest pause hides Sky & weather")
+	check(ui.rows.size() == 7 and ui.rows[6] == "World merge" and not ("Sky & weather" in ui.rows), "unauthorized guest pause hides Sky & weather")
 
 	# Pause menu for granted guest appends Sky & weather at index 6
 	lan.dev_granted = true
 	ui.page("pause")
-	check(ui.rows.size() == 7 and ui.rows[5] == "Nearby voice" and ui.rows[6] == "Sky & weather", "granted guest pause appends Sky & weather at index 6")
+	check(ui.rows.size() == 8 and ui.rows[7] == "World merge" and ui.rows[5] == "Nearby voice" and ui.rows[6] == "Sky & weather", "granted guest pause appends Sky & weather at index 6")
 	ui.index = 6
 	ui.activate()
 	check(ui.state == "devtool", "granted guest pause row 6 opens devtool")
@@ -528,16 +533,16 @@ func _run_tests():
 	lan.visiting = true
 	lan.dev_granted = true
 	ui.page("pause")
-	ui.index = 6
-	check(ui.rows.size() == 7 and ui.rows[6] == "Sky & weather", "granted guest pause starts with Sky & weather at index 6")
+	ui.index = 7
+	check(ui.rows.size() == 8 and ui.rows[7] == "World merge" and ui.rows[6] == "Sky & weather", "granted guest pause starts with Sky & weather at index 6")
 	lan.set_dev_access(false)
-	check(ui.state == "pause" and ui.rows.size() == 6 and not ("Sky & weather" in ui.rows) and ui.index == 5, "live revoke removes Sky & weather from open pause menu and clamps index")
+	check(ui.state == "pause" and ui.rows.size() == 7 and ui.rows[6] == "World merge" and not ("Sky & weather" in ui.rows) and ui.index == 6, "live revoke removes Sky & weather from open pause menu and clamps index")
 	lan.set_dev_access(true)
-	check(ui.state == "pause" and ui.rows.size() == 7 and ui.rows[6] == "Sky & weather" and ui.index == 5, "live grant adds Sky & weather to open pause menu and preserves index")
+	check(ui.state == "pause" and ui.rows.size() == 8 and ui.rows[7] == "World merge" and ui.rows[6] == "Sky & weather" and ui.index == 6, "live grant adds Sky & weather to open pause menu and preserves index")
 	lan.dev_granted = false
 	ui.index = 6
 	ui._process(0.016)
-	check(ui.state == "pause" and ui.rows.size() == 6 and not ("Sky & weather" in ui.rows) and ui.index == 5, "pause _process keeps rows consistent if dev access changes")
+	check(ui.state == "pause" and ui.rows.size() == 7 and ui.rows[6] == "World merge" and not ("Sky & weather" in ui.rows) and ui.index == 6, "pause _process keeps rows consistent if dev access changes")
 	lan.visiting = false
 	lan.dev_granted = false
 
@@ -858,7 +863,7 @@ func _run_tests():
 	life.clear_meteors()
 	check(main.dev_trigger_shooting_star() and life.meteors.size() == 1, "shooting star spawns in photo mode")
 	check(main.dev_toggle_event("firefly_surge", true), "firefly surge toggles in photo mode")
-	life.update(0.05, main.cam.position, sky)
+	life.update(0.05, main.cam, sky)
 	check(life.fireflies.visible and life.fireflies.emitting, "fireflies tick live in photo mode")
 	main.dev_reset_sky()
 
@@ -998,16 +1003,15 @@ func _run_tests():
 	check(spawn_main.pilot.position.y >= spawn_main.world.field.height(0., 9.) + 0.12 - 0.001, "Atlas gen=1 spawn height >= terrain + 0.12")
 	check(spawn_main.work.pack.count("axe") == 1 and spawn_main.work.pack.count("hammer") == 1, "fresh world entry grants starter axe and hammer")
 
-	# Fresh Highlands entry
-	var highlands_save = "user://qa-II/valley-999991.dat"
-	if FileAccess.file_exists(highlands_save):
-		DirAccess.remove_absolute(highlands_save)
+	var geology_save = "user://qa-II/valley-999991.dat"
+	if FileAccess.file_exists(geology_save):
+		DirAccess.remove_absolute(geology_save)
 	spawn_main.testing = false
 	spawn_main.enter(999991)
 	spawn_main.testing = true
-	check(spawn_main.world.field.get_script() == Highlands, "fresh non-testing enter() uses Highlands")
-	check(spawn_main.pilot.position.y >= spawn_main.world.field.height(0., 9.) + 0.12 - 0.001, "Highlands spawn height >= terrain + 0.12")
-	check(spawn_main.work.pack.count("axe") == 1 and spawn_main.work.pack.count("hammer") == 1, "fresh Highlands entry grants starter axe and hammer")
+	check(spawn_main.world.field.get_script() == preload("res://world/geology.gd"), "fresh non-testing enter() uses Geology")
+	check(spawn_main.pilot.position.y >= spawn_main.world.field.height(0., 9.) + 0.12 - 0.001, "Geology spawn height >= terrain + 0.12")
+	check(spawn_main.work.pack.count("axe") == 1 and spawn_main.work.pack.count("hammer") == 1, "fresh Geology entry grants starter axe and hammer")
 
 	# Atlas generation=0 entry
 	var gen0_snap = {"version": 2, "generation": 0, "generator": "atlas", "time": 0.37, "location": [0., 9., -.113, 0.], "bells": [], "pins": [], "areas": ["Sunlake Grove"]}

@@ -1,9 +1,11 @@
 shader_type spatial;
 #include "res://sky/shelter.gdshaderinc"
-render_mode unshaded, cull_disabled, fog_disabled;
+render_mode unshaded, cull_disabled;
 uniform sampler2D gesso: repeat_enable, filter_linear_mipmap;
 uniform sampler2D scene: hint_screen_texture, filter_linear;
 uniform sampler2D depth_tex: hint_depth_texture, filter_nearest;
+uniform sampler2D coverage: filter_nearest;
+instance uniform bool shell=false;
 uniform vec3 sun;
 uniform float day;
 uniform float storm;
@@ -21,6 +23,10 @@ float impact_hash(vec2 cell){
 }
 void fragment(){
 	vec2 q=p.xz;
+	if(shell){
+		vec2 cell=floor(q/48.+.5)+48.5;
+		if(all(greaterThan(cell,vec2(0.))) && all(lessThan(cell,vec2(96.))) && texture(coverage,cell/96.).r>.5)discard;
+	}
 	float pixel_width=length(fwidth(q))*2.1;
 	vec2 uv=q*vec2(.046,.105);
 	vec4 a=texture(gesso,uv+vec2(-.024,.008)*TIME);

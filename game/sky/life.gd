@@ -8,6 +8,7 @@ var meteor_shower=false
 var firefly_surge=false
 var meteors=[]
 var meteor_timer=0.
+var meteor_random=RandomNumberGenerator.new()
 var meteor_mesh
 var elapsed=0.
 var flock=Vector3.ZERO
@@ -139,10 +140,13 @@ func build_meteor_mesh():
 	mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
 	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 	mat.vertex_color_use_as_albedo=true
+	mat.emission_enabled=true
+	mat.emission=Color(1.,.87,.6)
+	mat.emission_energy_multiplier=2.5
 	st.set_material(mat)
 	var head=Color(3.4,2.9,2.1,1.)
 	var tail=Color(.95,.72,.38,0.)
-	var half_w=.28
+	var half_w=.65
 	var length=28.
 	for axis in [Vector3(half_w,0.,0.),Vector3(0.,half_w,0.)]:
 		var h0=-axis
@@ -154,28 +158,38 @@ func build_meteor_mesh():
 			st.add_vertex(tri[0])
 	return st.commit()
 
-func trigger_shooting_star(pos=Vector3.ZERO,seed_val=0):
-	if meteors.size()>=24:return
-	if not meteor_mesh:meteor_mesh=build_meteor_mesh()
-	var rng=RandomNumberGenerator.new()
-	if seed_val!=0:rng.seed=seed_val
-	else:rng.randomize()
-	var ang=rng.randf_range(0.,TAU)
-	var dist=rng.randf_range(210.,340.)
-	var alt=rng.randf_range(110.,210.)
-	var start=pos+Vector3(cos(ang)*dist,alt,sin(ang)*dist)
-	var tangent=Vector3(-sin(ang),0.,cos(ang))*(1. if rng.randf()>.5 else -1.)
-	var inward=Vector3(-cos(ang),0.,-sin(ang))*rng.randf_range(.15,.45)
-	var dir=(tangent+inward+Vector3(0.,rng.randf_range(-.38,-.16),0.)).normalized()
-	var speed=rng.randf_range(145.,220.)
-	var vel=dir*speed
+func trigger_shooting_star(camera: Camera3D,seed_val=0) -> bool:
+	if meteors.size()>=24 or not camera.is_inside_tree():return false
+	var rng=meteor_random
+	if seed_val!=0:
+		rng=RandomNumberGenerator.new()
+		rng.seed=seed_val
+	var viewport_size=camera.get_viewport().get_visible_rect().size
+	var left=rng.randf_range(.40,.56)
+	var right=rng.randf_range(.74,.88)
+	var y=rng.randf_range(.14,.28)
+	var start_screen=Vector2(left,y)
+	var end_screen=Vector2(right,y+.18)
+	if rng.randf()<.5:
+		start_screen.x=right
+		end_screen.x=left
+	var depth=rng.randf_range(175.,235.)
+	var start=camera.project_position(start_screen*viewport_size,depth)
+	var end=camera.project_position(end_screen*viewport_size,depth)
+	var travel=end-start
+	var duration=rng.randf_range(.85,1.25)
 	var node=MeshInstance3D.new()
 	node.mesh=meteor_mesh
 	node.cast_shadow=0
-	node.position=start
-	node.basis=Basis.looking_at(dir,Vector3.UP)
+	node.transparency=1.
 	add_child(node)
-	meteors.append({"node":node,"vel":vel,"age":0.,"life":rng.randf_range(.9,1.55)})
+	node.global_position=start
+	node.global_basis=Basis.looking_at(travel,Vector3.UP)
+	meteors.append({"node":node,"vel":travel/duration,"age":0.,"life":duration})
+	return true
+
+func rebase_meteors(delta: Vector3):
+	for meteor in meteors:meteor.node.global_position-=delta
 
 func clear_meteors():
 	for m in meteors:
@@ -183,7 +197,8 @@ func clear_meteors():
 	meteors.clear()
 	meteor_timer=0.
 
-func update(dt,pos,sky,storm_strength=0.):
+func update(dt,camera: Camera3D,sky,storm_strength=0.):
+	var pos=camera.position
 	elapsed+=dt
 	motes.position=pos+Vector3(-4.,1.,0.)
 	flakes.position=pos+Vector3(-5.,5.,0.)
@@ -208,8 +223,8 @@ func update(dt,pos,sky,storm_strength=0.):
 	if meteor_shower:
 		meteor_timer-=dt
 		if meteor_timer<=0.:
-			trigger_shooting_star(pos)
-			meteor_timer=randf_range(.35,.95)
+			trigger_shooting_star(camera)
+			meteor_timer=meteor_random.randf_range(.35,.95)
 	for i in range(meteors.size()-1,-1,-1):
 		var m=meteors[i]
 		m.age+=dt

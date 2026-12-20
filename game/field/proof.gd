@@ -494,6 +494,8 @@ func journey():
 	await delay(27)
 	check("water departure",g.glide and p.position.y>0.)
 	var holder=p.position
+	var live_phase=g.sky.phase
+	var live_weather=g.weather
 	await press(KEY_P)
 	var pos=p.position
 	var speed=p.velocity
@@ -514,6 +516,38 @@ func journey():
 	shelter.update(g,0.)
 	var photo_fov=g.cam.fov
 	var photo_rot=g.cam.rotation
+	await press(KEY_G)
+	check("photo guides toggle",g.studio.guides)
+	var grass_key=InputEventKey.new()
+	grass_key.keycode=KEY_G
+	grass_key.shift_pressed=true
+	grass_key.pressed=true
+	g.get_viewport().push_input(grass_key,true)
+	await delay(1)
+	var panel=g.ui.meadow
+	check("grass controls release pointer",panel.visible and not g.want_mouse_captured())
+	await mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
+	check("grass controls keep lens fixed",g.cam.fov==photo_fov)
+	var pattern=panel.sliders.meadow_ground
+	var initial=pattern.value
+	# Use viewport coordinates so the click is independent of the OS window position.
+	for down in [true,false]:
+		var click=InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.pressed=down
+		click.position=pattern.get_global_transform_with_canvas()*Vector2(2.,pattern.size.y*.5)
+		click.global_position=click.position
+		g.get_viewport().push_input(click,true)
+		await delay(1)
+	check("grass slider accepts pointer",pattern.value==0. and panel.status.text.begins_with("Live preview"))
+	panel.save_settings()
+	panel.defaults()
+	check("grass defaults restored",pattern.value==initial)
+	panel.restore()
+	check("grass saved locally",pattern.value==0.)
+	panel.defaults()
+	await press(KEY_ESCAPE)
+	check("grass controls return to photo",g.ui.state=="photo" and not panel.visible and g.want_mouse_captured())
 	await press(KEY_QUOTELEFT)
 	check("photo pointer unlock",g.pointer_free and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and g.ui.message=="Pointer unlocked")
 	mouse_motion(Vector2(80.,-40.))
@@ -529,6 +563,7 @@ func journey():
 	await delay(5)
 	check("photo exit resets pointer",g.ui.state=="play" and not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
 
+	check("photo restores live time and weather",absf(g.sky.phase-live_phase)<.005 and g.weather==live_weather and g.studio.preview==null)
 	check("resumed flight",g.glide and p.position!=pos)
 	check("photo restores first person",p.first and p.model.first)
 	await press(KEY_F5)
@@ -567,6 +602,40 @@ func journey():
 	await delay(4)
 	await press(KEY_F)
 	check("abort flare",g.glide and not p.landing)
+	await press(KEY_F8)
+	check("F8 opens sky controls",g.ui.state=="devtool")
+	var phase_before_adjust=g.sky.phase
+	await press(KEY_RIGHT)
+	check("sky controls adjust live time",g.sky.phase>phase_before_adjust+.015)
+	g.ui.index=g.ui.rows.find("Reset to natural")
+	await press(KEY_ENTER)
+	g.ui.index=g.ui.rows.find("Weather")
+	await press(KEY_RIGHT)
+	check("sky controls select clear",g.weather==0)
+	await press(KEY_RIGHT)
+	check("sky controls select rain",g.weather==1)
+	g.ui.index=g.ui.rows.find("Shooting star")
+	await press(KEY_ENTER)
+	check("sky controls launch shooting star",not g.life.meteors.is_empty())
+	if not g.life.meteors.is_empty():
+		var star=g.life.meteors[0].node
+		var viewport=g.cam.get_viewport().get_visible_rect()
+		check("shooting star starts inside the camera frame",g.cam.is_position_in_frustum(star.global_position) and viewport.has_point(g.cam.unproject_position(star.global_position)))
+	g.ui.index=g.ui.rows.find("Meteor shower")
+	await press(KEY_ENTER)
+	var shower_stars={}
+	for frame in 35:
+		await delay(1)
+		for meteor in g.life.meteors:
+			shower_stars[meteor.node.get_instance_id()]=true
+	check("meteor shower spawns successive stars",g.life.meteor_shower and shower_stars.size()>=3)
+	g.ui.index=g.ui.rows.find("Reset to natural")
+	await press(KEY_ENTER)
+	check("sky reset clears overrides",g.weather==-1 and g.time_speed==1. and g.life.meteors.is_empty())
+	g.climate.clock.set_time(12.)
+	check("daylight permits post-rain rainbow",g.try_spawn_natural_rainbow(true,0.) and g.rainbow_natural_timer>0.)
+	await press(KEY_ESCAPE)
+	check("sky controls return to play",g.ui.state=="play")
 	g.save()
 
 func safety():

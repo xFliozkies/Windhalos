@@ -224,7 +224,7 @@ func update(dt: float):
 		displayed_hour = preview.clock.hours()
 	else:
 		displayed_hour = fposmod(displayed_hour+difference*(1.-exp(-dt*24.)),24.)
-	camera.update(minf(dt,.05),panel=="" and not cursor)
+	camera.update(minf(dt,.05),panel=="" and not cursor and not game.ui.meadow.visible)
 	$Frame.material.set_shader_parameter("vignette",camera.values.vignette)
 	$Frame.material.set_shader_parameter("bars",camera.values.bars)
 	$Frame.visible = camera.values.vignette>0 or camera.values.bars>0
@@ -559,6 +559,7 @@ func _draw():
 	var hint := "%s   %s     Move   WASD / QE     Lens   Wheel     Time   %s     Weather   %s     Guides   %s     HUD   %s     Cursor   %s"%[
 		"Orbit" if camera.orbit else "Free",game.key_label(KEY_O),game.key_label(KEY_T),game.key_label(KEY_V),
 		game.key_label(KEY_G),game.key_label(KEY_H),game.key_label(KEY_TAB)]
+	hint += "     Grass   Shift+"+game.key_label(KEY_G)
 	if game.can_use_devtool(): hint += "     F8   Sky"
 	if panel in ["time","weather"]:
 		var x := 305. if panel=="time" else extent.x-305.

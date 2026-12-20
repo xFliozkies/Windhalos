@@ -7,7 +7,7 @@ Close chat with **Esc** before using these shortcuts. Press the keys without Ctr
 | Action | Controls |
 | --- | --- |
 | Move | O switches orbit and free. WASD moves, Q/E changes height. Shift moves faster and Ctrl slower. The free camera stays within 33 m. |
-| Frame | Mouse looks, wheel changes lens, C toggles Sola, H hides the HUD and G toggles thirds. |
+| Frame | Mouse looks, wheel changes lens, C toggles Sola, H hides the HUD and G toggles thirds. Shift+G opens the Meadow panel. Close it with Shift+G or Esc. |
 | Time | T opens the dial. Tap it again to cycle dawn, day, dusk and night, or hold it to scrub time. Drag or click the rim. Left/right and wheel move 15 minutes. Shift changes the step to an hour. Noon is at the top. Manual selection pauses the preview clock. Space resumes it. |
 | Weather | V opens the wheel. Tap it again to cycle clear, rain, mist and thunderstorm. Click or use arrows to choose, wheel for intensity, Tab for advanced controls. Tab or V returns from advanced controls to the wheel. Esc cancels edits across both views. Auto weather can still change while the clock is paused. |
 | Lens and color | F opens focus, B opens bloom. Up/down selects a row. Left/right or wheel adjusts it. Hold Shift for larger steps. Click a track or its Reset link. Turn Autofocus off for manual focus. Bloom follows the quality preset. |

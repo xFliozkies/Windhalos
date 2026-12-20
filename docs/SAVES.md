@@ -6,23 +6,29 @@ Close the game before making a backup. Copy the entire Windhalos directory to a 
 
 ## Record lifecycle
 
-Fresh worlds store `generation = 1` inside the version 2 record. This enables lowland relief and regional vegetation. Records without this field keep generation 0, including when saved again or returned to the grove. Keep the terrain generation separate from the save format version. A seed alone no longer determines which landscape to reconstruct.
+New player worlds use Geology. Existing Highlands and Atlas saves keep their generator. For Atlas, `generation = 1` enables lowland relief and regional vegetation. Atlas records without this field keep generation 0 when saved again or returned to the grove. Keep the terrain generation separate from the save format version. A seed alone no longer determines which landscape to reconstruct.
 
 - Normal play uses `user://Living/`. On startup the game copies missing root-level `options.dat` and `valley-*.dat` files there. Existing Living slots win. The old files remain separate.
-- `options.dat` holds preferences and last seed. `valley-<seed>.dat` owns that world. The filename supplies the seed. Records use Godot Variant serialization. `enter` accepts versions 1 and 2, sets version 2 in memory and merges missing field defaults. The first-person preference resets on entry.
+- `options.dat` holds preferences, the last seed and the local player name and tag. Existing profiles get the name prompt on the next launch. Duplicate-name numbers are assigned by the session host and stay out of local saves. `valley-<seed>.dat` owns that world. The filename supplies the seed. Records use Godot Variant serialization. `enter` accepts versions 1 and 2, sets version 2 in memory and merges missing field defaults. The first-person preference resets on entry.
 - Normal saves include location (global X, Z, pitch, yaw), altitude, momentum, flight, time of day, discoveries, bells, pins, active seconds, damage, scars, changed identities, sites, inventory, hotbar selection, tint, pinned recipe and tracked chest. The pack has 36 slots. A chest has 18. Water travels with each bucket.
 - `save` writes a temporary slot, flushes, closes and renames it. The explicit **Return to grove** path writes the repositioned record directly before entry. Pause, leaving, timed saves and successful field actions can update disk. The bounded garden does not persist journey changes.
 - Supplying game arguments after `--` selects `user://qa-II/`. Test modes start from scratch unless they request reload. Manual QA launches can overwrite one another. `./dev test` and scripted visual commands supply fresh process-specific directories.
 
 ## LAN visits
 
-The host uses their normal seed slot and save rules. A guest starts from the host's seed, generator and shared world state in memory. Guest positions and inventories are session-local. Leaving restores the guest's previous title seed without writing the visited slot.
+The host uses their normal seed slot and save rules. A guest starts from the host's seed, generator, Atlas generation and shared world state in memory. Guest positions and inventories are session-local. Leaving restores the guest's previous title seed without writing the visited slot.
+
+## World transfers
+
+A merge locks the source slot immediately before requesting commit. The host atomically replaces their save with a complete record containing the merged sites, owner-specific recovery, guest packs and the merge receipt. The guest retires the source slot after receiving the matching receipt. If the connection drops after commit was requested, reconnect to the same destination world to resolve the status. Retired slots are archived in `user://Living/` outside the playable slot list. On this device `merge-player.dat` identifies the recovery owner.
+
+A voluntary invite handoff stages the replacement checkpoint before recording the ownership change with the signaling service. Outgoing and incoming handoff journals survive a restart. A conflicting local seed slot prevents the target from accepting. The game can resume after a confirmed handoff on the new host's device. Crash recovery from an earlier checkpoint is not provided.
 
 ## Terrain identity
 
-Save format 2 has an optional `generator` field. New Living slots write `highlands-1` on their first save. This includes the grove transition, Fold 1 geography and mountain placement. The field survives ordinary saves, flight, reloading and Return to grove. A missing field in either supported save version or the explicit value `atlas` selects the original field. No old position, changed identity, garden or structure is migrated. Unknown generator identifiers stop entry before replacing the current scene.
+Save format 2 has an optional `generator` field. New Living slots write `geology-1` on their first save. Existing `highlands-1` slots retain the Fold 1 geography, grove transition and mountain placement. The field survives ordinary saves, flight, reloading and Return to grove. A missing field in either supported save version or the explicit value `atlas` selects the original field. No old position, changed identity, garden or structure is migrated. Unknown generator identifiers stop entry before replacing the current scene.
 
-Use a different seed to start a Highlands world alongside an existing Atlas slot. Do not open a Highlands slot with a pre-Highlands build. Older executables ignore the new field and could save an incorrect position. The title, bounded garden and legacy QA paths do not opt into new terrain.
+Use a different seed to start a Geology world alongside an existing slot. Use a build that supports the slot’s generator. Some older executables ignore the generator field and could save an incorrect position. The title, bounded garden and legacy QA paths do not opt into new terrain.
 
 ## What makes a removal permanent
 

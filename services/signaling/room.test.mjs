@@ -6,7 +6,11 @@ function fixture() {
   const values = new Map();
   const storage = {
     get: key => structuredClone(values.get(key)),
-    put: (key, value) => values.set(key, structuredClone(value)),
+    put: (key, value) => {
+      for (const [name, entry] of typeof key === "string" ? [[key, value]] : Object.entries(key)) {
+        values.set(name, structuredClone(entry));
+      }
+    },
     delete: key => values.delete(key),
   };
   return async (input, now = 100) => {
@@ -88,4 +92,20 @@ test("mismatched builds are rejected before reserving a slot", async () => {
   assert.equal(status, 200);
   assert.equal(guest.id, 2);
   assert.equal(guest.protocol, 4);
+});
+
+test("handoff is owner-only, atomic, retryable, and keeps the old code usable", async () => {
+  const request = fixture();
+  const [, host] = await request({ action: "create", iceServers: [], protocol: 7 });
+  const [, guest] = await request({ action: "join", protocol: 7 });
+  const handoff = { action: "handoff", id: "a".repeat(32), code: "0123456789AB" };
+  assert.equal((await request({ ...handoff, token: guest.token }))[0], 400);
+  assert.deepEqual(await request({ action: "decision", id: handoff.id }), [200, { redirect: "", expired: false }]);
+  assert.deepEqual(await request({ ...handoff, token: host.token }), [200, { redirect: handoff.code }]);
+  assert.deepEqual(await request({ ...handoff, token: host.token }), [200, { redirect: handoff.code }]);
+  assert.equal((await request({ ...handoff, token: host.token, id: "b".repeat(32) }))[0], 409);
+  assert.equal((await request({ action: "close", token: host.token }))[0], 200);
+  assert.deepEqual(await request({ action: "join", protocol: 7 }), [200, { redirect: handoff.code, protocol: 7 }]);
+  assert.deepEqual(await request({ action: "decision", id: handoff.id }, 100 + roomMs),
+    [200, { redirect: handoff.code, expired: true }]);
 });

@@ -55,6 +55,38 @@ forest_wet={
 "type": "float",
 "value": 0.0
 }
+meadow_scale={
+"type": "float",
+"value": 10.0
+}
+meadow_contrast={
+"type": "float",
+"value": 0.42
+}
+meadow_ground={
+"type": "float",
+"value": 0.09
+}
+meadow_relief={
+"type": "float",
+"value": 1.0
+}
+meadow_brightness={
+"type": "float",
+"value": 0.5
+}
+meadow_roots={
+"type": "float",
+"value": 0.14
+}
+meadow_wind={
+"type": "float",
+"value": 0.54
+}
+meadow_glint={
+"type": "float",
+"value": 0.18
+}
 
 [windhalos]
 

@@ -1,17 +1,25 @@
 shader_type spatial;
 #include "res://sky/shelter.gdshaderinc"
 #include "res://sky/wind.gdshaderinc"
+#include "res://stone/meadow.gdshaderinc"
+uniform vec2 world_offset;
 global uniform float forest_wet;
+#ifdef GEOLOGY_SKIRTS
+render_mode specular_schlick_ggx, cull_disabled;
+#else
 render_mode specular_schlick_ggx;
-uniform sampler2D gesso: repeat_enable, filter_linear_mipmap_anisotropic;
+#endif
 #ifdef HIGHLANDS
 uniform float summit=3600.;
 uniform vec2 snow_band=vec2(.74,.84);
 uniform float snow_slope=.83;
-uniform vec2 world_offset;
 #endif
 #ifdef SHELL
 uniform sampler2D coverage: filter_nearest;
+bool chunk_covers(vec2 position_xz){
+	vec2 cell=floor(position_xz/48.+.5)+48.5;
+	return all(greaterThan(cell,vec2(0.))) && all(lessThan(cell,vec2(96.))) && texture(coverage,cell/96.).r>.5;
+}
 #endif
 varying vec3 p;
 varying vec3 n;
@@ -21,8 +29,7 @@ void vertex(){
 }
 void fragment(){
 #ifdef SHELL
-	vec2 cell=floor(p.xz/48.+.5)+48.5;
-	if(all(greaterThan(cell,vec2(0.))) && all(lessThan(cell,vec2(96.))) && texture(coverage,cell/96.).r>.5)discard;
+		if(chunk_covers(p.xz))discard;
 #endif
 	vec2 q=p.xz;
 	vec4 a=texture(gesso,q*.27);
@@ -30,8 +37,7 @@ void fragment(){
 	vec4 c=texture(gesso,q*.91);
 	float soil=a.a*.17+a.r*.26+c.b*.2+b.a*.36;
 	float strata=b.r*.46+b.g*.27+a.g*.27;
-	vec3 meadow=mix(vec3(.056,.145,.048),vec3(.42,.51,.074),smoothstep(.18,.81,b.a*.35+b.r*.25+soil*.4));
-	meadow=mix(meadow,vec3(.59,.344,.065),COLOR.g);
+	vec3 meadow=meadow_color(q,world_offset,normalize(n),1.,COLOR.g,meadow_ground)*(.85+.23*soil);
 	if (COLOR.a>0.) {
 		// Weight climate by coverage so protected vertices don't pull the transition toward a profile.
 		vec2 climate=clamp(UV2/max(COLOR.a,.01),vec2(0.),vec2(1.));

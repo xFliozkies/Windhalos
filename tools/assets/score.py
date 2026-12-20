@@ -21,7 +21,7 @@ def write(name,v,loop=False):
   w.writeframes((v*30200/max(abs(v))).astype('<i2').tobytes())
 t=clock(21)
 wind=noise(t,165,.3)*.42+noise(t,620,.55)*.15+noise(t,3400)*.05
-write('wind',wind*(.8+.24*np.sin(t*1.4)+.14*np.sin(t*2.15)),True)
+write('wind',wind*(.92+.045*np.sin(t*.73)+.035*np.sin(t*1.13)),True)
 write('surf',(noise(t,380,.3)+.26*noise(t,2250,.4))*(.67+.33*np.sin(t*2.46+np.sin(t*.85))+.25*np.sin(t*1.56)),True)
 write('rain',noise(t,1270,.14)+noise(t,4300,.46)*.8,True)
 t=clock(.52)

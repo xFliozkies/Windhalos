@@ -7,6 +7,7 @@ gameplay_tests() {
     checked ambience '^PASS shore and flight ambience$' "${headless[@]}" --script "$root/tests/ambience.gd"
     checked nature '^PASS nature sounds$' "${headless[@]}" --script "$root/tests/nature.gd"
     checked environment '^PASS environment$' "${headless[@]}" --script "$root/tests/environment.gd"
+    checked merge '^WORLD MERGE COMPLETE$' "${headless[@]}" --script "$root/tests/world_merge.gd"
     checked gameplay 'PASS reverse generation .*cell -1 interactive transforms' "${headless[@]}" --script res://field/verify.gd
     checked legacy '^RESTORE v1 failures=0$' "${headless[@]}" --fixed-fps 30 --script "$root/tests/restore.gd"
 }
@@ -25,14 +26,16 @@ integration() {
     for name in "${modes[@]}"; do
         local args=("$name")
         if [[ $name == alt ]]; then args=(outing alt); fi
-        if [[ $name == lan || $name == rtc ]]; then
+        if [[ $name == lan || $name == rtc || $name == handoff ]]; then
             local invite_test=""
-            if [[ $name == rtc ]]; then
+            local handoff_test=""
+            if [[ $name != lan ]]; then
                 [[ -n ${WINDHALOS_SIGNAL_URL:-} ]] ||
-                    die "Set WINDHALOS_SIGNAL_URL for the rtc integration check."
+                    die "Set WINDHALOS_SIGNAL_URL for the invite integration check."
                 invite_test=1
             fi
-            checked "$name" '^LAN COMPLETE$' env WINDHALOS_TEST_INVITE="$invite_test" bash "$root/tests/lan.sh" "$root/tests/lan.gd" "${engine[@]}" "${video[@]}" --max-fps 60 --resolution 960x540
+            if [[ $name == handoff ]]; then handoff_test=1; fi
+            checked "$name" '^LAN COMPLETE$' env WINDHALOS_TEST_INVITE="$invite_test" WINDHALOS_TEST_HANDOFF="$handoff_test" bash "$root/tests/lan.sh" "$root/tests/lan.gd" "${engine[@]}" "${video[@]}" --max-fps 60 --resolution 960x540
             continue
         fi
         if [[ $name == highlands ]]; then
@@ -63,7 +66,7 @@ suite() {
             if (($# > 1)); then
                 (($# == 2)) || usage
                 case "$2" in
-                    journey|photo|safety|proof|outing|alt|orchid|landing|highlands|lan|rtc) ;;
+                    journey|photo|safety|proof|outing|alt|orchid|landing|highlands|lan|rtc|handoff) ;;
                     *) usage ;;
                 esac
             fi
