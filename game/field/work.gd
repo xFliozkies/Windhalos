@@ -1,6 +1,7 @@
 extends Node3D
 const Pack=preload("pack.gd")
 const Gear=preload("gear.gd")
+const TreeFall=preload("tree_fall.gd")
 var game
 var p
 var pack
@@ -18,7 +19,7 @@ var waiting={}
 var timer=0.
 var previous=""
 var tracked=Vector3.INF
-var rotations=[]
+var falls: Array[TreeFall]=[]
 var placed={}
 var last_pos=Vector3.INF
 var ghost=false
@@ -109,8 +110,6 @@ func sync():
 			node.get_node("Bloom").scale=Vector3.ONE*(.27+.85*growth if a.plant.ends_with("cutting") else .87)
 			if a.plant=="mistbell orchid cutting" and growth>=1.:
 				var flower=node.get_node("Bloom")
-				var dusk=smoothstep(.66,.735,game.sky.phase)*(1.-smoothstep(.88,.99,game.sky.phase))
-				flower.scale*=Vector3(.42+.58*dusk,1.,.42+.58*dusk)
 				if not flower.has_node("Pearl"):
 					var glow=OmniLight3D.new()
 					glow.name="Pearl"
@@ -118,7 +117,7 @@ func sync():
 					glow.omni_range=1.65
 					glow.light_color=Color("fff2ce")
 					flower.add_child(glow)
-				flower.get_node("Pearl").light_energy=dusk*1.4
+				light_orchid(flower)
 		if kind.ends_with("sapling"):
 			var growth_scale=lerpf(1.,6.,clampf((r.elapsed-a.since)/220.,0,1))
 			node.get_child(0).scale=Vector3.ONE*.11*growth_scale
@@ -126,6 +125,17 @@ func sync():
 			hull.shape.size=Vector3(.16,.85,.16)*growth_scale
 			hull.position.y=hull.shape.size.y*.5
 		objects[key]={"key":key,"kind":kind,"v":node.position,"size":1.,"site":a}
+func light_orchid(flower: Node3D):
+	var dusk=smoothstep(.66,.735,game.sky.phase)*(1.-smoothstep(.88,.99,game.sky.phase))
+	var width=flower.scale.y*(.42+.58*dusk)
+	flower.scale=Vector3(width,flower.scale.y,width)
+	flower.get_node("Pearl").light_energy=dusk*1.4
+
+func update_orchid_lighting():
+	for node in placed.values():
+		var flower=node.get_node_or_null("Bloom")
+		if flower and flower.has_node("Pearl"):light_orchid(flower)
+
 func gather_near():
 	objects.clear()
 	sync()
@@ -300,7 +310,7 @@ func start(verb):
 	p.action=.55
 	timer=.28
 func rebase(delta):
-	for seq in rotations:seq.node.position-=delta
+	for fall in falls:fall.position-=delta
 	for list in marks.values():
 		for node in list:node.position-=delta
 	next_scan=0.
@@ -321,13 +331,10 @@ func tick(dt):
 				next_scan=0.
 				equip()
 				game.save()
-	for a in rotations.duplicate():
-		a.t+=dt
-		a.node.rotation.z=smoothstep(0.,1.18,a.t)*a.limit
-		a.node.scale=Vector3.ONE*a.scale*maxf(.001,1.-smoothstep(.62,1.42,a.t))
-		if a.t>1.42:
-			a.node.queue_free()
-			rotations.erase(a)
+	for i in range(falls.size()-1,-1,-1):
+		if falls[i].advance(dt):
+			falls[i].queue_free()
+			falls.remove_at(i)
 func burst(v,c):
 	var b=CPUParticles3D.new()
 	b.mesh=BoxMesh.new()
@@ -419,32 +426,16 @@ func apply(verb):
 			spawn("stump",stump)
 			spawn("drop",ground(stump.direction_to(p.position)*1.03+stump),pack.stack("log",5))
 			spawn("drop",ground(stump+Vector3(.69,0,.51)),pack.stack(k if mature else {14:"fig sapling",15:"kapok sapling",16:"laurel sapling"}.get(o.get("variant",0),"sapling")))
+			var fall=TreeFall.new()
+			add_child(fall)
+			falls.append(fall)
+			fall.position=o.v
 			if k=="tree":
-				var falling=MeshInstance3D.new()
-				falling.mesh=o.mm.mesh
-				add_child(falling)
-				falling.position=o.v
-				falling.rotation.y=o.t.basis.get_euler().y
-				var signum=signf((o.v-p.position).dot(falling.basis.x))
-				var end=o.v+falling.basis.x*signum*8.*o.size
-				var limited=false
-				for h in [1.5,4.,7.]:
-					var offset=falling.basis.x*signum*1.1*o.size
-					if p.ray(o.v+offset+Vector3.UP*h,end+Vector3.UP*h):
-						limited=true
-				falling.scale=Vector3.ONE*o.size
-				# Track the bending stem through the fall. Leaves do not block movement.
-				var stem=CylinderShape3D.new()
-				stem.radius=.43
-				stem.height=5.9
-				var col=CollisionShape3D.new()
-				col.shape=stem
-				col.position.y=3.3
-				var body=StaticBody3D.new()
-				body.add_child(col)
-				falling.add_child(body)
-				rotations.append({"node":falling,"t":0.,"scale":o.size,"limit":-signum*(.24 if limited else 1.4)})
-				burst(o.v+Vector3.UP*2.,"f56226")
+				fall.begin(game,o.mm.mesh,o.t.basis.get_euler().y,o.size,o.body)
+			else:
+				var planted=placed[key]
+				var crown=planted.get_child(0)
+				fall.begin(game,crown.mesh,planted.rotation.y,crown.scale.y,planted.get_child(1))
 		elif k=="boulder":spawn("drop",ground(p.position.lerp(o.v,.45)),pack.stack("stone",6))
 	elif k=="drop":
 		var left=pack.add(a.item)

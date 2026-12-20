@@ -107,6 +107,7 @@ func host():
 		mark("listening")
 	game.ui.page("play")
 	if not check(await wait_until(func():return marked("guest-ready") and not game.lan.avatars.is_empty()), "host sees visitor"):return
+	if not check(game.lan.guests.keys().any(func(id):return game.ui.messages.any(func(entry):return entry.text == game.lan.player_name(id)+" joined the world.")), "host sees named join notice"):return
 
 	check(await wait_until(func():return game.lan.ping_ms() >= 0), "host measures guest ping")
 	if uses_invite:

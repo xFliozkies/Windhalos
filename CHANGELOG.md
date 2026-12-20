@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Global chat announces guests by name when they join. Felled trees hinge and bounce against terrain and solid obstacles. Storm lightning strikes moving cells, and mature Mistbell Orchids follow the visible time in Photo Mode.
+
+- Shooting stars and meteor showers launched from Sky & Weather now cross the current view. Sola’s neck is hidden with her head in first person to prevent camera clipping.
+
+- Heavy showers can leave a rainbow when the sun returns. Storms bring darker clouds and gusting rain. Reduce flashes in Settings hides lightning flashes and bolts while preserving thunder.
+- Photo Mode keeps time and weather previews private. Solo players and hosts can press F8 in play to open local Sky & Weather controls.
+
 - Guests can contribute a compatible saved world after joining. Host placements win conflicts, and the requester can claim the displaced items from Merge Recovery. Invite hosts can hand the world over to a willing guest.
 
 - Tree canopies shelter the ground and water beneath them during rain and thunderstorms. Falling drops catch nearby lights.

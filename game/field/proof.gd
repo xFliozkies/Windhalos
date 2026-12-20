@@ -327,6 +327,7 @@ func durable():
 	b.add(b.stack("bucket",1,3))
 	select("axe")
 	await harvest("tree")
+	check("felled tree starts a physical fall",not w.falls.is_empty())
 	await delay(48)
 	await harvest("stump")
 	await ready_at(0.,9.)
@@ -480,6 +481,8 @@ func journey():
 	await delay(27)
 	check("water departure",g.glide and p.position.y>0.)
 	var holder=p.position
+	var live_phase=g.sky.phase
+	var live_weather=g.weather
 	await press(KEY_P)
 	var pos=p.position
 	var speed=p.velocity
@@ -499,7 +502,7 @@ func journey():
 		check("photo precipitation: "+weather,g.life.rain.visible==raining and g.sky.water.get_shader_parameter("storm")==float(raining))
 	await press(KEY_V)
 	await delay(50)
-	check("storm downpour",g.storm.active and g.life.rain.amount_ratio==1.)
+	check("storm downpour",g.photo_storm.active and g.life.rain.amount_ratio>.9)
 	var shelter=g.shelter
 	var maple=Vector2(-6.8,2.)-shelter.center
 	var pixel=Vector2i(maple*shelter.SCALE)+Vector2i.ONE*(shelter.RESOLUTION/2)
@@ -510,16 +513,18 @@ func journey():
 	check("maple shelter stays in place",shelter.image.get_pixelv(pixel-Vector2i(16,0)).g>0.)
 	g.cam.position=eye
 	shelter.update(g,0.)
-	check("lightning before thunder",g.storm.bolt.visible and g.storm.flash.light_energy>0. and g.storm.thunder_left>0.)
-	await delay(20)
-	check("lightning fades",not g.storm.bolt.visible and g.storm.thunder_left<=0.)
-	g.storm.next_strike=0.
+	g.photo_storm.next_strike=0.
 	await delay(1)
-	check("sky flashes first",g.storm.flash.light_energy>0. and not g.storm.bolt.visible)
-	await delay(3)
-	check("repeat strike",g.storm.bolt.visible)
+	check("sky flashes first",g.photo_storm.flash.light_energy>0. and not g.photo_storm.bolt.visible)
+	await delay(4)
+	check("lightning before thunder",g.photo_storm.bolt.visible and g.photo_storm.flash.light_energy>0. and g.photo_storm.thunder_left>0.)
+	await delay(16)
+	check("lightning fades before distant thunder",not g.photo_storm.bolt.visible)
+	var wait_for_thunder=ceili(g.photo_storm.thunder_left*30.)+3
+	await delay(wait_for_thunder)
+	check("distance-based thunder expires",g.photo_storm.thunder_left<=0.)
 	await press(KEY_V)
-	check("clear cancels storm",not g.storm.active and not g.storm.bolt.visible and g.storm.thunder_left==0. and g.storm.flash.light_energy==0.)
+	check("clear cancels storm",not g.photo_storm.active and not g.photo_storm.bolt.visible and g.photo_storm.thunder_left==0. and g.photo_storm.flash.light_energy==0.)
 	var photo_fov=g.cam.fov
 	var photo_rot=g.cam.rotation
 	await press(KEY_QUOTELEFT)
@@ -536,7 +541,7 @@ func journey():
 	await press(KEY_ESCAPE)
 	await delay(5)
 	check("photo exit resets pointer",g.ui.state=="play" and not g.pointer_free and g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE)
-	check("photo time carries into play",g.sky.phase>.32 and g.sky.phase<.33)
+	check("photo restores live time and weather",absf(g.sky.phase-live_phase)<.005 and g.weather==live_weather and g.photo_storm==null)
 	check("resumed flight",g.glide and p.position!=pos)
 	check("photo restores first person",p.first and p.model.first)
 	await press(KEY_F5)
@@ -575,6 +580,40 @@ func journey():
 	await delay(4)
 	await press(KEY_F)
 	check("abort flare",g.glide and not p.landing)
+	await press(KEY_F8)
+	check("F8 opens sky controls",g.ui.state=="devtool")
+	var phase_before_adjust=g.sky.phase
+	await press(KEY_RIGHT)
+	check("sky controls adjust live time",g.sky.phase>phase_before_adjust+.015)
+	g.ui.index=g.ui.rows.find("Reset to natural")
+	await press(KEY_ENTER)
+	g.ui.index=g.ui.rows.find("Weather")
+	await press(KEY_RIGHT)
+	check("sky controls select clear",g.weather==0)
+	await press(KEY_RIGHT)
+	check("sky controls select rain",g.weather==1)
+	g.ui.index=g.ui.rows.find("Shooting star")
+	await press(KEY_ENTER)
+	check("sky controls launch shooting star",not g.life.meteors.is_empty())
+	if not g.life.meteors.is_empty():
+		var star=g.life.meteors[0].node
+		var viewport=g.cam.get_viewport().get_visible_rect()
+		check("shooting star starts inside the camera frame",g.cam.is_position_in_frustum(star.global_position) and viewport.has_point(g.cam.unproject_position(star.global_position)))
+	g.ui.index=g.ui.rows.find("Meteor shower")
+	await press(KEY_ENTER)
+	var shower_stars={}
+	for frame in 35:
+		await delay(1)
+		for meteor in g.life.meteors:
+			shower_stars[meteor.node.get_instance_id()]=true
+	check("meteor shower spawns successive stars",g.life.meteor_shower and shower_stars.size()>=3)
+	g.ui.index=g.ui.rows.find("Reset to natural")
+	await press(KEY_ENTER)
+	check("sky reset clears overrides",g.weather==-1 and g.time_speed==1. and g.life.meteors.is_empty())
+	g.sky_world_phase=.5
+	check("daylight permits post-rain rainbow",g.try_spawn_natural_rainbow(true,0.) and g.rainbow_natural_timer>0.)
+	await press(KEY_ESCAPE)
+	check("sky controls return to play",g.ui.state=="play")
 	g.save()
 
 func safety():
@@ -681,8 +720,9 @@ func orchid():
 	g.ui.hide()
 	var daytime_width=0.
 	for phase in [.49,.75]:
-		g.sky.phase=phase
+		check("set live orchid phase",g.dev_set_time(phase))
 		await delay(40)
+		check("orchid sky follows live time",absf(g.sky.phase-phase)<.01)
 		# Verify the live plant as well as the serialized record.
 		var visible=false
 		for key in g.record.sites:

@@ -14,7 +14,7 @@ On first launch, enter a name and a tag of one to five ASCII letters or digits. 
 
 ## Global chat
 
-Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels and collapses chat. Open chat again to see recent messages. Chat clears when you leave the world.
+Press **Enter** in play to open chat above the region name. Flight, gravity and time continue while you type. Movement keys enter text until chat closes. Type up to 160 characters and press **Enter** to send. Empty messages close the box. **Esc** cancels and collapses chat. Open chat again to see recent messages. Chat clears when you leave the world. Global chat announces guests by name when they finish loading.
 
 In a hosted world, Global reaches all connected players at any distance over the direct connection or WebRTC invite. Both players need compatible builds. Outside a hosted world, Global reaches active players on the same LAN and seed. Messages use the format `name: message`. Use a trusted network for direct IP connections and LAN discovery because those messages are unencrypted.
 
@@ -73,9 +73,13 @@ In an invite-code session, the host can choose **Esc → Hand over & leave** and
 | Multiplayer player list | Hold Tab during play. |
 | Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. F3 resets. Prompts show defaults. |
 
-Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Tap **T** to cycle through Morning, Afternoon, Sunset and Night. Tap **V** to cycle through Clear, Rain, Mist and Thunderstorm. Thunderstorms can also develop during heavy natural rain. Lightning flashes briefly before you hear thunder. Those changes carry into play. Enter saves to Pictures with a user-data fallback. P or Esc returns.
+Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Tap **T** to cycle through Morning, Afternoon, Sunset and Night. Tap **V** to cycle through Clear, Rain, Mist and Thunderstorm. Thunderstorms can also develop during heavy natural rain. Storm cells drift with the clouds. Lightning can strike outside the current view, and the sound arrives later for more distant strikes. Mature Mistbell Orchids follow the preview sky. Time and weather changes made in Photo Mode are private. Leaving Photo Mode restores the live sky. Enter saves to Pictures with a user-data fallback. P or Esc returns.
 
 Leafy trees shelter the ground and water below their crowns in rain and thunderstorms. Rain still falls through gaps and returns when you fell the tree.
+
+After a strong shower, a rainbow can appear when the sun returns. In **Settings**, enable **Reduce flashes** to hide lightning bolts and light pulses while keeping thunder.
+
+Press **F8** in play as a solo player or host to open **Sky & Weather**. Adjust local time, clock speed, and weather, or trigger lightning, shooting stars, meteor showers, auroras, fireflies, and rainbows. **Reset to natural** restores automatic weather and normal clock speed. F8 or Esc returns to play. In a hosted session these controls affect the host's view.
 
 ## A garden from an empty pack
 

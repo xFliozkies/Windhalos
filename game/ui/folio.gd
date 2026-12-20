@@ -38,6 +38,33 @@ var highlight=0.
 var heights=900.
 const PRESETS=["Low","Medium","High","Ultra","Cinematic"]
 
+const DEV_PRESETS=[["Dawn",.255],["Morning",.37],["Noon",.50],["Golden",.68],["Dusk",.735],["Night",.02]]
+const DEV_SPEEDS=[["Paused",0.],["Normal",1.],["Fast",6.],["Rapid",20.]]
+const DEV_WEATHERS=[-1,0,1,2,3]
+
+func dev_preset_index() -> int:
+	var p=fposmod(float(game.sky.phase),1.)
+	var best=0
+	var dist=2.
+	for i in DEV_PRESETS.size():
+		var d=absf(p-DEV_PRESETS[i][1])
+		d=minf(d,1.-d)
+		if d<dist:
+			dist=d
+			best=i
+	return best
+
+func dev_speed_index() -> int:
+	var sp=float(game.time_speed)
+	var best=0
+	var dist=1e9
+	for i in DEV_SPEEDS.size():
+		var d=absf(sp-DEV_SPEEDS[i][1])
+		if d<dist:
+			dist=d
+			best=i
+	return best
+
 func _ready():
 	add_child(chat)
 	chat.hide()
@@ -150,6 +177,10 @@ func page(p):
 				rows.append("World merge")
 				if game.lan.hosting and game.lan.invite and game.lan.invite.supports_handoff and not game.lan.guests.is_empty():
 					rows.append("Hand over & leave")
+		"devtool":
+			top=270.
+			gap=42.
+			rows=["Time of day","Time preset","Time flow","Weather","Shooting star","Lightning strike","Meteor shower","Aurora veil","Firefly drift","Rainbow","Reset to natural","Back"]
 		"handoff":
 			var transfer=game.lan.handoff
 			handoff_guests=game.lan.guests.keys()
@@ -181,7 +212,7 @@ func page(p):
 		"settings":
 			top=245.
 			gap=57.
-			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Back"]
+			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Reduce flashes","Back"]
 		"journal":
 			top=764.
 			rows=["Back"]
@@ -189,7 +220,7 @@ func page(p):
 	highlight=index
 	queue_redraw()
 
-func activate(dir=1):
+func activate(dir=1,adjust_only=false):
 	match state:
 		"identity":confirm_identity()
 		"title":
@@ -223,6 +254,28 @@ func activate(dir=1):
 					if not game.lan.hosting and game.lan.Invite.service_url().is_empty():game.lan.host()
 					page("host")
 				7:page("voice")
+		"devtool":
+			var label=rows[index] if index>=0 and index<rows.size() else ""
+			match label:
+				"Time of day":game.dev_step_time(dir*(1./48.))
+				"Time preset":game.dev_set_time(DEV_PRESETS[posmod(dev_preset_index()+dir,DEV_PRESETS.size())][1])
+				"Time flow":game.dev_set_time_speed(DEV_SPEEDS[posmod(dev_speed_index()+dir,DEV_SPEEDS.size())][1])
+				"Weather":
+					var cur=DEV_WEATHERS.find(game.weather)
+					if cur<0:cur=0
+					game.dev_set_weather(DEV_WEATHERS[posmod(cur+dir,DEV_WEATHERS.size())])
+				"Shooting star":
+					if not adjust_only and game.dev_trigger_shooting_star():say("Shooting star launched",2.4)
+				"Lightning strike":
+					if not adjust_only and game.dev_trigger_lightning():say("Lightning strike",2.4)
+				"Meteor shower":game.dev_toggle_event("meteor_shower")
+				"Aurora veil":game.dev_toggle_event("aurora")
+				"Firefly drift":game.dev_toggle_event("firefly_surge")
+				"Rainbow":game.dev_toggle_event("rainbow")
+				"Reset to natural":
+					if not adjust_only and game.dev_reset_sky():say("Sky restored to natural",2.4)
+				"Back":
+					if not adjust_only:page("play")
 		"handoff":
 			var transfer=game.lan.handoff
 			if not transfer.outgoing.is_empty():transfer.cancel("Handoff cancelled")
@@ -271,7 +324,8 @@ func activate(dir=1):
 				5:p.music=clampi(p.music+dir*5,0,100)
 				6:p.still=not p.still
 				7:p.large=not p.large
-				8:page(previous)
+				8:p.flashes=not p.flashes
+				9:page(previous)
 			game.apply_prefs()
 		"seed":
 			match index:
@@ -301,9 +355,9 @@ func handle(e):
 			KEY_DOWN,KEY_S:index=posmod(index+1,rows.size())
 			KEY_ENTER,KEY_KP_ENTER,KEY_SPACE:activate()
 			KEY_LEFT,KEY_RIGHT:
-				if state=="settings":activate(1 if e.keycode==KEY_RIGHT else -1)
+				if state in ["settings","devtool"]:activate(1 if e.keycode==KEY_RIGHT else -1,state=="devtool")
 			KEY_ESCAPE:
-				if state=="pause":page("play")
+				if state in ["pause","devtool"]:page("play")
 				elif state in ["voice","merge"]:page("pause")
 				elif state=="handoff":
 					if game.lan.handoff.incoming.is_empty() and game.lan.handoff.outgoing.is_empty():page("pause")
@@ -344,7 +398,7 @@ func _process(dt):
 		rows[0]="Stop hosting" if game.lan.hosting else "Start direct hosting"
 		rows[2]="Copy invite code" if game.lan.invite and not game.lan.invite.code.is_empty() else "Host by code"
 	highlight=lerpf(highlight,float(index),1.-exp(-dt*19.))
-	if state in ["play","photo"]:life=maxf(0.,life-dt)
+	if state in ["play","photo","devtool"]:life=maxf(0.,life-dt)
 	queue_redraw()
 func close_chat():
 	chat.release_focus()
@@ -362,7 +416,13 @@ func toggle_chat():
 		chat.grab_focus()
 
 func add_message(sender,text):
-	messages.push_front({"text":sender+": "+text,"size":0,"layout":null})
+	push_chat(sender+": "+text,cream)
+
+func player_joined(author: String):
+	push_chat(author+" joined the world.",gold)
+
+func push_chat(text: String,color: Color):
+	messages.push_front({"text":text,"color":color,"size":0,"layout":null})
 	if messages.size()>20:messages.pop_back()
 	chat_time=9.
 
@@ -386,13 +446,13 @@ func draw_chat():
 			var height=paragraph.get_size().y+9.
 			if bottom-height<(410. if expanded else 625.):break
 			bottom-=height
-			visible_messages.append([paragraph,bottom])
+			visible_messages.append([paragraph,bottom,entry.color])
 	if expanded or not visible_messages.is_empty():
 		var bounds=Rect2(46,bottom-16,width+46.,(792. if expanded else 770.)-bottom+16.)
 		draw_texture_rect(fade,bounds,false,Color(1,1,1,alpha))
 	for entry in visible_messages:
 		entry[0].draw_outline(get_canvas_item(),Vector2(62,entry[1]),4,Color("06111d",.93*alpha))
-		entry[0].draw(get_canvas_item(),Vector2(62,entry[1]),Color(cream,alpha))
+		entry[0].draw(get_canvas_item(),Vector2(62,entry[1]),Color(entry[2],alpha))
 	if expanded:
 		var input_box=Rect2(58,727,width,38)
 		draw_rect(input_box,Color("081d2be6"))
@@ -570,7 +630,7 @@ func _draw():
 	else:
 		crest(119,97,19)
 		txt("W I N D H A L O S",172,103,17,gold)
-		txt({"handoff":"Hand over world","merge":"World merge","voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
+		txt({"devtool":"Sky & Weather","handoff":"Hand over world","merge":"World merge","voice":"Nearby voice","seed":"Worlds","journal":"Field journal","settings":"Settings","join":"Join world","host":"Host world"}[state],90,185,54,cream,true)
 	if state=="handoff":
 		txt("The new host will keep the playable save.",99,245,22,quiet)
 		if life>0:txt(message,99,303,19,gold)
@@ -641,9 +701,11 @@ func _draw():
 			if a.kind=="chest" and n<4:
 				txt("Cache %s    E %d     N %d"%[k.substr(4),a.x,-a.z],922,607+32*n,19,gold if k==r.track else cream)
 				n+=1
+	if state=="devtool":
+		if life>0:txt(message,90,770,20,gold)
 	var settings=state=="settings"
 	var p=game.prefs
-	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off"]
+	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off","On" if p.flashes else "Off"]
 	var y=top+gap*highlight
 	line(57,y,94,y,gold,1.2)
 	diamond(109,y,6.3,gold,true)
@@ -652,11 +714,33 @@ func _draw():
 		var c=gold if sel else cream
 		var row=top+i*gap
 		txt(rows[i],138 if sel else 132,row+8,24 if settings else 26,c)
-		if settings and i<8:txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
+		if settings and i<vals.size():txt("‹    "+vals[i]+"    ›",482,row+8,21,c,false,true)
+		if state=="devtool":
+			var val=""
+			var arrows=true
+			match rows[i]:
+				"Time of day":val=game.dev_time_text()
+				"Time preset":val=DEV_PRESETS[dev_preset_index()][0]
+				"Time flow":val=DEV_SPEEDS[dev_speed_index()][0]
+				"Weather":val=game.dev_weather_name()
+				"Shooting star":
+					val="Launch"
+					arrows=false
+				"Lightning strike":
+					val="Strike"
+					arrows=false
+				"Meteor shower":val="On" if game.life.meteor_shower else "Off"
+				"Aurora veil":val="On" if game.aurora_enabled else "Off"
+				"Firefly drift":val="On" if game.life.firefly_surge else "Off"
+				"Rainbow":val="Active" if (game.rainbow_enabled or game.rainbow_natural_timer>0.) else "Off"
+			if val!="":
+				var vc=c if arrows or sel else quiet
+				txt(("‹    "+val+"    ›") if arrows else val,505,row+8,19,vc,false,true)
 	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
 	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else "")
 	if state=="identity":help="Tab    Change field         Enter    Continue"
 	if state=="join":help="Enter    Join         Esc    Back"
+	if state=="devtool":help="↑ ↓ Select     ← → Adjust     Enter Trigger     F8 / Esc Close"
 	txt(help,97,850,17,quiet)
 
 func player_list_visible() -> bool:

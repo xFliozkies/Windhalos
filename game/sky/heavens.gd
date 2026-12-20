@@ -8,6 +8,11 @@ var lake=MeshInstance3D.new()
 var phase=.37
 var rain=0.
 var mist=0.
+const CLOUD_WIND=Vector2(.0012,.00034)
+var cloud_drift=Vector2.ZERO
+var storm=0.
+var aurora=0.
+var rainbow=0.
 var quality=3
 var mountains=false
 
@@ -69,7 +74,7 @@ func refresh():
 	sun.look_at(light*-1.)
 	var cloudiness=maxf(rain,mist*.63)
 	sun.light_color=Color("b6ccff").lerp(Color("fff1d2").lerp(Color("ff9747"),gold),day)
-	sun.light_energy=lerpf(.18,1.53,day)*(1.-cloudiness*.8)
+	sun.light_energy=lerpf(.18,1.53,day)*(1.-cloudiness*.8)*(1.-storm*.45)
 	env.ambient_light_color=Color("829cfa").lerp(Color("a7caff").lerp(Color("e3b5d4"),gold),day)
 	env.ambient_light_energy=lerpf(.21,.56-gold*.24,day)
 	# Keep valley mist near the lake without obscuring the landscape from above.
@@ -96,3 +101,7 @@ func refresh():
 		mat.set_shader_parameter("storm",rain)
 		mat.set_shader_parameter("sun",light)
 		mat.set_shader_parameter("gold",gold)
+	sky.set_shader_parameter("cloud_drift",cloud_drift)
+	sky.set_shader_parameter("thunder",storm)
+	sky.set_shader_parameter("aurora",aurora)
+	sky.set_shader_parameter("rainbow",rainbow)

@@ -1,6 +1,11 @@
 extends Node3D
 
-var bolt=preload("lightning.gd").new()
+const StormZones=preload("storm_zones.gd")
+const FLASH_DURATION=.36
+var bolt=preload("climate_bolt.gd").new()
+var zones: StormZones
+var strike={}
+
 var flash=DirectionalLight3D.new()
 var rng=RandomNumberGenerator.new()
 var active=false
@@ -23,32 +28,42 @@ func clear(sky):
 	next_strike=1.6
 	flash_left=0.
 	thunder_left=0.
+	strike.clear()
 	bolt.hide()
 	flash.light_energy=0.
 	sky.env.background_energy_multiplier=1.
 
+func reset_zones(seed_number: int):
+	zones=StormZones.new(seed_number)
+	rng.seed=seed_number
+
+func trigger_strike(game):
+	if not zones or not game.world:return
+	var observer=Vector2(game.mx(),game.mz())
+	strike=zones.discharge(rng.randf(),game.sky.cloud_drift,observer,game.world.field)
+	var sound_point: Vector3=strike.end if strike.ground else strike.start.lerp(strike.end,.5)
+	var listener=Vector3(observer.x,game.pilot.position.y,observer.y)
+	flash_left=FLASH_DURATION
+	thunder_left=sound_point.distance_to(listener)/343.+.12
+
 func update(dt,game,allow_strikes=true):
-	if not active:return
-	strength=move_toward(strength,1.,dt)
-	if allow_strikes:next_strike-=dt
-	if next_strike<=0.:
-		var camera=game.cam
-		var heading=camera.rotation.y+rng.randf_range(-.63,.63)
-		var distance=rng.randf_range(70.,130.)
-		var target=camera.position+Vector3.FORWARD.rotated(Vector3.UP,heading)*distance
-		var offset=target-game.pilot.position
-		target.y=maxf(0.,game.world.field.height(game.mx()+offset.x,game.mz()+offset.z))
-		bolt.position=Vector3.ZERO
-		bolt.strike(camera,target,rng)
-		next_strike=rng.randf_range(5.,13.)
-		flash_left=.36
-		thunder_left=distance/343.+.12
+	if not active:
+		if flash_left<=0. and thunder_left<=0.:return
+	else:
+		strength=move_toward(strength,1.,dt)
+		if allow_strikes:next_strike-=dt
+		if next_strike<=0.:
+			trigger_strike(game)
+			next_strike=rng.randf_range(5.,13.)
 	if thunder_left>0.:
 		thunder_left-=dt
 		if thunder_left<=0.:
 			game.music.play("thunder",.82,rng.randf_range(.75,1.))
-	var pulse=flash_left/.36
-	bolt.visible=flash_left<.31 and flash_left>.06
+	flash_left=maxf(0.,flash_left-dt)
+	var pulse=0. if game.prefs.flashes else flash_left/FLASH_DURATION
+	if strike.get("internal",false):pulse*=.58
+	var origin=Vector3(game.mx()-game.pilot.position.x,0.,game.mz()-game.pilot.position.z)
+	var bolt_remaining=flash_left if not game.prefs.flashes and flash_left<FLASH_DURATION-.05 else 0.
+	bolt.present(strike,bolt_remaining,FLASH_DURATION,origin,game.sky.quality)
 	flash.light_energy=2.4*pulse*pulse
 	game.sky.env.background_energy_multiplier=1.-.46*strength+1.55*pulse*pulse
-	flash_left=maxf(0.,flash_left-dt)

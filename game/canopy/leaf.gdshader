@@ -5,6 +5,7 @@ uniform vec3 low : source_color;
 uniform vec3 middle : source_color;
 uniform vec3 crown : source_color;
 uniform float cutoff;
+instance uniform vec4 landing_plane : instance_index(1) = vec4(0.);
 varying vec3 sky_normal;
 
 void vertex() {
@@ -13,6 +14,7 @@ void vertex() {
 	float rustle=sin(TIME*3.46-world.x*2.7+world.z*1.2+world.y*1.7);
 	vec3 wave=vec3(.083*gust+.032*rustle,.044*rustle+.02*gust,.035*gust);
 	VERTEX += transpose(mat3(MODEL_MATRIX)) * wave * COLOR.g;
+	VERTEX-=landing_plane.xyz*min(0.,dot(landing_plane.xyz,VERTEX)+landing_plane.w);
 	sky_normal=normalize(MODEL_NORMAL_MATRIX*NORMAL);
 }
 

@@ -2,15 +2,22 @@ shader_type spatial;
 global uniform float forest_wet;
 render_mode cull_disabled,diffuse_lambert;
 uniform float birch=0.;
+instance uniform vec2 felled_cut=vec2(0.);
+instance uniform vec4 landing_plane : instance_index(1) = vec4(0.);
 uniform sampler2D grain: filter_linear_mipmap_anisotropic,repeat_enable;
 
 varying vec3 trunk;
 void vertex(){
+	if(felled_cut.x>0. && VERTEX.y<felled_cut.x){
+		VERTEX.xz*=min(1.,felled_cut.y/max(.001,length(VERTEX.xz)))*smoothstep(0.,felled_cut.x,VERTEX.y);
+		VERTEX.y=felled_cut.x;
+	}
 	trunk=VERTEX;
 	vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
 	VERTEX.y+=dot(INSTANCE_CUSTOM.xy,world.xz-MODEL_MATRIX[3].xz)*(1.-smoothstep(.28,1.4,VERTEX.y))/max(.01,length(MODEL_MATRIX[1].xyz));
 	float sway=smoothstep(2.5,8.0,VERTEX.y)*sin(dot(world.xz,vec2(-.69,-.24))+TIME*1.7);
 	VERTEX+=transpose(mat3(MODEL_MATRIX))*vec3(.062,.012,.027)*sway;
+	VERTEX-=landing_plane.xyz*min(0.,dot(landing_plane.xyz,VERTEX)+landing_plane.w);
 }
 void fragment() {
 	vec3 g=texture(grain,UV).rgb;
@@ -39,6 +46,11 @@ void fragment() {
 	vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
 	float amount=smoothstep(.706,.795,g.b+.21*COLOR.g+.086*n.y+.34*(micro.b-.5));
 	ALBEDO=mix(wood,lichen,.73*amount)*(.45+.63*mix(.60,COLOR.r,smoothstep(.42,1.52,trunk.y)));
+	if(felled_cut.x>0. && trunk.y<=felled_cut.x+.01){
+		float r=length(trunk.xz)/felled_cut.y;
+		float rings=.8+.15*sin(51.*r+2.*g.r);
+		ALBEDO=mix(vec3(.72,.35,.12)*rings,wood,smoothstep(.79,.96,r));
+	}
 	SPECULAR=.23;
 	ROUGHNESS=.85;
 	ALBEDO*=1.-forest_wet*.24;

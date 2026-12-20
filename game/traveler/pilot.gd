@@ -181,7 +181,7 @@ func approach(dt):
 			position-=delta
 			game.cam.position-=delta
 			game.bird_center-=delta
-			if game.storm.flash_left>0.:game.storm.bolt.position-=delta
+			game.life.rebase_meteors(delta)
 			game.catalog.sources.Stone.meadow.set_shader_parameter("origin_offset",Vector2(game.world.anchor)*48.)
 			game.work.rebase(delta)
 			game.marker_dirty=true

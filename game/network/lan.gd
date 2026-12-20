@@ -30,6 +30,7 @@ var departure_confirmed = false
 var guests = {}
 var roster = {}
 var profiles = {}
+var pending_join_notices = {}
 var roster_pings = {}
 var deadline = 0
 var send_in = 0.0
@@ -312,6 +313,7 @@ func close():
 	guests.clear()
 	roster.clear()
 	profiles.clear()
+	pending_join_notices.clear()
 	roster_pings.clear()
 	last_world = {}
 	for id in avatars.keys():clear_avatar(id)
@@ -327,6 +329,7 @@ func clear_avatar(id: int):
 		avatars[id].queue_free()
 		avatars.erase(id)
 	remote_poses.erase(id)
+	pending_join_notices.erase(id)
 	pose_at.erase(id)
 	game.voice.remove_player(id)
 
@@ -355,8 +358,14 @@ func publish_roster():
 @rpc("authority", "call_remote", "reliable")
 func receive_roster(players: Dictionary):
 	if not visiting:return
+	if not profiles.is_empty():
+		for id in players:
+			if id != 1 and id != multiplayer.get_unique_id() and not profiles.has(id):
+				pending_join_notices[id] = true
 	roster.clear()
 	profiles = players
+	for id in pending_join_notices.keys():
+		if not profiles.has(id):pending_join_notices.erase(id)
 	for id in players:
 		if id != 1:roster[id] = true
 	for id in roster_pings.keys():
@@ -410,13 +419,12 @@ func admit(protocol: int, username: String, tag: String):
 	if not profiles.has(1):profiles[1] = local_profile()
 	add_profile(sender, {"name":clean_name,"tag":clean_tag,"suffix":0})
 	snapshot.merge({"version": 2, "generator": game.record.get("generator", "atlas"),
-		"time": game.sky.phase, "elapsed": game.record.elapsed,
+		"time": game.sky_world_phase if game.in_photo_preview() else game.sky.phase, "elapsed": game.record.elapsed,
 		"areas": ["Sunlake Grove"], "location": [2., 9., -.113, 0.]})
 	if invite:send_rtc_world([sender], {"seed": game.code, "snapshot": snapshot})
 	else:open_world.rpc_id(sender, game.code, snapshot)
 	if not hosting:return
 	publish_roster()
-	game.ui.say("Friend joined the world")
 
 @rpc("authority", "call_remote", "reliable")
 func refuse():
@@ -471,6 +479,7 @@ func travel(pose: Array):
 	if not hosting or handoff.draining() or not guests.has(sender) or pose.size() != 11:return
 	for value in pose:
 		if typeof(value) != TYPE_FLOAT or not is_finite(value):return
+	if not remote_poses.has(sender):game.ui.player_joined(player_name(sender))
 	pose_at[sender] = Time.get_ticks_msec()
 	remote_poses[sender] = pose
 	for id in guests:
@@ -479,6 +488,7 @@ func travel(pose: Array):
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
 func show_pose(id: int, pose: Array):
 	if visiting and (id == 1 or roster.has(id)):
+		if pending_join_notices.erase(id):game.ui.player_joined(player_name(id))
 		pose_at[id] = Time.get_ticks_msec()
 		remote_poses[id] = pose
 
