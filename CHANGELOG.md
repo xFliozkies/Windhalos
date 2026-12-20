@@ -9,6 +9,16 @@
 - Heavy showers can leave a rainbow when the sun returns. Storms bring darker clouds and gusting rain. Reduce flashes in Settings hides lightning flashes and bolts while preserving thunder.
 - Photo Mode keeps time and weather previews private. Solo players and hosts can press F8 in play to open local Sky & Weather controls.
 
+- The play HUD shows FPS in the upper-left corner. New profiles use the updated grass shading and wind defaults.
+- Removed the wind and surf loops from gameplay ambience.
+
+- Set render distance and direct sunlight strength in Settings. The view defaults to 1.5 km, with distant haze starting at 1 km.
+- Sea-level water follows submerged terrain.
+
+- Press G in Photo Mode to adjust grass shading, patch size and wind live. Use Save to keep the settings locally.
+
+- Curved tufts bend in the wind around the existing wildflowers. Softer patches of light continue across the grass and ground, reducing dark bands when viewed from above.
+
 - Guests can contribute a compatible saved world after joining. Host placements win conflicts, and the requester can claim the displaced items from Merge Recovery. Invite hosts can hand the world over to a willing guest.
 
 - Tree canopies shelter the ground and water beneath them during rain and thunderstorms. Falling drops catch nearby lights.

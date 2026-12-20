@@ -8,6 +8,7 @@ var previous="title"
 var draft=""
 var merge_seeds=[]
 var handoff_guests=[]
+var meadow=preload("meadow_panel.gd").new()
 var chat=LineEdit.new()
 var identity_name=LineEdit.new()
 var identity_tag=LineEdit.new()
@@ -66,6 +67,7 @@ func dev_speed_index() -> int:
 	return best
 
 func _ready():
+	add_child(meadow)
 	add_child(chat)
 	chat.hide()
 	chat.max_length=game.voice.MAX_TEXT
@@ -135,6 +137,7 @@ func say(t,d=3.6):
 	life=d
 
 func page(p):
+	if p!="photo":meadow.hide()
 	if p!="play":close_chat()
 	if p in ["loading","title"]:messages.clear()
 	if (game.voice.link or game.voice.open_mic or game.voice.in_session) and p!="play":game.voice.suspend()
@@ -211,8 +214,8 @@ func page(p):
 			rows=["Stop hosting" if game.lan.hosting else "Start direct hosting","Back","Host by code"]
 		"settings":
 			top=245.
-			gap=57.
-			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Reduce flashes","Back"]
+			gap=49.
+			rows=["Graphics","Field of view","Look sensitivity","Invert vertical","Ambience","Music","Reduced motion","Large type","Render distance","Sunlight strength","Reduce flashes","Back"]
 		"journal":
 			top=764.
 			rows=["Back"]
@@ -324,8 +327,10 @@ func activate(dir=1,adjust_only=false):
 				5:p.music=clampi(p.music+dir*5,0,100)
 				6:p.still=not p.still
 				7:p.large=not p.large
-				8:p.flashes=not p.flashes
-				9:page(previous)
+				8:p.view_distance=clampi(p.view_distance+dir*100,1100,1900)
+				9:p.sunlight=clampi(p.sunlight+dir*5,0,150)
+				10:p.flashes=not p.flashes
+				11:page(previous)
 			game.apply_prefs()
 		"seed":
 			match index:
@@ -573,8 +578,12 @@ func _draw():
 			return
 		if state=="photo":
 			if life>0:txt(message,mid,785,20,gold,false,true)
-			txt("PHOTO    /    O   Orbit    WASD   Move    QE   Rise    Wheel   Lens    T   Time    V   Weather    C   Traveler    H   HUD    Enter   Capture    Esc   Back",mid,842,18,cream,false,true)
+			if not meadow.visible:
+				txt("PHOTO   /   O  Orbit   WASD  Move   QE  Rise   Wheel  Lens   T  Time   V  Weather   G  Grass   C  Traveler   H  HUD   Enter  Capture   Esc  Back",mid,842,18,cream,false,true)
 			return
+		var fps_top=-margin.y+16.
+		draw_rect(Rect2(16.,fps_top,100.,32.),Color("081d2bbf"))
+		txt("%d FPS"%Engine.get_frames_per_second(),66.,fps_top+22.,17,cream,false,true)
 		var loc=game.pilot.position
 		var target=game.work.tracked
 		var distance=Vector2(loc.x-target.x,loc.z-target.z).length()
@@ -705,7 +714,7 @@ func _draw():
 		if life>0:txt(message,90,770,20,gold)
 	var settings=state=="settings"
 	var p=game.prefs
-	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off","On" if p.flashes else "Off"]
+	var vals=[PRESETS[p.quality],str(p.fov)+"°",str(p.sense),"On" if p.invert else "Off",str(p.sound)+"% ",str(p.music)+"% ","On" if p.still else "Off","On" if p.large else "Off","%.1f km"%(p.view_distance*.001),str(p.sunlight)+"%","On" if p.flashes else "Off"]
 	var y=top+gap*highlight
 	line(57,y,94,y,gold,1.2)
 	diamond(109,y,6.3,gold,true)
@@ -736,7 +745,7 @@ func _draw():
 			if val!="":
 				var vc=c if arrows or sel else quiet
 				txt(("‹    "+val+"    ›") if arrows else val,505,row+8,19,vc,false,true)
-	if settings:txt("View distance and grass density apply on world entry.",94,772,17,quiet)
+	if settings:txt("Graphics preset streaming and grass density apply on world entry.",94,810,17,quiet)
 	var help="↑ ↓    Select         Enter    Confirm"+("         ← →    Adjust" if settings else "")
 	if state=="identity":help="Tab    Change field         Enter    Continue"
 	if state=="join":help="Enter    Join         Esc    Back"

@@ -431,7 +431,7 @@ func stream(velocity):
 		var shift=Vector3(round(cam.position.x/48)*48,0,round(cam.position.z/48)*48)
 		anchor_x+=shift.x
 		anchor_z+=shift.z
-		if f is Highlands and s.material==1:surface.set_shader_parameter("world_offset",Vector2(anchor_x,anchor_z))
+		update_material_origin()
 		cam.position-=shift
 		ground.position-=shift
 		plants.position-=shift
@@ -555,6 +555,11 @@ func stand(pose=[]):
 	if args[0]=="inspect":Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 	ui.queue_redraw()
 
+func update_material_origin():
+	var offset=Vector2(anchor_x,anchor_z)
+	catalog.sources.Stone.meadow.set_shader_parameter("origin_offset",offset)
+	if s.material==1:surface.set_shader_parameter("world_offset",offset)
+
 func shade():
 	var mat=StandardMaterial3D.new()
 	mat.albedo_color=Color("aa937c")
@@ -562,14 +567,15 @@ func shade():
 		mat=ShaderMaterial.new()
 		if s.material==1 and f is Highlands:
 			mat=preload("res://world/mountain_material.gd").make()
-			mat.set_shader_parameter("world_offset",Vector2(anchor_x,anchor_z))
 		elif s.material==1:
 			mat.shader=preload("res://world/land.gdshader")
 			mat.set_shader_parameter("gesso",preload("res://stone/gesso.png"))
+			mat.set_shader_parameter("meadow_map",preload("res://stone/meadow.png"))
 		else:
 			mat.shader=Shader.new()
 			mat.shader.code="shader_type spatial; varying float g; void vertex(){g=NORMAL.y;} void fragment(){ALBEDO=g>.9962?vec3(.2,.7,.3):g>.9781?vec3(.9,.6,.1):vec3(.7,.15,.1);}"
 	surface=mat
+	update_material_origin()
 	for patch in patches:patch.get_child(0).material_override=mat
 	ui.queue_redraw()
 

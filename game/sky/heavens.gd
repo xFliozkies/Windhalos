@@ -4,7 +4,8 @@ var sun=DirectionalLight3D.new()
 var env=Environment.new()
 var sky=ShaderMaterial.new()
 var water=ShaderMaterial.new()
-var lake=MeshInstance3D.new()
+var view_distance=0.
+var sunlight=1.
 var phase=.37
 var rain=0.
 var mist=0.
@@ -58,11 +59,6 @@ func _ready():
 	env.fog_sun_scatter=.12
 	water.shader=preload("water.gdshader")
 	water.set_shader_parameter("gesso",preload("../stone/gesso.png"))
-	lake.mesh=PlaneMesh.new()
-	lake.mesh.size=Vector2(3600,3600)
-	lake.material_override=water
-	lake.cast_shadow=0
-	add_child(lake)
 	refresh()
 
 func refresh():
@@ -74,7 +70,7 @@ func refresh():
 	sun.look_at(light*-1.)
 	var cloudiness=maxf(rain,mist*.63)
 	sun.light_color=Color("b6ccff").lerp(Color("fff1d2").lerp(Color("ff9747"),gold),day)
-	sun.light_energy=lerpf(.18,1.53,day)*(1.-cloudiness*.8)*(1.-storm*.45)
+	sun.light_energy=lerpf(.18,1.53,day)*(1.-cloudiness*.8)*(1.-storm*.45)*sunlight
 	env.ambient_light_color=Color("829cfa").lerp(Color("a7caff").lerp(Color("e3b5d4"),gold),day)
 	env.ambient_light_energy=lerpf(.21,.56-gold*.24,day)
 	# Keep valley mist near the lake without obscuring the landscape from above.
@@ -82,7 +78,15 @@ func refresh():
 	var altitude=camera.global_position.y if camera else 0.
 	var above_valley=smoothstep(12.,80.,altitude)
 	var valley_mist=mist*lerpf(1.,.10,above_valley)
-	env.fog_density=(.000034 if mountains else lerpf(.0037,.0022,above_valley))+valley_mist*.018+rain*.004
+	if view_distance>0.:
+		env.fog_mode=Environment.FOG_MODE_DEPTH
+		env.fog_density=1.
+		env.fog_depth_begin=lerpf(1000.,0.,maxf(rain*.9,valley_mist))
+		env.fog_depth_end=view_distance
+		env.fog_aerial_perspective=1.
+		env.fog_sun_scatter=0.
+	else:
+		env.fog_density=(.000034 if mountains else lerpf(.0037,.0022,above_valley))+valley_mist*.018+rain*.004
 	env.fog_light_color=Color("475e9b").lerp(Color("99cdf9").lerp(Color("ffb690"),gold),day)
 	if mountains:env.fog_light_color=env.fog_light_color.lerp(Color("939fd9"),day*.74)
 	sun.light_color=sun.light_color.lerp(Color("cad8eb"),rain*.24)

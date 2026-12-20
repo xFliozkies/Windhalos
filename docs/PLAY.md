@@ -1,5 +1,9 @@
 # A field guide to Windhalos
 
+In **Settings**, adjust **Render distance** from 1.1 to 1.9 km. It defaults to 1.5 km, with clear-weather haze starting at 1 km. **Sunlight strength** adjusts direct sunlight from 0% to 150% and defaults to 100%. Both settings take effect immediately and are saved locally.
+
+The top-left FPS counter is part of the play HUD. **Ambience** adjusts rain, bird calls and environment effects such as thunder. **Music** adjusts the intermittent lyre notes. Streams and cascades have their own positional rushing-water sound.
+
 On Linux x86-64 with a Vulkan display, run `./Play.sh` from the extracted package. You can verify the files first with `sha256sum -c SHA256SUMS`. If the script lost its permissions, run `chmod +x Play.sh Windhalos.x86_64`. The executable contains the game. Keep the credits and licenses with it.
 
 Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 999999999. Entering the same number resumes that slot. All seeds begin in Sunlake Grove. The title looks out over seed 74.
@@ -74,6 +78,13 @@ In an invite-code session, the host can choose **Esc → Hand over & leave** and
 | Remap | From pause press F2, the default key, then its replacement. Occupied bindings swap. F3 resets. Prompts show defaults. |
 
 Press **P** to freeze Sola for a photograph. First person opens in orbit. Use O to switch orbit and free view, C to hide Sola and the wheel to zoom. W/S changes orbit distance. Free view uses WASD plus Q/E and stays within 33 m. Tap **T** to cycle through Morning, Afternoon, Sunset and Night. Tap **V** to cycle through Clear, Rain, Mist and Thunderstorm. Thunderstorms can also develop during heavy natural rain. Storm cells drift with the clouds. Lightning can strike outside the current view, and the sound arrives later for more distant strikes. Mature Mistbell Orchids follow the preview sky. Time and weather changes made in Photo Mode are private. Leaving Photo Mode restores the live sky. Enter saves to Pictures with a user-data fallback. P or Esc returns.
+
+In Photo Mode press **G** to open the Meadow panel. The camera stays still while you drag the sliders. Use **T** and **V** to judge the same patch in different light and weather. **G** or **Esc** closes the panel. Enter still captures a clean photo.
+
+- Lower **Ground pattern** to soften the grass color on the terrain. Zero removes the meadow pattern from the ground. **Patch contrast** affects both blades and ground. **Patch size** changes the spacing of the color patches.
+- Lower **Blade relief** for softer lighting, **Root shade** for lighter roots or **Brightness** for a darker meadow.
+- **Wind strength** changes how far grass bends. **Wind shimmer** changes how the tips brighten and darken in a gust.
+- Changes carry into play. **Save** keeps them on this device across sessions and worlds. **Revert** reloads the last saved settings. **Defaults** previews the original settings. Press Save afterwards to keep them.
 
 Leafy trees shelter the ground and water below their crowns in rain and thunderstorms. Rain still falls through gaps and returns when you fell the tree.
 

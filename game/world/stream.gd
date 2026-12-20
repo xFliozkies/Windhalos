@@ -10,6 +10,7 @@ var pins=[]
 var elapsed=0.
 var field
 var lib
+var water:ShaderMaterial
 var mat=ShaderMaterial.new()
 var active={}
 var pending={}
@@ -41,10 +42,17 @@ func backdrop(job):
 	var b=Batch.new(worker_field(),float(key.x)*WIDTH,float(key.y)*WIDTH)
 	job.data=[]
 	if b.field is Highlands:
-		for level in 8:
-			job.data.append(Rings.ring(b.field,b.cx,b.cz,level,Vector2i.ZERO,[],Vector2i.ZERO,1152.))
+		for level in 2:
+			var terrain=Rings.ring(b.field,b.cx,b.cz,level,Vector2i.ZERO,[],Vector2i.ZERO,1152.)
+			job.data.append([Vector3.ZERO,terrain,b.water_surface(terrain)])
 	else:
-		job.data.append(b.ground(1152.,144))
+		# Preserve the 16 m samples and split the shell for frustum culling.
+		for j in range(-1,2):
+			for i in range(-1,2):
+				var offset=Vector3(i*1536,0.,j*1536)
+				var tile=Batch.new(b.field,b.cx+offset.x,b.cz+offset.z)
+				var terrain=tile.ground(768.,96)
+				job.data.append([offset,terrain,tile.water_surface(terrain)])
 	job.builder=b
 
 func update_shell(pos):
@@ -55,8 +63,13 @@ func update_shell(pos):
 		horizon_job.erase("task")
 	if horizon_job.has("staged"):
 		var staged=horizon_job.staged
-		horizon_job.builder.add_ground(staged,horizon_job.data.pop_front(),distant)
-		staged.get_child(-1).cast_shadow=0
+		var patch=horizon_job.data.pop_front()
+		var tile=Node3D.new()
+		tile.position=patch[0]
+		staged.add_child(tile)
+		horizon_job.builder.add_ground(tile,patch[1],distant)
+		tile.get_child(0).cast_shadow=0
+		if water:horizon_job.builder.add_water(tile,patch[2],water,true)
 		if !horizon_job.data.is_empty():return false
 		var d=horizon_job.key-anchor
 		staged.position=Vector3(d.x*WIDTH,0.,d.y*WIDTH)
@@ -74,14 +87,17 @@ func _ready():
 	if field is Highlands:
 		mat=MountainMaterial.make()
 		distant=MountainMaterial.make(true)
-		update_material_origin()
 	else:
 		mat.shader=preload("land.gdshader")
 		mat.set_shader_parameter("gesso",preload("../stone/gesso.png"))
+		mat.set_shader_parameter("meadow_map",preload("../stone/meadow.png"))
 		distant.shader=Shader.new()
 		distant.shader.code="#define SHELL\n"+mat.shader.code
 		distant.set_shader_parameter("gesso",preload("../stone/gesso.png"))
+		distant.set_shader_parameter("meadow_map",preload("../stone/meadow.png"))
+	update_material_origin()
 	distant.set_shader_parameter("coverage",mask)
+	if water:water.set_shader_parameter("coverage",mask)
 	distance_limit=[438,555,694,840,1000][quality]
 
 func update_material_origin():
@@ -97,6 +113,7 @@ func generate(slot):
 	var b=Batch.new(worker_field(),float(k.x)*WIDTH,float(k.y)*WIDTH)
 	var level:int=slot.level
 	slot.terrain=b.ground(24.,[80,36,16,8,5][level],true)
+	slot.water=b.water_surface(slot.terrain)
 	b.field.populate(b,level,[.45,.62,.83,1.,1.12][quality])
 	slot.batch=b
 	slot.ms=(Time.get_ticks_usec()-start)*.001
@@ -128,6 +145,7 @@ func attach(slot):
 	var root=Node3D.new()
 	root.position=Vector3((k.x-anchor.x)*WIDTH,0.,(k.y-anchor.y)*WIDTH)
 	b.add_ground(root,slot.terrain,mat,slot.level==0)
+	if water:b.add_water(root,slot.water,water)
 	b.add_models(root,lib,slot.level==0,changes,pins,elapsed)
 	for line in b.channels:preload("rill.gd").build(root,line,Vector3(b.cx,0,b.cz))
 	if active.has(k):active[k].node.queue_free()
@@ -198,7 +216,7 @@ func rebase(pos:Vector3)->Vector3:
 	if absf(pos.x)<384 and absf(pos.z)<384:return Vector3.ZERO
 	var offset=Vector2i(roundi(pos.x/48.),roundi(pos.z/48.))
 	anchor+=offset
-	if field is Highlands:update_material_origin()
+	update_material_origin()
 	var delta=Vector3(offset.x*48.,0,offset.y*48.)
 	if horizon:horizon.position-=delta
 	for item in active.values():item.node.position-=delta

@@ -8,7 +8,7 @@ One unit is one metre. Y is up, positive X is east and **negative Z is north**. 
 
 Outside the grove, low valleys continue to use Atlas placement. Cells centred at or above 45 m get seeded groves, stone, bells, forage, flowers and grass according to slope and height. Interactive transforms use independent streams from density-controlled meadow cover. Tree cover thins from 1,050 to 2,150 m. The mountain shader uses a shared 3,600 m reference elevation with broad rock and snow transitions. Each generation job owns its Fold caches. Only the main thread builds mesh resources, attaches nodes and updates the occupancy mask.
 
-The 95 km camera sees eight nested terrain grids with half-widths from 1,152 to 147,456 m. Outer grids leave a hole for the previous grid and share its border. The previous shell stays visible while the main thread stages one replacement ring per frame. Near chunks and collision still use the normal 48 m stream. Distant peaks and steep faces are approximate. The flight ceiling follows local ground with 252 m of headroom.
+The journey camera defaults to 1.5 km. Highlands use two terrain grids with half-widths of 1,152 and 2,304 m to cover the configurable view distance as the traveler moves. Outer grids leave a hole for the previous grid and share its border. The previous shell stays visible while the main thread stages one replacement ring per frame. Near chunks and collision still use the normal 48 m stream. Distant peaks and steep faces are approximate. The flight ceiling follows local ground with 252 m of headroom.
 
 ## Atlas and the starting region
 
@@ -16,7 +16,7 @@ The 95 km camera sees eight nested terrain grids with half-widths from 1,152 to 
 
 Scalar sampling uses 8,192 m noise domains. Hash offsets and 576 m overlaps keep queries bounded. Keep scalar inputs as floats until a local position is needed. The signed integer chunk keys still impose a finite range. Godot’s hash and noise behavior are part of reproducibility.
 
-[Batch](../game/world/batch.gd) builds position, normal, color and index arrays from the field, with skirts and shared boundary slopes. Color channels carry path, hue and Emerald strength for [the land shader](../game/world/land.gdshader). Generation also builds object transforms, coarse footprints, channels and grass instance buffers. Large neighboring footprints are sampled before trimming nearby small plants. Grass has its own random sequence. Read [biome authoring](BIOMES.md) before changing draw order.
+[Batch](../game/world/batch.gd) builds position, normal, color and index arrays from the field, with skirts and shared boundary slopes. Color channels carry path, hue and Emerald strength for [the land shader](../game/world/land.gdshader). Generation also builds object transforms, coarse footprints, channels and grass instance buffers. Large neighboring footprints are sampled before trimming nearby small plants. Grass has its own random sequence. For rendering, each grass patch follows the height and interpolated normal of its ground triangle. The 20 floats per instance hold the transform, a color with path coverage in red and four custom values for hue and footprint clearance. This adjustment leaves object transforms and wildflower placement intact. Read [biome authoring](BIOMES.md) before changing draw order.
 
 ![Mushrooms, fan palms and broad roots at eye level](../media/forest.webp)
 

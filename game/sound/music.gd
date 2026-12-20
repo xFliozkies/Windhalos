@@ -1,29 +1,25 @@
 extends Node
 var volume=.62
 var theme=.52
-var loops={}
+var rain_loop=AudioStreamPlayer.new()
 var sounds={}
 var song=[0,7,12,14,19,16,14,7,0,4,9,7,-3,4,7,12]
 var note=0
 var wait=2.
 var chirp=2.
 var thunder=5.
-var foot=0.
 func _ready():
-	for n in ["wind","surf","rain","bird0","bird1","bird2","bird3","lyre","halo","thunder","grass","grit","wade"]:
+	for n in ["rain","bird0","bird1","bird2","bird3","lyre","halo","thunder","grass","grit","wade"]:
 		sounds[n]=load("res://sound/"+n+".wav")
 	sounds.creak=wood_sound(false)
 	sounds.thud=wood_sound(true)
 	sounds.brush=foliage_brush()
-	for k in ["wind","surf","rain"]:
-		var p=AudioStreamPlayer.new()
-		add_child(p)
-		p.stream=sounds[k]
-		p.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
-		p.stream.loop_end=roundi(p.stream.get_length()*p.stream.mix_rate)
-		p.volume_db=-70
-		p.play()
-		loops[k]=p
+	add_child(rain_loop)
+	rain_loop.stream=sounds.rain
+	rain_loop.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	rain_loop.stream.loop_end=roundi(rain_loop.stream.get_length()*rain_loop.stream.mix_rate)
+	rain_loop.volume_db=-70
+	rain_loop.play()
 func play(n:String,strength:float,pitch:float,where:Vector3=Vector3.INF):
 	var p=AudioStreamPlayer.new() if where==Vector3.INF else AudioStreamPlayer3D.new()
 	add_child(p)
@@ -35,10 +31,9 @@ func play(n:String,strength:float,pitch:float,where:Vector3=Vector3.INF):
 	p.pitch_scale=pitch
 	p.finished.connect(p.queue_free)
 	p.play()
-func update(dt,pos,sky,speed,material,awake,forest=false,storm=false):
-	for n in ["wind","surf","rain"]:
-		var intensity={"wind":.29+minf(speed*.028,.49)+sky.rain*.19,"surf":(.14 if forest else .58)*(1.-smoothstep(.66,6.7,pos.y)),"rain":sky.rain*(.78 if storm else .53)}[n]
-		loops[n].volume_db=lerpf(loops[n].volume_db,linear_to_db(maxf(.0001,volume*intensity)),minf(1.,dt*3.5))
+func update(dt,pos,sky,forest,storm):
+	var intensity=sky.rain*(.78 if storm else .53)
+	rain_loop.volume_db=lerpf(rain_loop.volume_db,linear_to_db(maxf(.0001,volume*intensity)),minf(1.,dt*3.5))
 	wait-=dt
 	if wait<0:
 		play("lyre",randf_range(.092,.18),pow(2.,(song[note%16]-12.)/12.))
@@ -53,11 +48,6 @@ func update(dt,pos,sky,speed,material,awake,forest=false,storm=false):
 	if not storm and thunder<0 and sky.rain>.72:
 		play("thunder",.44,randf_range(.7,1.))
 		thunder=randf_range(19.,47.)
-	if awake and speed>.6:
-		foot+=speed*dt
-		if foot>1.84:
-			play(material,.31,randf_range(.79,1.17))
-			foot=0.
 
 static func foliage_brush() -> AudioStreamWAV:
 	var wav := AudioStreamWAV.new()

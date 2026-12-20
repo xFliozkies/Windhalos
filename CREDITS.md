@@ -2,6 +2,10 @@
 
 The project sources contain Sola’s profile model, rig and wings, the terrain and vegetation generators, sculpted rocks, ruins, water and sky shaders, tools, interface ornaments, animation, score and synthesized waveforms. The screenshots were captured in the game.
 
+## Meadow grass
+
+The blade geometry, custom normals and scatter in `game/stone/meadow.bin`, the normal map in `game/stone/meadow.png` and the wind fields in `game/stone/meadow_wind.png` come from trungduyng’s [Anime Grass Tutorial, 2026 Update](https://www.youtube.com/watch?v=3F5qaLC8TRY) and [Blender demo](https://trungduyng.gumroad.com/l/animegrassv2blender). Windhalos adapts the scatter, lighting and wind for Godot.
+
 ## Third-party software and type
 
 | Component | Use and attribution | Included terms |

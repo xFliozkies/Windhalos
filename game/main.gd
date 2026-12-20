@@ -29,7 +29,7 @@ var needs_identity=false
 var filming=false
 var benchmark=false
 var code=74
-var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"flashes":false,"large":false}
+var prefs={"bindings":{},"quality":2,"fov":63,"sense":9,"invert":false,"sound":70,"music":45,"still":false,"flashes":false,"large":false,"view_distance":1500,"sunlight":100}
 var record={}
 var nearest=Vector3.INF
 var area="Sunlake Grove"
@@ -102,7 +102,7 @@ func _ready():
 	pilot.game=self
 	add_child(pilot)
 	add_child(cam)
-	cam.far=1650.
+	cam.far=1500.
 	cam.near=.06
 	sky=Surface.new()
 	add_child(sky)
@@ -179,6 +179,11 @@ func apply_prefs():
 	get_viewport().scaling_3d_scale=[.63,.81,1.,1.,1.16][q]
 	get_viewport().use_taa=true
 	RenderingServer.directional_shadow_atlas_set_size([1024,2048,4096,4096,6144][q],true)
+	prefs.view_distance=clampi(int(prefs.view_distance),1100,1900)
+	prefs.sunlight=clampi(int(prefs.sunlight),0,150)
+	cam.far=float(prefs.view_distance)
+	sky.view_distance=cam.far
+	sky.sunlight=prefs.sunlight*.01
 	sky.refresh()
 	cam.fov=prefs.fov
 	music.volume=prefs.sound*.01
@@ -222,7 +227,6 @@ func enter(s,bench=false,menu=false,visit={}):
 	elif !bench and !menu and !testing:
 		record.generator=Stream.Highlands.GENERATOR
 	var mountains=record.get("generator","atlas")==Stream.Highlands.GENERATOR
-	cam.far=95000. if mountains else 1650.
 	sky.mountains=mountains
 	catalog.sources.Stone.stone.set_shader_parameter("snow_band",Vector2(2664,3024) if mountains else Vector2(58,72))
 	record.version=2
@@ -270,6 +274,7 @@ func enter(s,bench=false,menu=false,visit={}):
 		world.pins=record.pins
 		world.elapsed=record.elapsed
 	world.lib=catalog
+	world.water=sky.water
 	catalog.sources.Stone.meadow.set_shader_parameter("origin_offset",Vector2.ZERO if bench else Vector2(world.anchor)*48.)
 	add_child(world)
 	shelter=preload("sky/shelter.gd").new()
@@ -556,7 +561,7 @@ func _notification(what):
 		save()
 
 func want_mouse_captured():
-	return ui!=null and ui.state in ["play","photo"] and not pointer_free
+	return ui!=null and ui.state in ["play","photo"] and not pointer_free and not ui.meadow.visible
 
 func sync_mouse_mode():
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED if want_mouse_captured() and capture_play_mouse() else Input.MOUSE_MODE_VISIBLE
@@ -619,6 +624,17 @@ func _input(e):
 		ui.handle(e)
 		if old=="pause" and ui.state=="photo":begin_photo()
 		return
+	if ui.state=="photo":
+		if e is InputEventKey and e.pressed and not e.echo:
+			if e.keycode==KEY_G or (ui.meadow.visible and e.keycode==KEY_ESCAPE):
+				ui.meadow.visible=not ui.meadow.visible
+				sync_mouse_mode()
+				get_viewport().set_input_as_handled()
+				return
+			if ui.meadow.visible and e.keycode==KEY_H:
+				ui.meadow.hide()
+				sync_mouse_mode()
+		if ui.meadow.visible and (e is InputEventMouse or (e is InputEventKey and e.keycode==KEY_QUOTELEFT)):return
 	if e is InputEventMouseMotion and not pointer_free and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 		cam.rotation.y-=e.relative.x*prefs.sense*.00022
 		cam.rotation.x=clampf(cam.rotation.x-e.relative.y*prefs.sense*.00022*(-1. if prefs.invert else 1.),-1.55,1.55)
@@ -826,6 +842,7 @@ func _physics_process(dt):
 		record.elapsed+=dt
 		world.elapsed=record.elapsed
 func free_camera(dt):
+	if ui.meadow.visible:return
 	if photo_orbit:
 		photo_distance=clampf(photo_distance+dt*4.*(key(KEY_S)-key(KEY_W)),.35,29.)
 		cam.position=pilot.position+Vector3.UP+cam.basis.z*photo_distance
@@ -934,8 +951,7 @@ func _process(dt):
 	if not photo:damp=move_toward(damp,sky.rain,dt*(.22 if sky.rain>damp else .032))
 	RenderingServer.global_shader_parameter_set("forest_wet",damp)
 	RenderingServer.global_shader_parameter_set("forest_walker",Vector4(pilot.position.x,pilot.position.y+.64,pilot.position.z,1.85 if glide else 1.02))
-	var surface="wade" if cam.position.y<1.96 else ("grit" if world.field.path(mx(),mz())>.51 else "grass")
-	music.update(dt,pilot.position,sky,vel.length(),surface,false,area=="Emerald Rainforest",weather_storm.active)
+	music.update(dt,pilot.position,sky,area=="Emerald Rainforest",weather_storm.active)
 func shoot():
 	ui.hide()
 	filming=true

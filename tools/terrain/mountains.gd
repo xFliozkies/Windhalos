@@ -39,7 +39,6 @@ func render():
 	target.add_child(cam)
 	cam.near=.12
 	cam.far=100000
-	sky.lake.hide()
 	sky.quality=2
 	for row in SHOTS:
 		shot=row

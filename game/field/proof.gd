@@ -527,6 +527,31 @@ func journey():
 	check("clear cancels storm",not g.photo_storm.active and not g.photo_storm.bolt.visible and g.photo_storm.thunder_left==0. and g.photo_storm.flash.light_energy==0.)
 	var photo_fov=g.cam.fov
 	var photo_rot=g.cam.rotation
+	await press(KEY_G)
+	var panel=g.ui.meadow
+	check("grass controls release pointer",panel.visible and not g.want_mouse_captured())
+	await mouse_button(MOUSE_BUTTON_WHEEL_DOWN)
+	check("grass controls keep lens fixed",g.cam.fov==photo_fov)
+	var pattern=panel.sliders.meadow_ground
+	var initial=pattern.value
+	# Use viewport coordinates so the click is independent of the OS window position.
+	for down in [true,false]:
+		var click=InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.pressed=down
+		click.position=pattern.get_global_transform_with_canvas()*Vector2(2.,pattern.size.y*.5)
+		click.global_position=click.position
+		g.get_viewport().push_input(click,true)
+		await delay(1)
+	check("grass slider accepts pointer",pattern.value==0. and panel.status.text.begins_with("Live preview"))
+	panel.save_settings()
+	panel.defaults()
+	check("grass defaults restored",pattern.value==initial)
+	panel.restore()
+	check("grass saved locally",pattern.value==0.)
+	panel.defaults()
+	await press(KEY_ESCAPE)
+	check("grass controls return to photo",g.ui.state=="photo" and not panel.visible and g.want_mouse_captured())
 	await press(KEY_QUOTELEFT)
 	check("photo pointer unlock",g.pointer_free and not g.want_mouse_captured() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE and g.ui.message=="Pointer unlocked")
 	mouse_motion(Vector2(80.,-40.))

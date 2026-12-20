@@ -1,13 +1,13 @@
 shader_type spatial;
 #include "res://sky/shelter.gdshaderinc"
+#include "res://stone/meadow.gdshaderinc"
+uniform vec2 world_offset;
 global uniform float forest_wet;
 render_mode specular_schlick_ggx;
-uniform sampler2D gesso: repeat_enable, filter_linear_mipmap_anisotropic;
 #ifdef HIGHLANDS
 uniform float summit=3600.;
 uniform vec2 snow_band=vec2(.74,.84);
 uniform float snow_slope=.83;
-uniform vec2 world_offset;
 #endif
 #ifdef SHELL
 uniform sampler2D coverage: filter_nearest;
@@ -29,8 +29,7 @@ void fragment(){
 	vec4 c=texture(gesso,q*.91);
 	float soil=a.a*.17+a.r*.26+c.b*.2+b.a*.36;
 	float strata=b.r*.46+b.g*.27+a.g*.27;
-	vec3 meadow=mix(vec3(.056,.145,.048),vec3(.42,.51,.074),smoothstep(.18,.81,b.a*.35+b.r*.25+soil*.4));
-	meadow=mix(meadow,vec3(.59,.344,.065),COLOR.g);
+	vec3 meadow=meadow_color(q,world_offset,normalize(n),1.,COLOR.g,meadow_ground)*(.85+.23*soil);
 	vec3 clay=mix(vec3(.29,.143,.068),vec3(.8,.61,.29),soil);
 	float path=smoothstep(.31,.69,COLOR.r+.56*(a.r-.5)+.42*(b.a-.5));
 	vec3 ground=mix(meadow,clay,path);
