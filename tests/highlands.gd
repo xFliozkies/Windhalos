@@ -1,6 +1,7 @@
 extends SceneTree
 # Exercise real title and Living paths exclusively in a disposable profile.
 const SLOT="user://Living/valley-74.dat"
+const Geology=preload("res://world/geology.gd")
 const Highlands=preload("res://world/highlands.gd")
 var game
 
@@ -31,9 +32,9 @@ func run():
 	assert(game.ui.state=="title" and !game.has_save())
 	game.ui.activate()
 	await settle()
-	assert(game.world.field is Highlands and game.pilot.first)
-	assert(game.world.field.height(88.,-329.)==game.world.field.grove.height(88.,-329.))
-	assert(game.cam.far==1500 and game.world.horizon.get_child_count()==2)
+	assert(game.world.field is Geology and game.pilot.first)
+	assert(game.world.field.height(20.,-32.)==game.world.field.grove.height(20.,-32.))
+	assert(game.cam.far==1500 and game.world.horizon.get_child_count()==1)
 	assert(is_equal_approx(game.sky.env.fog_depth_end,1500.))
 	game.ui.page("settings")
 	game.ui.index=game.ui.rows.find("Render distance")
@@ -49,7 +50,9 @@ func run():
 	print("PASS new slot, grove and display settings")
 	game.save()
 	var r=FileAccess.open(SLOT,FileAccess.READ).get_var()
-	assert(r.generator==Highlands.GENERATOR)
+	assert(r.generator==Geology.GEOLOGY_ID)
+	# Reload a legacy Highlands record for the existing location fixtures.
+	r.generator=Highlands.GENERATOR
 	for row in [["cone",905618.,-1012880.,-1.78,114.],["shelf",60887.,56047.,-1.57,695.]]:
 		r.location=[row[1],row[2],.10,row[3]]
 		r.time=.63

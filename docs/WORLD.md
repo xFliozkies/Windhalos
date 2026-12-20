@@ -4,6 +4,12 @@ One unit is one metre. Y is up, positive X is east and **negative Z is north**. 
 
 ## New journeys
 
+[Geology](../game/world/geology.gd) assigns seeded 1,024 m groups to new journeys. It samples Shattered Peaks, Stump Badlands and Tibesti Massif from Hesiod heightfields. Their relief tapers over 192 m to a shared lowland surface. The starting hollow blends into that surface. Plains favor grass, sparse honey and crimson maples, small rocks and flower patches. Mountain slopes add green trees, ferns and myrtle, with grass and exposed rock at higher elevations.
+
+The terrain data in `game/world/geology/` comes from the companion terrain editor's 512 × 512 Hesiod exports. Each file contains row-major unsigned 16-bit little-endian samples. The generator assigns a separate relief in metres to each group.
+
+## Highlands saves
+
 [Highlands](../game/world/highlands.gd) wraps the [Fold 1 field](../game/world/fold.gd). The 768 m starting radius retains Atlas. A smooth apron attenuates its fine relief through 1,800 m and transitions to the regional field between 1,200 and 6,000 m. Beyond that radius the height is identical to Fold 1. See the [terrain guide](TERRAIN.md) for scale bands, owner lookup, height compression and example coordinates.
 
 Outside the grove, low valleys continue to use Atlas placement. Cells centred at or above 45 m get seeded groves, stone, bells, forage, flowers and grass according to slope and height. Interactive transforms use independent streams from density-controlled meadow cover. Tree cover thins from 1,050 to 2,150 m. The mountain shader uses a shared 3,600 m reference elevation with broad rock and snow transitions. Each generation job owns its Fold caches. Only the main thread builds mesh resources, attaches nodes and updates the occupancy mask.

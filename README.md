@@ -11,7 +11,7 @@ Take flight as Sola in the Sunken Highlands. Follow the bells across drowned val
 - **Windows** — Follow the [Windows editor setup](docs/SETUP-WINDOWS.md), then press **F5** in Godot.
 - **Linux** — Follow the [Linux development workflow](docs/DEVELOPMENT.md) to import and run the checkout.
 
-Open **Begin journey** or **Worlds**. Start with seed **74**. An unused seed gives you the new [Highlands terrain](docs/TERRAIN.md). Existing slots keep their original landscapes.
+Open **Begin journey** or **Worlds**. Start with seed **74**. An unused seed gives you the new [geological terrain](docs/WORLD.md#new-journeys). Existing slots keep their original landscapes.
 
 **Protect existing journeys.** Normal play shares `user://Living/` with earlier builds and saves automatically. Back up your Windhalos data before trying a development build. Read [save compatibility](docs/SAVES.md) before testing changes.
 

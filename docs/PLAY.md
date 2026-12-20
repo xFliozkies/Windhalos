@@ -8,7 +8,7 @@ On Linux x86-64 with a Vulkan display, run `./Play.sh` from the extracted packag
 
 Choose **Begin journey** or **Continue**. **Worlds** takes a number from 0 to 999999999. Entering the same number resumes that slot. All seeds begin in Sunlake Grove. The title looks out over seed 74.
 
-**To explore the new highlands**, enter an unused seed. Your first 768 metres around the grove follow the familiar terrain. Beyond the grove, the relief changes gradually over several kilometres. From 6 km out you are in the full mountain landscape. Fly above the tree line in clear weather to see the next range. The climb limit follows the ground, so approach steep faces along their slopes. Existing slots continue on their original terrain, even after returning to the grove.
+**To explore the new terrain**, enter an unused seed. The starting hollow blends into open grassland, with Shattered Peaks, Stump Badlands, and Tibesti Massif beyond. The climb limit follows the ground, so approach steep faces along their slopes. Existing slots keep their original terrain when you reload or return to the grove.
 
 Normal play saves under `user://Living/`, usually `~/.local/share/godot/app_userdata/Windhalos/Living/` on Linux. Back up the entire Windhalos folder with the game closed before changing builds. Pause to save. **Save & leave** returns to the title. **Return to grove** keeps your inventory and world changes. The visual benchmark is temporary.
 

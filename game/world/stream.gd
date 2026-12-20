@@ -1,6 +1,7 @@
 extends Node3D
 const Batch=preload("batch.gd")
 const Atlas=preload("atlas.gd")
+const Geology=preload("geology.gd")
 const Highlands=preload("highlands.gd")
 const Rings=preload("rings.gd")
 const MountainMaterial=preload("mountain_material.gd")
@@ -35,13 +36,23 @@ var distant=ShaderMaterial.new()
 # Only its shader samples the occupancy map. The near material keeps early Z.
 # Fold's numerical caches are private to each job. Atlas is read-only.
 func worker_field():
+	if field is Geology:return Geology.new(field.code)
 	return Highlands.new(field.code) if field is Highlands else field
 
 func backdrop(job):
 	var key=job.key
 	var b=Batch.new(worker_field(),float(key.x)*WIDTH,float(key.y)*WIDTH)
 	job.data=[]
-	if b.field is Highlands:
+	if b.field is Geology:
+		# One continuous surface backs the streamed geometry at every distance.
+		var terrain=b.ground(2304.,160)
+		var water_surface=b.water_surface(terrain)
+		var vertices:PackedVector3Array=terrain[Mesh.ARRAY_VERTEX]
+		for i in vertices.size():
+			vertices[i].y-=2.
+		terrain[Mesh.ARRAY_VERTEX]=vertices
+		job.data.append([Vector3.ZERO,terrain,water_surface])
+	elif b.field is Highlands:
 		for level in 2:
 			var terrain=Rings.ring(b.field,b.cx,b.cz,level,Vector2i.ZERO,[],Vector2i.ZERO,1152.)
 			job.data.append([Vector3.ZERO,terrain,b.water_surface(terrain)])
@@ -85,8 +96,8 @@ func update_shell(pos):
 
 func _ready():
 	if field is Highlands:
-		mat=MountainMaterial.make()
-		distant=MountainMaterial.make(true)
+		mat=MountainMaterial.make(false,field is Geology)
+		distant=MountainMaterial.make(true,field is Geology)
 	else:
 		mat.shader=preload("land.gdshader")
 		mat.set_shader_parameter("gesso",preload("../stone/gesso.png"))
@@ -112,7 +123,10 @@ func generate(slot):
 	var k:Vector2i=slot.key
 	var b=Batch.new(worker_field(),float(k.x)*WIDTH,float(k.y)*WIDTH)
 	var level:int=slot.level
-	slot.terrain=b.ground(24.,[80,36,16,8,5][level],true)
+	# Extend the visual boundary below the geology shell. It can differ
+	# substantially from the fine surface on a steep face.
+	var skirt_floor=-32. if b.field is Geology else INF
+	slot.terrain=b.ground(24.,[80,36,16,8,5][level],true,skirt_floor)
 	slot.water=b.water_surface(slot.terrain)
 	b.field.populate(b,level,[.45,.62,.83,1.,1.12][quality])
 	slot.batch=b
@@ -144,7 +158,7 @@ func attach(slot):
 	var b=slot.batch
 	var root=Node3D.new()
 	root.position=Vector3((k.x-anchor.x)*WIDTH,0.,(k.y-anchor.y)*WIDTH)
-	b.add_ground(root,slot.terrain,mat,slot.level==0)
+	b.add_ground(root,slot.terrain,mat,slot.level==0,80 if b.field is Geology else 0)
 	if water:b.add_water(root,slot.water,water)
 	b.add_models(root,lib,slot.level==0,changes,pins,elapsed)
 	for line in b.channels:preload("rill.gd").build(root,line,Vector3(b.cx,0,b.cz))

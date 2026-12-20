@@ -136,7 +136,7 @@ func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 			root.add_child(distant)
 		if cover or key[2]>1 or (key[0]=="Wildflowers" and key[2]):mi.cast_shadow=0
 		root.add_child(mi)
-func ground(half:float,n:int,skirt=false):
+func ground(half:float,n:int,skirt=false,skirt_floor=INF):
 	var pos=PackedVector3Array()
 	var norms=PackedVector3Array()
 	var colors=PackedColorArray()
@@ -146,7 +146,9 @@ func ground(half:float,n:int,skirt=false):
 			var x=cx-half+clampi(i,0,n)*2.*half/n
 			var z=cz-half+clampi(j,0,n)*2.*half/n
 			var edge=i<0 or j<0 or i>n or j>n
-			pos.append(Vector3(x-cx,field.height(x,z)-(maxf(.4,half*3./n) if edge else 0.),z-cz))
+			var elevation=field.height(x,z)
+			if edge:elevation=minf(elevation-maxf(.4,half*3./n),skirt_floor)
+			pos.append(Vector3(x-cx,elevation,z-cz))
 			norms.append(field.slope(x,z) if i<=0 or j<=0 or i>=n or j>=n else Vector3.UP)
 			colors.append(Color(field.path(x,z),field.hue(x,z),field.emerald(x,z,pos[-1].y) if field.has_method("emerald") else 0.))
 			if i>(-1 if skirt else 0) and j>(-1 if skirt else 0):
@@ -245,14 +247,29 @@ func append_meadow(buffer:PackedFloat32Array,t:Transform3D):
 		coverage,1.,1.,1.,field.hue(p.x+cx,p.z+cz),boundary.x,boundary.y,boundary.z
 	]))
 
-func add_ground(root,arr,mat,walk=false):
+func add_ground(root,arr,mat,walk=false,skirted_subdivisions=0):
 	var m=ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arr)
 	m.surface_set_material(0,mat)
 	var mi=MeshInstance3D.new()
 	mi.mesh=m
 	root.add_child(mi)
-	if walk:Solid.attach(root,m,Transform3D.IDENTITY,"ground",2)
+	if not walk:return
+	var collision_mesh=m
+	if skirted_subdivisions>0:
+		# The deep visual seam walls are outside the walkable surface.
+		var n:int=skirted_subdivisions
+		var stride=n+2
+		var source:PackedInt32Array=arr[Mesh.ARRAY_INDEX]
+		var indices=PackedInt32Array()
+		for row in range(1,n+1):
+			var start=(row*stride+1)*6
+			indices.append_array(source.slice(start,start+n*6))
+		var collision=arr.duplicate()
+		collision[Mesh.ARRAY_INDEX]=indices
+		collision_mesh=ArrayMesh.new()
+		collision_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,collision)
+	Solid.attach(root,collision_mesh,Transform3D.IDENTITY,"ground",2)
 func trees_clear():
 	for key in objects.keys():
 		if key[0]!="Trees":continue

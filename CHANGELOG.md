@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New worlds arrange 1,024 m terrain groups from Hesiod. Open grasslands have sparse honey and crimson maples, flower patches and small rocks. Mountain slopes have green trees and understory plants.
+
 - Global chat announces guests by name when they join. Felled trees hinge and bounce against terrain and solid obstacles. Storm lightning strikes moving cells, and mature Mistbell Orchids follow the visible time in Photo Mode.
 
 - Shooting stars and meteor showers launched from Sky & Weather now cross the current view. Sola’s neck is hidden with her head in first person to prevent camera clipping.

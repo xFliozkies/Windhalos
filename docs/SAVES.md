@@ -24,9 +24,9 @@ A voluntary invite handoff stages the replacement checkpoint before recording th
 
 ## Terrain identity
 
-Save format 2 has an optional `generator` field. New Living slots write `highlands-1` on their first save. This includes the grove transition, Fold 1 geography and mountain placement. The field survives ordinary saves, flight, reloading and Return to grove. A missing field in either supported save version or the explicit value `atlas` selects the original field. No old position, changed identity, garden or structure is migrated. Unknown generator identifiers stop entry before replacing the current scene.
+Save format 2 has an optional `generator` field. New Living slots write `geology-1` on their first save. Existing `highlands-1` slots retain the Fold 1 geography, grove transition and mountain placement. The field survives ordinary saves, flight, reloading and Return to grove. A missing field in either supported save version or the explicit value `atlas` selects the original field. No old position, changed identity, garden or structure is migrated. Unknown generator identifiers stop entry before replacing the current scene.
 
-Use a different seed to start a Highlands world alongside an existing Atlas slot. Do not open a Highlands slot with a pre-Highlands build. Older executables ignore the new field and could save an incorrect position. The title, bounded garden and legacy QA paths do not opt into new terrain.
+Use a different seed to start a Geology world alongside an existing slot. Use a build that supports the slot’s generator. Some older executables ignore the generator field and could save an incorrect position. The title, bounded garden and legacy QA paths do not opt into new terrain.
 
 ## What makes a removal permanent
 

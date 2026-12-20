@@ -6,6 +6,12 @@ func check(ok,label):
 	if not ok:failures+=1
 	print("PASS " if ok else "FAIL ",label)
 func _init():
+	var geology=preload("geology.gd").new(74)
+	var geology_batch=Batch.new(geology,1024.,1024.)
+	var geology_mesh=geology_batch.ground(24.,5,true,-32.)
+	var geology_vertices:PackedVector3Array=geology_mesh[Mesh.ARRAY_VERTEX]
+	check(geology_vertices[1].y<=-32. and absf(geology_vertices[9].y-geology.height(1000.,1000.))<.001,
+		"geology skirts reach below the distant mesh without lowering the ground")
 	var mountains=preload("highlands.gd").new(74)
 	var original=Atlas.new(74)
 	for p in [[0.,9.],[88.,-329.],[138.,-21.],[768.,0.]]:

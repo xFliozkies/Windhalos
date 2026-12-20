@@ -208,7 +208,7 @@ func enter(s,bench=false,menu=false,visit={}):
 		if FileAccess.file_exists(path):
 			var file=FileAccess.open(path,FileAccess.READ)
 			var data=file.get_var() if file else null
-			if !(data is Dictionary) or data.get("version") not in [1,2] or data.get("generator","atlas") not in ["atlas",Stream.Highlands.GENERATOR]:
+			if !(data is Dictionary) or data.get("version") not in [1,2] or data.get("generator","atlas") not in ["atlas",Stream.Highlands.GENERATOR,Stream.Geology.GEOLOGY_ID]:
 				ui.say("Unable to open this world version")
 				return
 			saved=data
@@ -225,10 +225,11 @@ func enter(s,bench=false,menu=false,visit={}):
 	if !saved.is_empty():
 		record=saved
 	elif !bench and !menu and !testing:
-		record.generator=Stream.Highlands.GENERATOR
-	var mountains=record.get("generator","atlas")==Stream.Highlands.GENERATOR
+		record.generator=Stream.Geology.GEOLOGY_ID
+	var geology=record.get("generator","atlas")==Stream.Geology.GEOLOGY_ID
+	var mountains=geology or record.get("generator","atlas")==Stream.Highlands.GENERATOR
 	sky.mountains=mountains
-	catalog.sources.Stone.stone.set_shader_parameter("snow_band",Vector2(2664,3024) if mountains else Vector2(58,72))
+	catalog.sources.Stone.stone.set_shader_parameter("snow_band",Vector2(10000,11000) if geology else Vector2(2664,3024) if mountains else Vector2(58,72))
 	record.version=2
 	record.merge({"changes":{},"elapsed":0.})
 	if not menu and not bench and not record.has("transfer_world_id"):
@@ -267,7 +268,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	bird_center=Vector3.ZERO
 	var start=record.location
 	if not bench:
-		world.field=Stream.Highlands.new(code) if mountains else Stream.Atlas.new(74 if menu else code)
+		world.field=Stream.Geology.new(code) if geology else Stream.Highlands.new(code) if mountains else Stream.Atlas.new(74 if menu else code)
 		world.anchor=Vector2i(roundi(start[0]/48.),roundi(start[1]/48.))
 		world.quality=prefs.quality
 		world.changes=record.changes
@@ -445,7 +446,7 @@ func dev_weather_name(w = null) -> String:
 	return "Auto"
 
 func enter_visit(seed, snapshot):
-	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR]:return false
+	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR,Stream.Geology.GEOLOGY_ID]:return false
 	enter(seed,false,false,snapshot)
 	return true
 
