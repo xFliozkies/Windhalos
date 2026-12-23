@@ -2,6 +2,7 @@ extends SceneTree
 # Exercise real title and Living paths exclusively in a disposable profile.
 const SLOT="user://Living/valley-74.dat"
 const Highlands=preload("res://world/highlands.gd")
+const Settlements=preload("res://world/settlements.gd")
 var game
 
 func _initialize():
@@ -28,7 +29,7 @@ func run():
 	print("PASS new slot and grove")
 	game.save()
 	var r=FileAccess.open(SLOT,FileAccess.READ).get_var()
-	assert(r.generator==Highlands.GENERATOR)
+	assert(r.generator==Settlements.ID)
 	for row in [["cone",905618.,-1012880.,-1.78,114.],["shelf",60887.,56047.,-1.57,695.]]:
 		r.location=[row[1],row[2],.10,row[3]]
 		r.time=.63
@@ -57,7 +58,7 @@ func run():
 	assert(game.pilot.position.y>h)
 	game.save()
 	var saved=FileAccess.open(SLOT,FileAccess.READ).get_var()
-	assert(saved.generator==Highlands.GENERATOR and saved.flying)
+	assert(saved.generator==Settlements.ID and saved.flying)
 	game.enter(74)
 	await settle()
 	assert(game.glide and game.world.field is Highlands)

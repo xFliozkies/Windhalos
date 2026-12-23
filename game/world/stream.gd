@@ -2,6 +2,7 @@ extends Node3D
 const Batch=preload("batch.gd")
 const Atlas=preload("atlas.gd")
 const Highlands=preload("highlands.gd")
+const Settlements=preload("settlements.gd")
 const Rings=preload("rings.gd")
 const MountainMaterial=preload("mountain_material.gd")
 const WIDTH=48
@@ -34,11 +35,14 @@ var distant=ShaderMaterial.new()
 # Only its shader samples the occupancy map. The near material keeps early Z.
 # Fold's numerical caches are private to each job. Atlas is read-only.
 func worker_field():
+	if field is Settlements:return Settlements.new(field.code)
 	return Highlands.new(field.code) if field is Highlands else field
 
 func backdrop(job):
 	var key=job.key
-	var b=Batch.new(worker_field(),float(key.x)*WIDTH,float(key.y)*WIDTH)
+	# Distant horizon rings span 147 km; skip local village pad solves on the coarse shell.
+	var shell_field=Highlands.new(field.code) if field is Settlements else worker_field()
+	var b=Batch.new(shell_field,float(key.x)*WIDTH,float(key.y)*WIDTH)
 	job.data=[]
 	if b.field is Highlands:
 		for level in 8:

@@ -11,7 +11,7 @@ Normal play and export use committed assets. Regeneration overwrites runtime inp
 | [botanical.py](../tools/assets/botanical.py) | [Canopy](../game/canopy/) · acer.png holds leaf masks and cutouts, sienna.png holds bark pigment, relief and lichen. Both are 1024². Keep mipmaps and channel meanings. |
 | [score.py](../tools/assets/score.py) | [Sound](../game/sound/) · 13 mono 24 kHz WAVs for wind, surf, rain, thunder, footsteps, calls, bells and plucks. [Rill](../game/world/rill.gd) synthesizes rushing water separately at runtime. |
 | [fonts.py](../tools/assets/fonts.py) | [Variable originals](../tools/assets/fonts/) → [UI](../game/ui/) · Cinzel 500 and Manrope 560. The timestamp is pinned for repeatable static instances. Retain [font notices](../CREDITS.md). |
-| [Catalog](../game/catalog.gd) | Runtime meshes from [trees](../game/canopy/trees.gd), [flora](../game/flora/plants.gd), [relics](../game/shrines/halos.gd), [forage](../game/world/forage.gd) and stone. [Field gear](../game/field/gear.gd) builds handheld and placed items. |
+| [Catalog](../game/catalog.gd) | Runtime meshes from [trees](../game/canopy/trees.gd), [flora](../game/flora/plants.gd), [relics](../game/shrines/halos.gd), [forage](../game/world/forage.gd), [villages](../game/villages/kit.gd) and stone. [Field gear](../game/field/gear.gd) builds handheld and placed items. |
 
 ## Rebuild one family or all
 
@@ -34,7 +34,7 @@ Run only the relevant generator for a small change. Compare faces in the showroo
 
 ## Inspect the collection
 
-`./dev showroom` opens the studio. Use 1–6 for Stone, Meadow, Trees, Wildflowers, Relics and Forage. Use 7 for Sola. Left/right select a variant or pose. Drag to orbit, wheel to zoom, WASD and Q/E to fly, Space to turn, J/K to move the light, R for a 2 m scale, G for ground and H for labels. L, M and F cycle detail, surfaces and wireframe on environmental models. Esc exits.
+`./dev showroom` opens the studio. Use 1–6 for Stone, Meadow, Trees, Wildflowers, Relics and Forage. Use 7 for Sola and 8 for Villages. Left/right select a variant or pose. Drag to orbit, wheel to zoom, WASD and Q/E to fly, Space to turn, J/K to move the light, R for a 2 m scale, G for ground and H for labels. L, M and F cycle detail, surfaces and wireframe on environmental models. Esc exits.
 
 - `./dev showroom catalog` is headless. It generates a CSV with 117 detail rows for 12 stone forms, 5 grass clumps, 17 trees, 10 wild plants, 3 relics and 3 forage models. Only trees use three levels.
 - `./dev showroom plates` writes the CSV and 50 level-zero PNGs under `library/` in the same run folder. For an optional contact sheet, set `run` to that folder and use `.local/assets/bin/python tools/sheet.py "$run/library/*.png" "$run/library.jpg" 350 5`.

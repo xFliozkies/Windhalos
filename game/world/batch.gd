@@ -1,6 +1,8 @@
 extends RefCounted
 const Solid=preload("solid.gd")
+const Villages=preload("villages.gd")
 var resources={}
+var hidden_ids={}
 var channels=[]
 var banks=[]
 var original={}
@@ -17,24 +19,25 @@ func _init(f,x=0.,z=0.):
 	field=f
 	cx=x
 	cz=z
-func place(group:String,id:int,x:float,z:float,s:float,angle:float,lod:int,y:float=INF,role=""):
+func place(group:String,id:int,x:float,z:float,s:float,angle:float,lod:int,y:float=INF,role="",sz:float=1.):
 	if y==INF:y=field.height(x,z)
 	var key=[group,id,lod]
 	if group=="Meadow" or (group in ["Trees","Wildflowers"] and lod==0):
 		key.append(Vector2i(floori((x-cx+24.)/16.),floori((z-cz+24.)/16.)))
-	var t=Transform3D(Basis(Vector3.UP,angle).scaled(Vector3.ONE*s),Vector3(x-cx,y,z-cz))
-	if group=="Stone" and s>.34 or group=="Trees" or group=="Relics":
+	var t=Transform3D(Basis(Vector3.UP,angle).scaled_local(Vector3(s,s,s*sz)),Vector3(x-cx,y,z-cz))
+	if group=="Stone" and s>.34 or group=="Trees" or group=="Relics" or group=="Villages":
 		var r=s*(1.64 if group=="Trees" and id in [14,15] else (.63 if group=="Trees" else (.46 if group=="Relics" else 1.)))
 		if group=="Relics" and id==0:
 			for side in [-1.,1.]:footprints.append([t*Vector3(4.15*side,0,0),1.38*s,1.38*s,angle])
 		else:
 			var extent=Vector2.ONE*r
 			if group=="Stone":extent=Vector2([.98,1.22,1.31,1.1,1.,1.15,1.3,1.12,1.3,1.36,1.3,1.35][id],[.74,1.15,1.22,.82,.76,1.03,1.24,.93,1.24,1.43,1.28,1.14][id])*s
+			elif group=="Villages":extent=Vector2(Villages.FOOTPRINTS[id].x*s,Villages.FOOTPRINTS[id].y*s*sz)
 			footprints.append([t.origin,extent.x,extent.y,angle])
 	if role!="":roles[t.origin]=role
 	if not objects.has(key):objects[key]=[]
 	objects[key].append(t)
-	if group=="Relics" and id==0:rings.append(t.origin)
+	if (group=="Relics" or group=="Villages") and id==0:rings.append(t.origin)
 func clear_of(p,extra,skip_self=false):
 	boundary=Vector3(0,0,4)
 	for f in footprints:
@@ -55,6 +58,7 @@ func clear_of(p,extra,skip_self=false):
 	return true
 func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 	# Keep the original candidate at every LOD. Mutations affect visibility and collision together.
+	hidden_ids.clear()
 
 	for key in objects:
 		var transforms=objects[key]
@@ -88,16 +92,17 @@ func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 			var x=cx+p.x
 			var z=cz+p.z
 			var identity="%d:%d:%s:%d:%d:%d"%[cx,cz,category,original.get(p,id),roundi(p.x*1000),roundi(p.z*1000)]
-			var solid=category in ["Relics","Trees"] or category=="Stone" and s>.34
+			var solid=category in ["Relics","Trees"] or category=="Villages" and id not in [14,15] or category=="Stone" and s>.34
 			var kind=roles.get(p,"")
 			if category=="Stone" and kind=="":kind="boulder" if solid else ("flint" if id%2 else "pebble")
 			if category=="Trees":kind="tree"
 			if category=="Wildflowers" and id<8:kind=["daisy","poppy","lupine","fern","mushroom","myrtle","reeds","mistbell orchid"][id]
 			if category=="Forage":kind=["branch","flint","pebble"][id]
 			var hidden=changes.get(identity,0.)>elapsed
-			if not solid:
+			if not solid and category!="Villages":
 				for pin in pins:
 					if absf(x-pin[0])+absf(z-pin[1])<.66:hidden=true
+			if hidden:hidden_ids[identity]=true
 			var collider
 			if near and solid and not hidden:
 				collider=Solid.attach(root,lib.mesh(category,id,1 if category=="Trees" else 0),t,identity)
@@ -106,6 +111,17 @@ func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 				if far_mesh:resources[identity].far_mesh=far_mesh
 			var shown=Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),p) if hidden else t
 			mm.set_instance_transform(j,shown)
+			if category=="Villages" and id==8 and not hidden:
+				var light=OmniLight3D.new()
+				light.position=t*Vector3(0,3.04,.78)
+				light.light_color=Color("ffb660")
+				light.omni_range=8.
+				light.light_energy=0.
+				light.distance_fade_enabled=true
+				light.distance_fade_begin=82.
+				light.distance_fade_length=24.
+				light.add_to_group("village_lanterns")
+				root.add_child(light)
 			if far_mesh:far_mesh.set_instance_transform(j,shown)
 			if category=="Trees":
 				var d=s*1.48
@@ -127,6 +143,14 @@ func add_models(root,lib,near=true,changes={},pins=[],elapsed=0.):
 			root.add_child(distant)
 		if cover or key[2]>1 or (key[0]=="Wildflowers" and key[2]):mi.cast_shadow=0
 		root.add_child(mi)
+static func ground_color(f,x:float,z:float,y:float)->Color:
+	var tint=Color(f.path(x,z),f.hue(x,z),f.emerald(x,z,y) if f.has_method("emerald") else 0.)
+	if f.has_method("pasture"):
+		var crop=f.pasture(x,z,y,tint.g)
+		tint.g=crop.x
+		tint.a=crop.y
+	return tint
+
 func ground(half:float,n:int,skirt=false):
 	var pos=PackedVector3Array()
 	var norms=PackedVector3Array()
@@ -139,7 +163,7 @@ func ground(half:float,n:int,skirt=false):
 			var edge=i<0 or j<0 or i>n or j>n
 			pos.append(Vector3(x-cx,field.height(x,z)-(maxf(.4,half*3./n) if edge else 0.),z-cz))
 			norms.append(field.slope(x,z) if i<=0 or j<=0 or i>=n or j>=n else Vector3.UP)
-			colors.append(Color(field.path(x,z),field.hue(x,z),field.emerald(x,z,pos[-1].y) if field.has_method("emerald") else 0.))
+			colors.append(ground_color(field,x,z,pos[-1].y))
 			if i>(-1 if skirt else 0) and j>(-1 if skirt else 0):
 				var k=pos.size()-1
 				var w=n+(3 if skirt else 1)
@@ -150,6 +174,11 @@ func ground(half:float,n:int,skirt=false):
 		for i in range(1,n):
 			var k=(j+pad)*stride+i+pad
 			norms[k]=Vector3(pos[k-1].y-pos[k+1].y,half*4./n,pos[k-stride].y-pos[k+stride].y).normalized()
+	if field.has_method("pasture"):
+		for k in colors.size():
+			if colors[k].a < 1.0 and norms[k].y < field.MIN_WHEAT_UP:
+				colors[k].g=field.hue(cx+pos[k].x,cz+pos[k].z)
+				colors[k].a=1.0
 	var arr=[]
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX]=pos

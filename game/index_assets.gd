@@ -6,7 +6,7 @@ func _init():
 	file.store_csv_line(["Category","Variant","Name","Detail","Triangles","Surface count","X m","Y m","Z m","Preview at LOD 0"])
 	for group in catalog.groups:
 		for id in catalog.groups[group].size():
-			for level in (3 if group=="Trees" else 2):
+			for level in (3 if group in ["Trees","Villages"] else 2):
 				var m=catalog.mesh(group,id,level)
 				var count=0
 				for surface in m.get_surface_count():

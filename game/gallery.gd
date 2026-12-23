@@ -43,7 +43,7 @@ func _ready():
 	add_child(sola)
 	add_child(wire)
 	wire.cast_shadow=0
-	categories=["Stone","Meadow","Trees","Wildflowers","Relics","Forage"]
+	categories=["Stone","Meadow","Trees","Wildflowers","Relics","Forage","Villages"]
 	for item in [camera,lamp,model,ruler,stage,panel]:add_child(item)
 	camera.current=true
 	camera.near=.012
@@ -76,7 +76,7 @@ func _ready():
 	label(Label.new(),"W I N D H A L O S      /      S T U D I O",54,44,18)
 	label(title,"",50,86,45,true)
 	label(stats,"",54,160,18)
-	label(Label.new(),"1 – 6    "+ "     ·     ".join(categories)+"    7  Sola    ← →       /       L   Detail       M   Surface       F   Wireframe       R   2 m scale       H   Interface",52,775,19)
+	label(Label.new(),"1 – 6    Stone · Meadow · Trees · Wildflowers · Relics · Forage    7  Sola    8  Villages    ← →       L   Detail       M   Surface       F   Wireframe       R   2 m scale       H   Interface",52,775,18)
 	label(Label.new(),"Drag   Orbit         Wheel   Zoom         WASD + QE   Fly         J / K   Light         Space   Turntable         G   Ground         Esc   Return",52,821,19)
 	pick()
 	if "plates" in OS.get_cmdline_user_args(): plates()
@@ -97,7 +97,7 @@ func plates():
 	get_tree().quit()
 
 func pick():
-	sola.visible=group==6
+	sola.visible=group==-1
 	if sola.visible:
 		model.hide()
 		wire.hide()
@@ -109,7 +109,7 @@ func pick():
 		return
 	var cat=categories[group]
 	id=posmod(id,lib.groups[cat].size())
-	lod=posmod(lod,3 if cat=="Trees" else 2)
+	lod=posmod(lod,3 if cat in ["Trees","Villages"] else 2)
 	model.mesh=lib.mesh(cat,id,lod)
 	var a=model.mesh.get_aabb()
 	if cat=="Meadow":a.size.y+=.09
@@ -180,10 +180,16 @@ func _input(e):
 		if e.button_index==5:distance*=1.14
 	if e is InputEventKey and e.pressed:
 		if e.keycode==KEY_7:
-			group=6
+			group=-1
 			pick()
 			return
-		if group==6:
+		if e.keycode==KEY_8:
+			group=6
+			id=0
+			lod=0
+			pick()
+			return
+		if group==-1:
 			if e.keycode in [KEY_F,KEY_L,KEY_M]:return
 			if e.keycode in [KEY_LEFT,KEY_RIGHT]:
 				mode=posmod(mode+(1 if e.keycode==KEY_RIGHT else -1),4)
@@ -210,7 +216,7 @@ func _input(e):
 				id+=1 if e.keycode==KEY_RIGHT else -1
 				pick()
 			_:
-				if e.keycode>=KEY_1 and e.keycode<KEY_1+categories.size():
+				if e.keycode>=KEY_1 and e.keycode<=KEY_6:
 					group=e.keycode-KEY_1
 					id=0
 					lod=0

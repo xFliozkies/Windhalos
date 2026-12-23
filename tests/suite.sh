@@ -2,6 +2,7 @@
 # Sourced by dev. The graphical modes run the same field/proof.gd as the export.
 world_tests() {
     checked world 'PASS matching 83 shared edge heights and normals' "${headless[@]}" --script res://world/verify.gd
+    checked villages '^VILLAGES complete failures=0$' "${headless[@]}" --script "$root/tests/villages.gd"
 }
 gameplay_tests() {
     checked gameplay 'PASS reverse generation .*cell -1 interactive transforms' "${headless[@]}" --script res://field/verify.gd

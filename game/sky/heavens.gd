@@ -63,6 +63,7 @@ func _ready():
 func refresh():
 	var a=(phase-.24)*TAU
 	var day=smoothstep(-.12,.2,sin(a))
+	get_tree().set_group("village_lanterns","light_energy",8.0*(1.0-day))
 	var gold=(1.-smoothstep(.04,.64,sin(a)))*day
 	var light=Vector3(cos(a),sin(a)*.87,-.47).normalized()
 	if light.y<0:light=Vector3(light.x,-light.y,.47).normalized()

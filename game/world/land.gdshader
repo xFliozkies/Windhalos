@@ -52,10 +52,25 @@ void fragment(){
 	vec3 rock=mix(vec3(.052,.067,.148),vec3(.49,.32,.22),smoothstep(.19,.89,large.g*.65+brush.r*.35));
 	float band=texture(gesso,vec2((global_q.x+global_q.y)*.00048,p.y*.0035+large.g*.2)).r;
 	rock*=.55+.18*brush.a+.22*large.b+.59*band;
-	float far_mix=smoothstep(28.,180.,length(q-CAMERA_POSITION_WORLD.xz));
+	float range_xz=length(q-CAMERA_POSITION_WORLD.xz);
+	float far_mix=smoothstep(28.,180.,range_xz);
 	vec3 sage=mix(vec3(.057,.137,.073),vec3(.43,.47,.104),smoothstep(.14,.94,large.a*.55+brush.r*.45));
 	sage=mix(sage,vec3(.58,.355,.056),COLOR.g);
 	ground=mix(ground,sage,far_mix);
+#ifndef SHELL
+	float row_width=fwidth(dot(q,vec2(3.6,1.2)));
+	if (COLOR.a < 1. && range_xz<320.) {
+		float row=dot(global_q,vec2(3.6,1.2))+.65*b.a;
+		float furrow=smoothstep(.28,.96,cos(row))*(1.-smoothstep(.8,3.,row_width));
+		float grain=smoothstep(.32,.68,COLOR.g);
+		vec3 crop=mix(vec3(.038,.164,.042),vec3(.60,.326,.052),grain);
+		crop*=.74+.42*b.g+.18*a.g-mix(.12,.29,grain)*furrow;
+		float boundary=1.-smoothstep(.12,.36,abs(COLOR.g-.5));
+		crop=mix(crop,clay*.38,max(path,boundary*.92));
+		float fade=smoothstep(180.,320.,range_xz);
+		ground=mix(ground,crop,(1.-COLOR.a)*(1.-fade)*smoothstep(.8,1.6,height)*smoothstep(.955,.98,n.y));
+	}
+#endif
 	ground=mix(ground,ground*(.6+large.a*.5+brush.r*.34),far_mix);
 	ground=mix(ground,mix(stone,rock,far_mix),max(steep,max(ridged,smoothstep(.33,.58,h))));
 	float snow=smoothstep(snow_band.x,snow_band.y,h+snow_slope*(n.y-1.));

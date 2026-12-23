@@ -109,6 +109,7 @@ func _ready():
 	if "shoot" in args:shoot()
 	if "survey" in args:survey()
 	if "emerald" in args:emerald_walk()
+	if "village" in args:village_walk()
 	for test in ["soar","orchid","outing","profile","proof","rocks","journey","safety"]:
 		if test in args:proof.run(self,test)
 	if "flight" in args or "reload" in args or "check" in args or "movie" in args or "menu" in args or "stress" in args:run_check()
@@ -164,7 +165,7 @@ func enter(s,bench=false,menu=false,visit={}):
 		if FileAccess.file_exists(path):
 			var file=FileAccess.open(path,FileAccess.READ)
 			var data=file.get_var() if file else null
-			if !(data is Dictionary) or data.get("version") not in [1,2] or data.get("generator","atlas") not in ["atlas",Stream.Highlands.GENERATOR]:
+			if !(data is Dictionary) or data.get("version") not in [1,2] or data.get("generator","atlas") not in ["atlas",Stream.Highlands.GENERATOR,Stream.Settlements.ID]:
 				ui.say("Unable to open this world version")
 				return
 			saved=data
@@ -180,9 +181,10 @@ func enter(s,bench=false,menu=false,visit={}):
 	record={"version":1,"time":.37,"location":[0.,9.,-.113,0.],"bells":[],"pins":[],"areas":["Sunlake Grove"]}
 	if !saved.is_empty():
 		record=saved
-	elif !bench and !menu and !testing:
-		record.generator=Stream.Highlands.GENERATOR
-	var mountains=record.get("generator","atlas")==Stream.Highlands.GENERATOR
+	elif !bench and !menu and (!testing or "village" in args):
+		record.generator=Stream.Settlements.ID
+	var gen=record.get("generator","atlas")
+	var mountains=gen in [Stream.Highlands.GENERATOR,Stream.Settlements.ID]
 	cam.far=95000. if mountains else 1650.
 	sky.mountains=mountains
 	catalog.sources.Stone.stone.set_shader_parameter("snow_band",Vector2(2664,3024) if mountains else Vector2(58,72))
@@ -202,7 +204,7 @@ func enter(s,bench=false,menu=false,visit={}):
 	bird_center=Vector3.ZERO
 	var start=record.location
 	if not bench:
-		world.field=Stream.Highlands.new(code) if mountains else Stream.Atlas.new(74 if menu else code)
+		world.field=Stream.Settlements.new(code) if gen==Stream.Settlements.ID else (Stream.Highlands.new(code) if gen==Stream.Highlands.GENERATOR else Stream.Atlas.new(74 if menu else code))
 		world.anchor=Vector2i(roundi(start[0]/48.),roundi(start[1]/48.))
 		world.quality=prefs.quality
 		world.changes=record.changes
@@ -237,7 +239,7 @@ func can_host_lan():
 	return world and not title_after_load and not benchmark and not lan.visiting
 
 func enter_visit(seed, snapshot):
-	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR]:return false
+	if snapshot.get("generator") not in ["atlas",Stream.Highlands.GENERATOR,Stream.Settlements.ID]:return false
 	enter(seed,false,false,snapshot)
 	return true
 
@@ -348,6 +350,10 @@ func _notification(what):
 		ui.page("pause")
 		save()
 
+func capture_mouse()->bool:
+	if not testing:return true
+	return args.size()==1 and args[0] in ["village","emerald"]
+
 func _input(e):
 	if not ui or filming or ui.state=="gallery":return
 	if ui.state=="join" and ui.lan_address.has_focus() and e is InputEventKey and e.keycode!=KEY_ESCAPE:return
@@ -382,6 +388,9 @@ func _input(e):
 		e.keycode=prefs.bindings.find_key(e.keycode)
 	if ui.state=="pack":
 		ui.pack_input(e)
+		return
+	if ui.state in ["play","photo"] and e is InputEventMouseButton and e.pressed and e.button_index==1 and Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED and capture_mouse():
+		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 		return
 	if ui.state=="play" and e is InputEventMouseButton and e.pressed:
 		match e.button_index:
@@ -877,4 +886,23 @@ func emerald_walk():
 	while ui.state=="loading":await get_tree().process_frame
 	pose(138,-21,-.32,-1.05)
 	sky.phase=.49
+	weather=0
+
+func village_walk():
+	var scout=Stream.Settlements.new(code)
+	var v=scout.villages.nearest(0.,0.)
+	if v.is_empty():return
+	var approach=Vector2(v.x,v.z+18.)
+	if not v.roads.is_empty():
+		var best_d=0.
+		for r in v.roads:
+			var d=r.b.distance_to(Vector2(v.x,v.z))
+			if d>best_d:
+				best_d=d
+				approach=r.b
+	var dx=v.x-approach.x
+	var dz=v.z-approach.y
+	var yaw=atan2(-dx,-dz)
+	enter(code,false,false,{"version":2,"generator":Stream.Settlements.ID,"time":.49,"location":[approach.x,approach.y,-.07,yaw],"bells":[],"pins":[],"areas":["Sunlake Grove"]})
+	while ui.state=="loading":await get_tree().process_frame
 	weather=0

@@ -18,7 +18,7 @@ The host uses their normal seed slot and save rules. A guest starts from the hos
 
 ## Terrain identity
 
-Save format 2 has an optional `generator` field. New Living slots write `highlands-1` on their first save. This includes the grove transition, Fold 1 geography and mountain placement. The field survives ordinary saves, flight, reloading and Return to grove. A missing field in either supported save version or the explicit value `atlas` selects the original field. No old position, changed identity, garden or structure is migrated. Unknown generator identifiers stop entry before replacing the current scene.
+Save format 2 has an optional `generator` field. New Living slots write `highlands-2` ([Settlements](../game/world/settlements.gd)) on their first save, adding procedural Highland Hamlets on top of the Highlands geography. Existing `highlands-1` slots continue to load pure [Highlands](../game/world/highlands.gd) (grove transition, Fold 1 geography and mountain placement). The field survives ordinary saves, flight, reloading and Return to grove. A missing field in either supported save version or the explicit value `atlas` selects the original field. No old position, changed identity, garden or structure is migrated. Unknown generator identifiers stop entry before replacing the current scene.
 
 Use a different seed to start a Highlands world alongside an existing Atlas slot. Do not open a Highlands slot with a pre-Highlands build. Older executables ignore the new field and could save an incorrect position. The title, bounded garden and legacy QA paths do not opt into new terrain.
 

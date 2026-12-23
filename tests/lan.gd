@@ -148,7 +148,7 @@ func visit():
 	join(FileAccess.get_file_as_string(exchange.path_join("listening")) if uses_invite else "127.0.0.1")
 	if not check(await wait_until(func():return game.lan.visiting and game.ui.state == "play" and not game.lan.avatars.is_empty()),
 			"join from title and see host"):return
-	check(game.code == 74 and game.record.generator == game.world.Highlands.GENERATOR, "visit matches seed and generator")
+	check(game.code == 74 and game.record.generator == game.world.Settlements.ID, "visit matches seed and generator")
 	check(game.pilot.first, "guest starts in first person")
 	if uses_invite:
 		check(game.record.changes.size() == 1000, "received a snapshot larger than one WebRTC packet")
